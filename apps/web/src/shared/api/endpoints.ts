@@ -734,6 +734,7 @@ export const siteSurveyApi = {
 
 // 7.5 Estimation & Costing
 export const estimationApi = {
+  getRateCards: () => api.get<any>('/api/v1/estimations/rate-cards'),
   listTaxConfigs: () => api.get<any[]>('/api/v1/estimations/tax-configs'),
   upsertTaxConfig: (data: any) => api.post<any>('/api/v1/estimations/tax-configs', data),
   list: () => api.get<any[]>('/api/v1/estimations'),

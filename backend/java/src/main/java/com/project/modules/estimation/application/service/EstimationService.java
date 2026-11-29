@@ -52,12 +52,42 @@ public class EstimationService {
                 return auth != null ? auth.getName() : "system";
         }
 
+        public record SubstrateRate(String glassType, BigDecimal thicknessMm, BigDecimal ratePerM2, String description) {}
+        public record EdgeRate(String finishCode, String finishName, BigDecimal ratePerLm) {}
+        public record FabricationRate(String operationCode, String operationName, BigDecimal ratePerUnit) {}
+        public record TreatmentRate(String treatmentCode, String treatmentName, BigDecimal ratePerM2) {}
+        public record RateCardResponse(
+                        List<SubstrateRate> substrates,
+                        List<EdgeRate> edgeFinishes,
+                        List<FabricationRate> fabrications,
+                        List<TreatmentRate> treatments,
+                        BigDecimal defaultMinChargeableAreaM2,
+                        BigDecimal defaultWastagePercent) {}
+
         public record EstimationItemInput(
                         String description, String glassType, BigDecimal thicknessMm,
                         BigDecimal widthMm, BigDecimal heightMm, int quantity,
                         BigDecimal unitRatePerM2, BigDecimal temperingRatePerM2,
                         BigDecimal laminationRatePerM2, BigDecimal iguRatePerM2,
-                        BigDecimal processingCost, BigDecimal laborCost) {
+                        BigDecimal processingCost, BigDecimal laborCost,
+                        String edgeFinish, BigDecimal edgeRatePerLm,
+                        Integer holesCount, BigDecimal holeRate,
+                        Integer cutoutsCount, BigDecimal cutoutRate,
+                        BigDecimal minChargeableAreaM2,
+                        Boolean applyHst, BigDecimal hstRatePerM2) {
+
+                public EstimationItemInput(
+                                String description, String glassType, BigDecimal thicknessMm,
+                                BigDecimal widthMm, BigDecimal heightMm, int quantity,
+                                BigDecimal unitRatePerM2, BigDecimal temperingRatePerM2,
+                                BigDecimal laminationRatePerM2, BigDecimal iguRatePerM2,
+                                BigDecimal processingCost, BigDecimal laborCost) {
+                        this(description, glassType, thicknessMm, widthMm, heightMm, quantity,
+                                unitRatePerM2, temperingRatePerM2, laminationRatePerM2, iguRatePerM2,
+                                processingCost, laborCost,
+                                "NONE", BigDecimal.ZERO, 0, BigDecimal.ZERO, 0, BigDecimal.ZERO,
+                                BigDecimal.ZERO, false, BigDecimal.ZERO);
+                }
         }
 
         public record EstimationCreateRequest(
@@ -73,6 +103,49 @@ public class EstimationService {
                         EstimationRecordEntity estimation,
                         List<EstimationRecordItemEntity> items,
                         int estimatedSheetsRequired) {
+        }
+
+        public RateCardResponse getStandardRateCards() {
+                List<SubstrateRate> substrates = List.of(
+                                new SubstrateRate("CLEAR", new BigDecimal("4.0"), new BigDecimal("55.00"), "Clear Float Glass 4mm"),
+                                new SubstrateRate("CLEAR", new BigDecimal("6.0"), new BigDecimal("75.00"), "Clear Float Glass 6mm"),
+                                new SubstrateRate("CLEAR", new BigDecimal("8.0"), new BigDecimal("95.00"), "Clear Float Glass 8mm"),
+                                new SubstrateRate("CLEAR", new BigDecimal("10.0"), new BigDecimal("130.00"), "Clear Float Glass 10mm"),
+                                new SubstrateRate("CLEAR", new BigDecimal("12.0"), new BigDecimal("165.00"), "Clear Float Glass 12mm"),
+                                new SubstrateRate("CLEAR", new BigDecimal("15.0"), new BigDecimal("260.00"), "Clear Float Glass 15mm"),
+                                new SubstrateRate("CLEAR", new BigDecimal("19.0"), new BigDecimal("350.00"), "Clear Float Glass 19mm"),
+                                new SubstrateRate("EXTRA_CLEAR", new BigDecimal("6.0"), new BigDecimal("110.00"), "Extra Clear Low-Iron 6mm"),
+                                new SubstrateRate("EXTRA_CLEAR", new BigDecimal("10.0"), new BigDecimal("185.00"), "Extra Clear Low-Iron 10mm"),
+                                new SubstrateRate("EXTRA_CLEAR", new BigDecimal("12.0"), new BigDecimal("230.00"), "Extra Clear Low-Iron 12mm"),
+                                new SubstrateRate("TINTED_GREY", new BigDecimal("6.0"), new BigDecimal("90.00"), "Tinted Grey Float 6mm"),
+                                new SubstrateRate("TINTED_GREY", new BigDecimal("10.0"), new BigDecimal("155.00"), "Tinted Grey Float 10mm"),
+                                new SubstrateRate("LOW_E", new BigDecimal("6.0"), new BigDecimal("140.00"), "High-Performance Low-E 6mm")
+                );
+
+                List<EdgeRate> edgeFinishes = List.of(
+                                new EdgeRate("ARRIS", "Arrised / Seamed Edge", new BigDecimal("8.00")),
+                                new EdgeRate("FLAT_POLISH", "Flat Ground & Polished Edge", new BigDecimal("15.00")),
+                                new EdgeRate("BEVEL", "Decorative Beveled Edge (up to 25mm)", new BigDecimal("28.00")),
+                                new EdgeRate("MITER", "45° Mitered Edge for Structural Joints", new BigDecimal("32.00"))
+                );
+
+                List<FabricationRate> fabrications = List.of(
+                                new FabricationRate("HOLE_DRILL", "Standard Hole Drill (up to 50mm)", new BigDecimal("15.00")),
+                                new FabricationRate("COUNTERSUNK_HOLE", "Countersunk Hole Drill", new BigDecimal("25.00")),
+                                new FabricationRate("CUTOUT_CORNER", "Corner Cutout / Notch", new BigDecimal("45.00")),
+                                new FabricationRate("CUTOUT_INTERNAL", "Internal CNC Cutout / Socket", new BigDecimal("65.00"))
+                );
+
+                List<TreatmentRate> treatments = List.of(
+                                new TreatmentRate("TEMPERING_6MM", "Tempering / Toughening 6mm", new BigDecimal("35.00")),
+                                new TreatmentRate("TEMPERING_8_10MM", "Tempering / Toughening 8-10mm", new BigDecimal("45.00")),
+                                new TreatmentRate("TEMPERING_12MM", "Tempering / Toughening 12mm", new BigDecimal("65.00")),
+                                new TreatmentRate("HEAT_SOAK_TEST", "Heat Soak Testing (HST) Safety Treatment", new BigDecimal("18.00")),
+                                new TreatmentRate("LAMINATION_PVB", "PVB Interlayer Lamination 0.76mm", new BigDecimal("85.00")),
+                                new TreatmentRate("IGU_STANDARD", "Double Glazed Unit (Spacer + Sealant)", new BigDecimal("90.00"))
+                );
+
+                return new RateCardResponse(substrates, edgeFinishes, fabrications, treatments, new BigDecimal("0.25"), new BigDecimal("8.00"));
         }
 
         public List<TaxConfigurationEntity> listTaxConfigs() {
@@ -181,29 +254,48 @@ public class EstimationService {
                 BigDecimal totalIgu = BigDecimal.ZERO;
                 BigDecimal totalProcessing = BigDecimal.ZERO;
                 BigDecimal totalLabor = BigDecimal.ZERO;
+                BigDecimal totalPerimeterLmAll = BigDecimal.ZERO;
+                int totalHolesAll = 0;
+                int totalCutoutsAll = 0;
 
                 List<EstimationRecordItemEntity> savedItems = new ArrayList<>();
                 if (itemInputs != null) {
                         int lineNo = 1;
                         for (EstimationItemInput in : itemInputs) {
                                 int qty = Math.max(1, in.quantity());
-                                BigDecimal areaM2 = in.widthMm().multiply(in.heightMm())
-                                                .divide(BigDecimal.valueOf(1_000_000), 4, RoundingMode.HALF_UP)
-                                                .multiply(BigDecimal.valueOf(qty));
+
+                                BigDecimal rawAreaPerPiece = in.widthMm().multiply(in.heightMm())
+                                                .divide(BigDecimal.valueOf(1_000_000), 4, RoundingMode.HALF_UP);
+                                BigDecimal minArea = in.minChargeableAreaM2() != null && in.minChargeableAreaM2().compareTo(BigDecimal.ZERO) > 0
+                                                ? in.minChargeableAreaM2() : BigDecimal.ZERO;
+                                BigDecimal chargeableAreaPerPiece = rawAreaPerPiece.max(minArea);
+                                BigDecimal areaM2 = chargeableAreaPerPiece.multiply(BigDecimal.valueOf(qty));
                                 BigDecimal areaSqft = areaM2.multiply(SQFT_PER_M2).setScale(4, RoundingMode.HALF_UP);
 
-                                BigDecimal matCost = areaM2.multiply(nz(in.unitRatePerM2())).setScale(2,
-                                                RoundingMode.HALF_UP);
-                                BigDecimal tempCost = areaM2.multiply(nz(in.temperingRatePerM2())).setScale(2,
-                                                RoundingMode.HALF_UP);
-                                BigDecimal lamCost = areaM2.multiply(nz(in.laminationRatePerM2())).setScale(2,
-                                                RoundingMode.HALF_UP);
-                                BigDecimal iguCost = areaM2.multiply(nz(in.iguRatePerM2())).setScale(2,
-                                                RoundingMode.HALF_UP);
-                                BigDecimal procCost = nz(in.processingCost());
+                                // Linear meter perimeter: 2 * (W + H) / 1000 * qty
+                                BigDecimal perimeterLmPerPiece = in.widthMm().add(in.heightMm())
+                                                .multiply(BigDecimal.valueOf(2))
+                                                .divide(BigDecimal.valueOf(1000), 4, RoundingMode.HALF_UP);
+                                BigDecimal totalPerimeterLm = perimeterLmPerPiece.multiply(BigDecimal.valueOf(qty));
+                                BigDecimal edgeCost = totalPerimeterLm.multiply(nz(in.edgeRatePerLm())).setScale(2, RoundingMode.HALF_UP);
+
+                                int holes = in.holesCount() != null ? Math.max(0, in.holesCount()) : 0;
+                                BigDecimal holeCost = BigDecimal.valueOf(holes).multiply(nz(in.holeRate())).setScale(2, RoundingMode.HALF_UP);
+
+                                int cutouts = in.cutoutsCount() != null ? Math.max(0, in.cutoutsCount()) : 0;
+                                BigDecimal cutoutCost = BigDecimal.valueOf(cutouts).multiply(nz(in.cutoutRate())).setScale(2, RoundingMode.HALF_UP);
+
+                                BigDecimal procCost = nz(in.processingCost()).add(edgeCost).add(holeCost).add(cutoutCost).setScale(2, RoundingMode.HALF_UP);
+
+                                BigDecimal hstRate = Boolean.TRUE.equals(in.applyHst()) ? nz(in.hstRatePerM2()) : BigDecimal.ZERO;
+                                BigDecimal effectiveTemperingRate = nz(in.temperingRatePerM2()).add(hstRate);
+
+                                BigDecimal matCost = areaM2.multiply(nz(in.unitRatePerM2())).setScale(2, RoundingMode.HALF_UP);
+                                BigDecimal tempCost = areaM2.multiply(effectiveTemperingRate).setScale(2, RoundingMode.HALF_UP);
+                                BigDecimal lamCost = areaM2.multiply(nz(in.laminationRatePerM2())).setScale(2, RoundingMode.HALF_UP);
+                                BigDecimal iguCost = areaM2.multiply(nz(in.iguRatePerM2())).setScale(2, RoundingMode.HALF_UP);
                                 BigDecimal labCost = nz(in.laborCost());
-                                BigDecimal lineTotal = matCost.add(tempCost).add(lamCost).add(iguCost).add(procCost)
-                                                .add(labCost);
+                                BigDecimal lineTotal = matCost.add(tempCost).add(lamCost).add(iguCost).add(procCost).add(labCost);
 
                                 EstimationRecordItemEntity item = new EstimationRecordItemEntity();
                                 item.setTenantId(tenantId);
@@ -218,7 +310,7 @@ public class EstimationService {
                                 item.setAreaM2(areaM2);
                                 item.setAreaSqft(areaSqft);
                                 item.setUnitRatePerM2(nz(in.unitRatePerM2()));
-                                item.setTemperingRatePerM2(nz(in.temperingRatePerM2()));
+                                item.setTemperingRatePerM2(effectiveTemperingRate);
                                 item.setLaminationRatePerM2(nz(in.laminationRatePerM2()));
                                 item.setIguRatePerM2(nz(in.iguRatePerM2()));
                                 item.setProcessingCost(procCost);
@@ -233,6 +325,9 @@ public class EstimationService {
                                 totalIgu = totalIgu.add(iguCost);
                                 totalProcessing = totalProcessing.add(procCost);
                                 totalLabor = totalLabor.add(labCost);
+                                totalPerimeterLmAll = totalPerimeterLmAll.add(totalPerimeterLm);
+                                totalHolesAll += holes;
+                                totalCutoutsAll += cutouts;
                         }
                 }
 
@@ -249,6 +344,12 @@ public class EstimationService {
                 saved.setIguCost(totalIgu);
                 saved.setProcessingCost(totalProcessing);
                 saved.setLaborCost(totalLabor);
+
+                if (saved.getFormulaConfigJson() == null || saved.getFormulaConfigJson().isBlank()) {
+                        saved.setFormulaConfigJson(String.format(
+                                        "{\"totalPerimeterLm\":%s,\"totalHoles\":%d,\"totalCutouts\":%d,\"wastagePct\":%s,\"marginPct\":%s}",
+                                        totalPerimeterLmAll, totalHolesAll, totalCutoutsAll, wastage, saved.getMarginPercent()));
+                }
 
                 BigDecimal baseCost = materialWithWastage
                                 .add(totalLabor).add(totalProcessing).add(totalTempering)

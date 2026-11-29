@@ -27,6 +27,12 @@ public class EstimationController {
 
     public record TaxUpsertRequest(@NotBlank String taxCode, @NotBlank String taxName, String countryCode, BigDecimal ratePercent, boolean isDefault) {}
 
+    @GetMapping("/rate-cards")
+    @PreAuthorize("@authz.allow(authentication, 'GLASS_ENGINEERING.MANAGE', 'SALES.READ')")
+    public RateCardResponse getRateCards() {
+        return estimationService.getStandardRateCards();
+    }
+
     @GetMapping("/tax-configs")
     @PreAuthorize("@authz.allow(authentication, 'GLASS_ENGINEERING.MANAGE', 'SALES.READ')")
     public List<TaxConfigurationEntity> listTaxConfigs() {
