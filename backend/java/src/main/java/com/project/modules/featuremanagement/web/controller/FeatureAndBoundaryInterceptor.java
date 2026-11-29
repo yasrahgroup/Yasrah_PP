@@ -1,0 +1,184 @@
+package com.project.modules.featuremanagement.web.controller;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.project.modules.auditmanagement.application.service.SecurityAuditService;
+import com.project.modules.featuremanagement.application.service.FeatureAccessService;
+import com.project.modules.security.api.UserPrincipal;
+import com.project.modules.tenancy.api.TenantContext;
+import com.project.modules.tenancy.domain.model.CrossCompanyAccessGrantEntity;
+import com.project.modules.tenancy.infrastructure.repository.CrossCompanyAccessGrantRepository;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.http.MediaType;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.stereotype.Component;
+import org.springframework.web.servlet.HandlerInterceptor;
+import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
+import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+
+import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * Enforces:
+ * 1. Platform Super Admin cross-company business data access requires an explicit, active grant.
+ * 2. Backend API feature-enablement checks against the Centralized Feature Registry.
+ * 3. X-Feature-Config-Version response header for safe frontend cache invalidation.
+ */
+@Component
+public class FeatureAndBoundaryInterceptor implements HandlerInterceptor {
+
+    private static final Map<String, String> ROUTE_FEATURE_MAP = new LinkedHashMap<>();
+
+    static {
+        // Order matters: more specific prefixes first
+        ROUTE_FEATURE_MAP.put("/api/v1/qc/rework", "QUALITY.REWORK");
+        ROUTE_FEATURE_MAP.put("/api/v1/qc", "QUALITY.INSPECTION");
+        ROUTE_FEATURE_MAP.put("/api/v1/customers", "CRM.CUSTOMER_MANAGEMENT");
+        ROUTE_FEATURE_MAP.put("/api/v1/job-cards", "PRODUCTION.JOB_CARD");
+        ROUTE_FEATURE_MAP.put("/api/v1/scan", "PRODUCTION.QR_SCANNING");
+        ROUTE_FEATURE_MAP.put("/api/v1/sync", "PRODUCTION.QR_SCANNING.OFFLINE_MODE");
+        ROUTE_FEATURE_MAP.put("/api/v1/shift-handovers", "PRODUCTION.SHIFT_HANDOVER");
+        ROUTE_FEATURE_MAP.put("/api/v1/work-center-downtimes", "PRODUCTION.WORK_CENTER_DOWNTIME");
+        ROUTE_FEATURE_MAP.put("/api/v1/orders", "PRODUCTION.WORK_ORDER");
+        ROUTE_FEATURE_MAP.put("/api/v1/records", "PRODUCTION.WORK_ORDER");
+        ROUTE_FEATURE_MAP.put("/api/v1/packing", "PACKING.RACK_MANAGEMENT");
+        ROUTE_FEATURE_MAP.put("/api/v1/procurement", "PROCUREMENT.PURCHASE_ORDER");
+        ROUTE_FEATURE_MAP.put("/api/v1/raw-materials", "INVENTORY.STOCK_MANAGEMENT");
+        ROUTE_FEATURE_MAP.put("/api/v1/inventory", "INVENTORY.STOCK_MANAGEMENT");
+        ROUTE_FEATURE_MAP.put("/api/v1/reports", "REPORTS.PRODUCTION_DASHBOARD");
+        ROUTE_FEATURE_MAP.put("/api/v1/finance", "FINANCE.CUSTOMER_INVOICE");
+    }
+
+    private final FeatureAccessService featureAccessService;
+    private final CrossCompanyAccessGrantRepository grantRepository;
+    private final SecurityAuditService securityAuditService;
+    private final ObjectMapper objectMapper;
+
+    public FeatureAndBoundaryInterceptor(
+            FeatureAccessService featureAccessService,
+            CrossCompanyAccessGrantRepository grantRepository,
+            SecurityAuditService securityAuditService,
+            ObjectMapper objectMapper
+    ) {
+        this.featureAccessService = featureAccessService;
+        this.grantRepository = grantRepository;
+        this.securityAuditService = securityAuditService;
+        this.objectMapper = objectMapper;
+    }
+
+    @Override
+    public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws Exception {
+        if ("OPTIONS".equalsIgnoreCase(request.getMethod())) {
+            return true;
+        }
+        String path = request.getRequestURI();
+        if (path == null || !path.startsWith("/api/v1/")) {
+            return true;
+        }
+        if (path.startsWith("/api/v1/auth/") || path.startsWith("/api/v1/features/")) {
+            attachConfigVersionHeader(response);
+            return true;
+        }
+
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth != null && auth.getPrincipal() instanceof UserPrincipal principal) {
+            if (principal.isPlatformSuperAdmin()) {
+                if (path.startsWith("/api/v1/platform/")) {
+                    return true;
+                }
+                // Platform Super Admin accessing company business records requires an explicit, active grant
+                String rawTenant = request.getHeader("X-Tenant-Id");
+                UUID targetTenantId = parseUuidOrNull(rawTenant);
+                if (targetTenantId == null) {
+                    writeForbidden(response, "CROSS_COMPANY_ACCESS_REQUIRED", null,
+                            "Platform Super Admin does not have unrestricted access to company business records. Specify X-Tenant-Id with an active cross-company access grant.");
+                    return false;
+                }
+                Instant now = Instant.now();
+                boolean hasGrant = grantRepository
+                        .findByAdminUserIdAndTargetTenantIdAndRevokedAtIsNull(principal.getId(), targetTenantId)
+                        .stream()
+                        .anyMatch(g -> g.isCurrentlyActive(now));
+                if (!hasGrant) {
+                    writeForbidden(response, "CROSS_COMPANY_ACCESS_REQUIRED", null,
+                            "No active cross-company access grant found for target company " + targetTenantId);
+                    return false;
+                }
+                TenantContext.setTenantId(targetTenantId);
+                securityAuditService.recordEvent(principal.getId(), principal.getUsername(),
+                        "CROSS_COMPANY_DATA_ACCESS", request.getRemoteAddr(),
+                        Map.of("targetTenantId", targetTenantId.toString(), "method", request.getMethod(), "path", path));
+            }
+        }
+
+        attachConfigVersionHeader(response);
+
+        if (path.startsWith("/api/v1/platform/")) {
+            return true;
+        }
+
+        String requiredFeature = resolveFeatureForPath(path);
+        if (requiredFeature != null && !featureAccessService.isEnabled(requiredFeature)) {
+            writeForbidden(response, "FEATURE_DISABLED", requiredFeature,
+                    "Feature '" + requiredFeature + "' is disabled for this company.");
+            return false;
+        }
+
+        return true;
+    }
+
+    private void attachConfigVersionHeader(HttpServletResponse response) {
+        UUID tenantId = TenantContext.currentOrDefault();
+        response.setHeader("X-Feature-Config-Version", String.valueOf(featureAccessService.getConfigVersion(tenantId)));
+    }
+
+    private String resolveFeatureForPath(String path) {
+        for (Map.Entry<String, String> entry : ROUTE_FEATURE_MAP.entrySet()) {
+            if (path.startsWith(entry.getKey())) {
+                return entry.getValue();
+            }
+        }
+        return null;
+    }
+
+    private UUID parseUuidOrNull(String raw) {
+        if (raw == null || raw.isBlank()) return null;
+        try {
+            return UUID.fromString(raw.trim());
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
+    private void writeForbidden(HttpServletResponse response, String code, String featureKey, String detail) throws Exception {
+        response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("code", code);
+        body.put("detail", detail);
+        if (featureKey != null) {
+            body.put("featureKey", featureKey);
+        }
+        body.put("timestamp", Instant.now().toString());
+        objectMapper.writeValue(response.getWriter(), body);
+    }
+
+    @Configuration
+    static class FeatureInterceptorWebConfig implements WebMvcConfigurer {
+        private final FeatureAndBoundaryInterceptor interceptor;
+
+        FeatureInterceptorWebConfig(FeatureAndBoundaryInterceptor interceptor) {
+            this.interceptor = interceptor;
+        }
+
+        @Override
+        public void addInterceptors(InterceptorRegistry registry) {
+            registry.addInterceptor(interceptor).addPathPatterns("/api/v1/**");
+        }
+    }
+}

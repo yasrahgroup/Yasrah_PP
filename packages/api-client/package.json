@@ -1,0 +1,33 @@
+{
+  "name": "@yasrah/api-client",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./openapi": {
+      "types": "./dist/generated/openapi.d.ts",
+      "import": "./dist/generated/openapi.js",
+      "default": "./dist/generated/openapi.js"
+    }
+  },
+  "scripts": {
+    "generate": "openapi-typescript ../../contracts/openapi/openapi.json -o src/generated/openapi.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "build": "pnpm run generate && tsc -p tsconfig.json",
+    "clean": "node -e \"require('fs').rmSync('dist', {recursive: true, force: true})\""
+  },
+  "dependencies": {
+    "axios": "^1.7.7"
+  },
+  "devDependencies": {
+    "openapi-typescript": "^7.4.4",
+    "typescript": "^5.6.3"
+  }
+}

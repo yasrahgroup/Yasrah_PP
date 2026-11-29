@@ -1,0 +1,68 @@
+package com.project.modules.identity.domain.model;
+
+public enum UserRole {
+    // Platform-level roles
+    PLATFORM_SUPER_ADMIN,
+    PLATFORM_ADMIN,
+    PLATFORM_SUPPORT,
+    PLATFORM_SUPPORT_ADMIN,
+
+    // Company-level roles
+    COMPANY_OWNER,
+    COMPANY_SUPER_ADMIN,
+    COMPANY_ADMIN,
+    DEPARTMENT_MANAGER,
+    SUPERVISOR,
+    EXECUTIVE,
+    ADMIN,
+    MANAGER,
+    SALES_MANAGER,
+    SALES_EXECUTIVE,
+    ESTIMATOR,
+    PROCUREMENT_MANAGER,
+    STORE_MANAGER,
+    PRODUCTION_MANAGER,
+    PRODUCTION_SUPERVISOR,
+    PRODUCTION_OPERATOR,
+    OPERATOR,
+    CUTTING_OPERATOR,
+    GRINDING_OPERATOR,
+    TEMPERING_OPERATOR,
+    IGU_ASSEMBLY_OPERATOR,
+    ASSEMBLY_OPERATOR,
+    QUALITY_MANAGER,
+    QC_INSPECTOR,
+    QC,
+    PACKING_OPERATOR,
+    PACKING,
+    DISPATCH_MANAGER,
+    ACCOUNTANT,
+    FINANCE_MANAGER,
+    AUDITOR,
+    VIEWER;
+
+    public boolean isPlatformRole() {
+        return this == PLATFORM_SUPER_ADMIN
+                || this == PLATFORM_ADMIN
+                || this == PLATFORM_SUPPORT
+                || this == PLATFORM_SUPPORT_ADMIN;
+    }
+
+    public int hierarchyLevel() {
+        return switch (this) {
+            case PLATFORM_SUPER_ADMIN -> 1;
+            case PLATFORM_ADMIN -> 5;
+            case PLATFORM_SUPPORT, PLATFORM_SUPPORT_ADMIN -> 10;
+            case COMPANY_OWNER, COMPANY_SUPER_ADMIN -> 20;
+            case COMPANY_ADMIN, ADMIN -> 30;
+            case DEPARTMENT_MANAGER, MANAGER, SALES_MANAGER, PROCUREMENT_MANAGER, STORE_MANAGER,
+                 PRODUCTION_MANAGER, QUALITY_MANAGER, DISPATCH_MANAGER, FINANCE_MANAGER -> 40;
+            case SUPERVISOR, PRODUCTION_SUPERVISOR -> 50;
+            case EXECUTIVE, SALES_EXECUTIVE, ESTIMATOR, ACCOUNTANT, QC_INSPECTOR, QC,
+                 PRODUCTION_OPERATOR, OPERATOR, CUTTING_OPERATOR, GRINDING_OPERATOR,
+                 TEMPERING_OPERATOR, IGU_ASSEMBLY_OPERATOR, ASSEMBLY_OPERATOR,
+                 PACKING_OPERATOR, PACKING -> 60;
+            case AUDITOR, VIEWER -> 80;
+        };
+    }
+}

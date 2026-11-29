@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Glass ERP Standard API Error Envelope",
+  "type": "object",
+  "required": ["detail", "code", "timestamp"],
+  "properties": {
+    "detail": { "type": "string" },
+    "code": { "type": "string" },
+    "timestamp": { "type": "string", "format": "date-time" },
+    "correlation_id": { "type": "string" },
+    "tenant_id": { "type": "string", "format": "uuid" }
+  }
+}

@@ -1,0 +1,63 @@
+-- Additive multi-tenancy and platform core schema evolution.
+-- Preserves all existing data by assigning the default tenant ID.
+
+CREATE TABLE IF NOT EXISTS tenants (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    slug VARCHAR(80) NOT NULL UNIQUE,
+    name VARCHAR(180) NOT NULL,
+    status VARCHAR(30) NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE', 'SUSPENDED', 'TRIAL')),
+    subscription_tier VARCHAR(40) NOT NULL DEFAULT 'ENTERPRISE',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+INSERT INTO tenants (id, slug, name, status, subscription_tier)
+VALUES ('00000000-0000-0000-0000-000000000001', 'default', 'Default Glass ERP Tenant', 'ACTIVE', 'ENTERPRISE')
+ON CONFLICT (id) DO NOTHING;
+
+ALTER TABLE users ADD COLUMN IF NOT EXISTS tenant_id UUID NOT NULL DEFAULT '00000000-0000-0000-0000-000000000001';
+ALTER TABLE customers ADD COLUMN IF NOT EXISTS tenant_id UUID NOT NULL DEFAULT '00000000-0000-0000-0000-000000000001';
+ALTER TABLE projects ADD COLUMN IF NOT EXISTS tenant_id UUID NOT NULL DEFAULT '00000000-0000-0000-0000-000000000001';
+ALTER TABLE products ADD COLUMN IF NOT EXISTS tenant_id UUID NOT NULL DEFAULT '00000000-0000-0000-0000-000000000001';
+ALTER TABLE work_centers ADD COLUMN IF NOT EXISTS tenant_id UUID NOT NULL DEFAULT '00000000-0000-0000-0000-000000000001';
+ALTER TABLE production_orders ADD COLUMN IF NOT EXISTS tenant_id UUID NOT NULL DEFAULT '00000000-0000-0000-0000-000000000001';
+ALTER TABLE job_cards ADD COLUMN IF NOT EXISTS tenant_id UUID NOT NULL DEFAULT '00000000-0000-0000-0000-000000000001';
+ALTER TABLE raw_materials ADD COLUMN IF NOT EXISTS tenant_id UUID NOT NULL DEFAULT '00000000-0000-0000-0000-000000000001';
+ALTER TABLE qc_inspections ADD COLUMN IF NOT EXISTS tenant_id UUID NOT NULL DEFAULT '00000000-0000-0000-0000-000000000001';
+ALTER TABLE notifications ADD COLUMN IF NOT EXISTS tenant_id UUID NOT NULL DEFAULT '00000000-0000-0000-0000-000000000001';
+
+CREATE INDEX IF NOT EXISTS ix_users_tenant_id ON users (tenant_id);
+CREATE INDEX IF NOT EXISTS ix_customers_tenant_id ON customers (tenant_id);
+CREATE INDEX IF NOT EXISTS ix_production_orders_tenant_id ON production_orders (tenant_id);
+CREATE INDEX IF NOT EXISTS ix_job_cards_tenant_id ON job_cards (tenant_id);
+CREATE INDEX IF NOT EXISTS ix_raw_materials_tenant_id ON raw_materials (tenant_id);
+
+CREATE TABLE IF NOT EXISTS company_settings (
+    tenant_id UUID PRIMARY KEY REFERENCES tenants(id) ON DELETE CASCADE,
+    company_name VARCHAR(180) NOT NULL,
+    timezone VARCHAR(60) NOT NULL DEFAULT 'Asia/Dubai',
+    currency_code VARCHAR(10) NOT NULL DEFAULT 'USD',
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS platform_features (
+    feature_key VARCHAR(80) PRIMARY KEY,
+    description VARCHAR(255) NOT NULL,
+    globally_enabled BOOLEAN NOT NULL DEFAULT true,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS tenant_features (
+    tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+    feature_key VARCHAR(80) NOT NULL REFERENCES platform_features(feature_key) ON DELETE CASCADE,
+    enabled BOOLEAN NOT NULL DEFAULT true,
+    PRIMARY KEY (tenant_id, feature_key)
+);
+
+CREATE TABLE IF NOT EXISTS tenant_subscriptions (
+    tenant_id UUID PRIMARY KEY REFERENCES tenants(id) ON DELETE CASCADE,
+    plan_code VARCHAR(40) NOT NULL DEFAULT 'ENTERPRISE',
+    status VARCHAR(30) NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE', 'PAST_DUE', 'CANCELLED')),
+    max_users INTEGER NOT NULL DEFAULT 250,
+    valid_until TIMESTAMPTZ
+);

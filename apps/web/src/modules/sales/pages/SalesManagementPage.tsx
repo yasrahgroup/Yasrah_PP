@@ -1,0 +1,303 @@
+import { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { FileSpreadsheet, CheckCircle, Send, ArrowRightCircle, TrendingUp, AlertCircle } from 'lucide-react';
+import { crmApi, salesApi } from '../../../shared/api/endpoints';
+import { useAppToast } from '../../../App';
+import { useFormPersistence } from '../../../shared/hooks/useUnsavedChanges';
+import { FormGuard } from '../../../shared/components/FormGuard';
+
+type SalesTab = 'pipeline' | 'quotations' | 'sales-orders' | 'enquiries';
+
+export function SalesManagementPage() {
+  const queryClient = useQueryClient();
+  const toast = useAppToast();
+  const [tab, setTab] = useState<SalesTab>('quotations');
+
+  const initialQuoteForm = {
+    customerId: '',
+    currencyCode: 'AED',
+    taxPercent: '5',
+    discountAmount: '0',
+    description: '10mm Tempered Clear Glass Panel',
+    glassType: 'TEMPERED_CLEAR',
+    thicknessMm: '10',
+    widthMm: '1200',
+    heightMm: '2400',
+    quantity: '4',
+    unitPrice: '450',
+  };
+
+  const [quoteForm, setQuoteForm] = useState(initialQuoteForm);
+  const initialEnquiryForm = { customerId: '', productRequirements: '', notes: '' };
+  const [enquiryForm, setEnquiryForm] = useState(initialEnquiryForm);
+
+  // Persist form data to localStorage and detect unsaved changes
+  const quoteFormKey = 'sales-quotation-form';
+  const enquiryFormKey = 'sales-enquiry-form';
+
+  const { clearStorage: clearQuote } = useFormPersistence(
+    quoteFormKey,
+    initialQuoteForm,
+    () => quoteForm,
+    (vals) => setQuoteForm(prev => ({ ...prev, ...vals })),
+    { excludeFields: ['currencyCode'], trackDirty: true }
+  );
+
+  const { clearStorage: clearEnquiry } = useFormPersistence(
+    enquiryFormKey,
+    initialEnquiryForm,
+    () => enquiryForm,
+    (vals) => setEnquiryForm(prev => ({ ...prev, ...vals })),
+    { trackDirty: true }
+  );
+
+  // Clear persisted data on successful submission
+  const clearQuoteOnSuccess = () => clearQuote();
+  const clearEnquiryOnSuccess = () => clearEnquiry();
+
+  // Check if forms have unsaved changes
+  const hasUnsavedQuoteChanges = useFormPersistence(
+    quoteFormKey,
+    initialQuoteForm,
+    () => quoteForm,
+    (vals) => setQuoteForm(prev => ({ ...prev, ...vals })),
+    { excludeFields: ['currencyCode'], trackDirty: true }
+  ).isDirty();
+
+  const hasUnsavedEnquiryChanges = useFormPersistence(
+    enquiryFormKey,
+    initialEnquiryForm,
+    () => enquiryForm,
+    (vals) => setEnquiryForm(prev => ({ ...prev, ...vals })),
+    { trackDirty: true }
+  ).isDirty();
+
+  const hasUnsavedChanges = hasUnsavedQuoteChanges || hasUnsavedEnquiryChanges;
+
+  const { data: customers = [] } = useQuery({ queryKey: ['crm-customers'], queryFn: () => crmApi.listCustomers() });
+  const { data: pipeline } = useQuery({ queryKey: ['sales-pipeline'], queryFn: () => salesApi.getPipeline() });
+  const { data: quotations = [] } = useQuery({ queryKey: ['sales-quotations'], queryFn: () => salesApi.listQuotations() });
+  const { data: salesOrders = [] } = useQuery({ queryKey: ['sales-orders'], queryFn: () => salesApi.listSalesOrders() });
+  const { data: enquiries = [] } = useQuery({ queryKey: ['sales-enquiries'], queryFn: () => salesApi.listEnquiries() });
+
+  const refreshAll = () => {
+    void queryClient.invalidateQueries({ queryKey: ['sales-pipeline'] });
+    void queryClient.invalidateQueries({ queryKey: ['sales-quotations'] });
+    void queryClient.invalidateQueries({ queryKey: ['sales-orders'] });
+    void queryClient.invalidateQueries({ queryKey: ['sales-enquiries'] });
+  };
+
+  const createQuoteMutation = useMutation({
+    mutationFn: () =>
+      salesApi.createQuotation({
+        customerId: quoteForm.customerId,
+        currencyCode: quoteForm.currencyCode,
+        discountAmount: Number(quoteForm.discountAmount) || 0,
+        taxPercent: Number(quoteForm.taxPercent) || 5,
+        items: [
+          {
+            description: quoteForm.description,
+            glassType: quoteForm.glassType,
+            thicknessMm: Number(quoteForm.thicknessMm) || 10,
+            widthMm: Number(quoteForm.widthMm) || 1000,
+            heightMm: Number(quoteForm.heightMm) || 1000,
+            quantity: Number(quoteForm.quantity) || 1,
+            unitPrice: Number(quoteForm.unitPrice) || 0,
+          },
+        ],
+      }),
+    onSuccess: () => {
+      clearQuoteOnSuccess();
+      refreshAll();
+      toast.success('Quotation created');
+    },
+  });
+
+  const quoteActionMutation = useMutation({
+    mutationFn: ({ id, action }: { id: string; action: 'submit' | 'approve' | 'send' | 'accept' | 'convert' }) => {
+      if (action === 'submit') return salesApi.submitQuotation(id);
+      if (action === 'approve') return salesApi.approveQuotation(id);
+      if (action === 'send') return salesApi.sendQuotation(id);
+      if (action === 'accept') return salesApi.acceptQuotation(id, { customerPoNumber: `PO-${Date.now().toString().slice(-5)}` });
+      return salesApi.convertQuotationToOrder(id);
+    },
+    onSuccess: () => {
+      refreshAll();
+      toast.success('Quotation workflow updated');
+    },
+  });
+
+  const createEnquiryMutation = useMutation({
+    mutationFn: () => salesApi.createEnquiry(enquiryForm),
+    onSuccess: () => {
+      clearEnquiryOnSuccess();
+      refreshAll();
+      setEnquiryForm({ customerId: '', productRequirements: '', notes: '' });
+      toast.success('Sales enquiry created');
+    },
+  });
+
+  return (
+    <FormGuard
+      hasUnsavedChanges={hasUnsavedChanges}
+      message="You have unsaved quotation or enquiry data. Are you sure you want to leave?"
+      onConfirmLeave={clearQuoteOnSuccess}
+    >
+      <div className="space-y-6">
+        <div>
+          <h1 className="text-2xl font-bold page-title">Sales & Quotation Management</h1>
+          <p className="text-sm text-[var(--color-text-secondary)]">Sales enquiries, quotations with revisions & approvals, customer POs, and sales order conversion.</p>
+          {hasUnsavedChanges && (
+            <div className="mt-2 flex items-center gap-2 text-xs text-amber-800 bg-amber-50 px-3 py-2 rounded-lg border border-amber-200" role="alert">
+              <AlertCircle className="w-4 h-4 flex-shrink-0" />
+              <span>You have unsaved changes in the form. They will be preserved if you navigate away.</span>
+            </div>
+          )}
+        </div>
+
+      {pipeline && (
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <div className="card-sm"><div className="text-xs text-[var(--color-text-muted)]">Enquiries</div><div className="text-xl font-bold mt-1">{pipeline.enquiryCount}</div></div>
+          <div className="card-sm"><div className="text-xs text-[var(--color-text-muted)]">Open Pipeline</div><div className="text-xl font-bold mt-1">{Number(pipeline.pipelineValue || 0).toLocaleString()} AED</div></div>
+          <div className="card-sm"><div className="text-xs text-[var(--color-text-muted)]">Sales Orders</div><div className="text-xl font-bold mt-1">{pipeline.salesOrderCount}</div></div>
+          <div className="card-sm"><div className="text-xs text-[var(--color-text-muted)]">Won Value</div><div className="text-xl font-bold mt-1 text-emerald-600">{Number(pipeline.wonValue || 0).toLocaleString()} AED</div></div>
+        </div>
+      )}
+
+      <div className="flex flex-wrap gap-2 border-b border-[var(--color-border-subtle)] pb-2">
+        {([
+          ['quotations', 'Quotations', FileSpreadsheet],
+          ['sales-orders', 'Sales Orders', CheckCircle],
+          ['enquiries', 'Sales Enquiries', TrendingUp],
+        ] as const).map(([key, label, Icon]) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => setTab(key)}
+            className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-md text-sm font-medium transition-colors ${
+              tab === key
+                ? 'bg-[var(--color-brand-primary)] text-white'
+                : 'bg-[var(--color-bg-surface)] text-[var(--color-text-secondary)] border border-[var(--color-border-subtle)]'
+            }`}
+          >
+            <Icon className="w-4 h-4" />
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'quotations' && (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="card space-y-3">
+            <h2 className="text-base font-semibold">Prepare Quotation</h2>
+            <div>
+              <label className="label">Customer</label>
+              <select className="input" value={quoteForm.customerId} onChange={(e) => setQuoteForm({ ...quoteForm, customerId: e.target.value })}>
+                <option value="">-- Select Customer --</option>
+                {customers.map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+            </div>
+            <div><label className="label">Item Description</label><input className="input" value={quoteForm.description} onChange={(e) => setQuoteForm({ ...quoteForm, description: e.target.value })} /></div>
+            <div className="grid grid-cols-3 gap-2">
+              <div><label className="label">W (mm)</label><input type="number" className="input" value={quoteForm.widthMm} onChange={(e) => setQuoteForm({ ...quoteForm, widthMm: e.target.value })} /></div>
+              <div><label className="label">H (mm)</label><input type="number" className="input" value={quoteForm.heightMm} onChange={(e) => setQuoteForm({ ...quoteForm, heightMm: e.target.value })} /></div>
+              <div><label className="label">Qty</label><input type="number" className="input" value={quoteForm.quantity} onChange={(e) => setQuoteForm({ ...quoteForm, quantity: e.target.value })} /></div>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              <div><label className="label">Unit Price</label><input type="number" className="input" value={quoteForm.unitPrice} onChange={(e) => setQuoteForm({ ...quoteForm, unitPrice: e.target.value })} /></div>
+              <div><label className="label">Discount</label><input type="number" className="input" value={quoteForm.discountAmount} onChange={(e) => setQuoteForm({ ...quoteForm, discountAmount: e.target.value })} /></div>
+              <div><label className="label">VAT %</label><input type="number" className="input" value={quoteForm.taxPercent} onChange={(e) => setQuoteForm({ ...quoteForm, taxPercent: e.target.value })} /></div>
+            </div>
+            <button type="button" className="btn-primary w-full" disabled={!quoteForm.customerId || createQuoteMutation.isPending} onClick={() => createQuoteMutation.mutate()}>
+              Create Quotation
+            </button>
+          </div>
+
+          <div className="lg:col-span-2 card">
+            <h2 className="text-base font-semibold mb-3">Quotations ({quotations.length})</h2>
+            <div className="table-container">
+              <table className="table">
+                <thead><tr><th>Quote #</th><th>Rev</th><th>Total</th><th>Status</th><th>Workflow Actions</th></tr></thead>
+                <tbody>
+                  {quotations.map((q: any) => (
+                    <tr key={q.id}>
+                      <td className="font-mono text-xs">{q.quotationNo}</td>
+                      <td>v{q.revisionNo}</td>
+                      <td className="font-semibold">{Number(q.totalAmount || 0).toLocaleString()} {q.currencyCode}</td>
+                      <td><span className="badge-info">{q.status}</span></td>
+                      <td className="flex flex-wrap gap-1.5">
+                        {q.status === 'DRAFT' && <button type="button" className="btn-secondary text-xs py-1 px-2" onClick={() => quoteActionMutation.mutate({ id: q.id, action: 'submit' })}>Submit</button>}
+                        {q.status === 'PENDING_APPROVAL' && <button type="button" className="btn-success text-xs py-1 px-2" onClick={() => quoteActionMutation.mutate({ id: q.id, action: 'approve' })}>Approve</button>}
+                        {q.status === 'APPROVED' && <button type="button" className="btn-secondary text-xs py-1 px-2" onClick={() => quoteActionMutation.mutate({ id: q.id, action: 'send' })}><Send className="w-3 h-3" /> Send</button>}
+                        {q.status === 'SENT' && <button type="button" className="btn-secondary text-xs py-1 px-2" onClick={() => quoteActionMutation.mutate({ id: q.id, action: 'accept' })}>Accept PO</button>}
+                        {q.status === 'ACCEPTED' && <button type="button" className="btn-primary text-xs py-1 px-2" onClick={() => quoteActionMutation.mutate({ id: q.id, action: 'convert' })}><ArrowRightCircle className="w-3 h-3" /> Convert SO</button>}
+                      </td>
+                    </tr>
+                  ))}
+                  {quotations.length === 0 && <tr><td colSpan={5} className="text-center text-[var(--color-text-muted)] py-6">No quotations yet.</td></tr>}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {tab === 'sales-orders' && (
+        <div className="card">
+          <h2 className="text-base font-semibold mb-3">Sales Orders ({salesOrders.length})</h2>
+          <div className="table-container">
+            <table className="table">
+              <thead><tr><th>SO #</th><th>Customer PO</th><th>Subtotal</th><th>VAT</th><th>Total</th><th>Amendments</th><th>Status</th></tr></thead>
+              <tbody>
+                {salesOrders.map((so: any) => (
+                  <tr key={so.id}>
+                    <td className="font-mono text-xs">{so.salesOrderNo}</td>
+                    <td>{so.customerPoNumber || '—'}</td>
+                    <td>{Number(so.subtotal || 0).toLocaleString()}</td>
+                    <td>{Number(so.taxAmount || 0).toLocaleString()} ({so.taxPercent}%)</td>
+                    <td className="font-semibold">{Number(so.totalAmount || 0).toLocaleString()} {so.currencyCode}</td>
+                    <td>{so.amendmentCount}</td>
+                    <td><span className="badge-success">{so.status}</span></td>
+                  </tr>
+                ))}
+                {salesOrders.length === 0 && <tr><td colSpan={7} className="text-center text-[var(--color-text-muted)] py-6">No sales orders yet.</td></tr>}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {tab === 'enquiries' && (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="card space-y-3">
+            <h2 className="text-base font-semibold">New Sales Enquiry</h2>
+            <div>
+              <label className="label">Customer</label>
+              <select className="input" value={enquiryForm.customerId} onChange={(e) => setEnquiryForm({ ...enquiryForm, customerId: e.target.value })}>
+                <option value="">-- Select Customer --</option>
+                {customers.map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+            </div>
+            <div><label className="label">Product Requirements</label><textarea className="input" rows={3} value={enquiryForm.productRequirements} onChange={(e) => setEnquiryForm({ ...enquiryForm, productRequirements: e.target.value })} /></div>
+            <button type="button" className="btn-primary w-full" disabled={!enquiryForm.customerId} onClick={() => createEnquiryMutation.mutate()}>Create Enquiry</button>
+          </div>
+          <div className="lg:col-span-2 card">
+            <h2 className="text-base font-semibold mb-3">Sales Enquiries ({enquiries.length})</h2>
+            <div className="table-container">
+              <table className="table">
+                <thead><tr><th>Enquiry #</th><th>Requirements</th><th>Status</th></tr></thead>
+                <tbody>
+                  {enquiries.map((e: any) => (
+                    <tr key={e.id}><td className="font-mono text-xs">{e.enquiryNo}</td><td className="text-xs">{e.productRequirements || '—'}</td><td><span className="badge-info">{e.status}</span></td></tr>
+                  ))}
+                  {enquiries.length === 0 && <tr><td colSpan={3} className="text-center text-[var(--color-text-muted)] py-6">No sales enquiries yet.</td></tr>}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  </FormGuard>
+);
+}

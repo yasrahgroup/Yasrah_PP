@@ -1,0 +1,412 @@
+/**
+ * YasrahDesign Tokens
+ * Centralized design system tokens as CSS custom properties
+ * Import this in index.css before Tailwind layers
+ */
+
+:root {
+  /* ============================================================
+     COLOR SYSTEM - Semantic tokens (not literal color names)
+     ============================================================ */
+
+  /* Brand Colors */
+  --color-brand-primary: #1768d2;
+  --color-brand-primary-hover: #1058b8;
+  --color-brand-primary-active: #0d4a96;
+  --color-brand-primary-light: #e0efff;
+  --color-brand-primary-text: #1d68b8;
+
+  /* Neutral Colors */
+  --color-neutral-50: #f8fafc;
+  --color-neutral-100: #f1f5f9;
+  --color-neutral-200: #e2e8f0;
+  --color-neutral-300: #cbd5e1;
+  --color-neutral-400: #94a3b8;
+  --color-neutral-500: #64748b;
+  --color-neutral-600: #475569;
+  --color-neutral-700: #334155;
+  --color-neutral-800: #1e293b;
+  --color-neutral-900: #0f172a;
+  --color-neutral-950: #020617;
+
+  /* Surface Colors */
+  --color-bg-primary: #f2f5fa;
+  --color-bg-surface: #ffffff;
+  --color-bg-surface-hover: #f8faff;
+  --color-bg-surface-active: #f0f4f9;
+  --color-bg-sidebar: #0c1f3d;
+  --color-bg-sidebar-hover: #132d54;
+  --color-bg-sidebar-active: #1d4373;
+  --color-bg-overlay: rgba(12, 31, 61, 0.6);
+  --color-bg-modal-backdrop: rgba(2, 6, 23, 0.5);
+
+  /* Sidebar Theme Colors (Original Midnight Navy #0c1f3d) */
+  --sidebar-bg: #0c1f3d;
+  --sidebar-bg-hover: #132d54;
+  --sidebar-bg-active: #1d4373;
+  --sidebar-border: rgba(255, 255, 255, 0.08);
+  --sidebar-text-primary: #ffffff;
+  --sidebar-text-secondary: #94b4d6;
+  --sidebar-text-muted: #7ea0c5;
+  --sidebar-brand-primary: #1768d2;
+  --sidebar-brand-hover: #1b74e8;
+  --sidebar-accent: #38bdf8;
+  --sidebar-accent-light: #7dd3fc;
+
+  /* Border Colors */
+  --color-border-subtle: #dfe6ef;
+  --color-border-default: #d4deea;
+  --color-border-strong: #c7d5e6;
+  --color-border-focus: #1768d2;
+  --color-border-error: #e57373;
+  --color-border-success: #81c784;
+
+  /* Text Colors */
+  --color-text-primary: #1c2d46;
+  --color-text-secondary: #5f6f82;
+  --color-text-muted: #75859a;
+  --color-text-disabled: #a0aec0;
+  --color-text-inverse: #ffffff;
+  --color-text-link: #1768d2;
+  --color-text-link-hover: #1058b8;
+
+  /* Semantic Status Colors - Light Theme */
+  /* Info */
+  --color-status-info-bg: #e0efff;
+  --color-status-info-text: #1d68b8;
+  --color-status-info-border: #93c5fd;
+  --color-status-info-icon: #1d68b8;
+
+  /* Success */
+  --color-status-success-bg: #d9f5e6;
+  --color-status-success-text: #14774d;
+  --color-status-success-border: #86efac;
+  --color-status-success-icon: #14774d;
+
+  /* Warning */
+  --color-status-warning-bg: #fff0c7;
+  --color-status-warning-text: #956610;
+  --color-status-warning-border: #fde047;
+  --color-status-warning-icon: #956610;
+
+  /* Danger */
+  --color-status-danger-bg: #fde6e8;
+  --color-status-danger-text: #b33448;
+  --color-status-danger-border: #fca5a5;
+  --color-status-danger-icon: #b33448;
+
+  /* Neutral */
+  --color-status-neutral-bg: #edf1f5;
+  --color-status-neutral-text: #657487;
+  --color-status-neutral-border: #d4deea;
+  --color-status-neutral-icon: #657487;
+
+  /* ============================================================
+     DARK THEME TOKENS (opt-in via [data-theme="dark"])
+     ============================================================ */
+}
+
+/* Dark theme overrides */
+[data-theme="dark"] {
+  --color-bg-primary: #0f172a;
+  --color-bg-surface: #1e293b;
+  --color-bg-surface-hover: #334155;
+  --color-bg-surface-active: #475569;
+  --color-bg-sidebar: #081526;
+  --color-bg-sidebar-hover: #0c1f3d;
+  --color-bg-sidebar-active: #102848;
+  --color-bg-overlay: rgba(2, 6, 23, 0.8);
+  --color-bg-modal-backdrop: rgba(0, 0, 0, 0.7);
+
+  --color-border-subtle: #334155;
+  --color-border-default: #475569;
+  --color-border-strong: #64748b;
+  --color-border-focus: #3b82f6;
+
+  --color-text-primary: #f1f5f9;
+  --color-text-secondary: #cbd5e1;
+  --color-text-muted: #94a3b8;
+  --color-text-disabled: #64748b;
+  --color-text-inverse: #0f172a;
+
+  /* Semantic Status Colors - Dark Theme */
+  --color-status-info-bg: #0d2b4a;
+  --color-status-info-text: #7ec3ff;
+  --color-status-info-border: #1e4a7a;
+  --color-status-info-icon: #7ec3ff;
+
+  --color-status-success-bg: #0d3a24;
+  --color-status-success-text: #6ee7b7;
+  --color-status-success-border: #14532d;
+  --color-status-success-icon: #6ee7b7;
+
+  --color-status-warning-bg: #3d2e00;
+  --color-status-warning-text: #fcd34d;
+  --color-status-warning-border: #5c4600;
+  --color-status-warning-icon: #fcd34d;
+
+  --color-status-danger-bg: #3d0d15;
+  --color-status-danger-text: #fca5a5;
+  --color-status-danger-border: #7a1a25;
+  --color-status-danger-icon: #fca5a5;
+
+  --color-status-neutral-bg: #1e2d3d;
+  --color-status-neutral-text: #94a3b8;
+  --color-status-neutral-border: #334155;
+  --color-status-neutral-icon: #94a3b8;
+}
+
+/* ============================================================
+   SPACING SYSTEM (0.25rem base unit; scales with html font-size)
+   ============================================================ */
+:root {
+  --space-0: 0;
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
+  --space-20: 5rem;
+  --space-24: 6rem;
+}
+
+/* ============================================================
+   TYPOGRAPHY SYSTEM
+   ============================================================ */
+:root {
+  /* Font Families */
+  --font-family-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-family-mono: 'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Font Sizes (with line heights) */
+  /* Display */
+  --text-display-xl-size: 2.25rem;
+  --text-display-xl-line: 2.75rem;
+  --text-display-xl-weight: 700;
+
+  --text-display-lg-size: 1.875rem;
+  --text-display-lg-line: 2.375rem;
+  --text-display-lg-weight: 700;
+
+  --text-display-md-size: 1.5rem;
+  --text-display-md-line: 2rem;
+  --text-display-md-weight: 600;
+
+  --text-display-sm-size: 1.25rem;
+  --text-display-sm-line: 1.75rem;
+  --text-display-sm-weight: 600;
+
+  /* Heading */
+  --text-heading-lg-size: 1.125rem;
+  --text-heading-lg-line: 1.625rem;
+  --text-heading-lg-weight: 600;
+
+  --text-heading-md-size: 1rem;
+  --text-heading-md-line: 1.5rem;
+  --text-heading-md-weight: 600;
+
+  --text-heading-sm-size: 0.875rem;
+  --text-heading-sm-line: 1.375rem;
+  --text-heading-sm-weight: 600;
+
+  /* Body */
+  --text-body-lg-size: 1rem;
+  --text-body-lg-line: 1.5rem;
+  --text-body-lg-weight: 400;
+
+  --text-body-md-size: 0.875rem;
+  --text-body-md-line: 1.375rem;
+  --text-body-md-weight: 400;
+
+  --text-body-sm-size: 0.8125rem;
+  --text-body-sm-line: 1.25rem;
+  --text-body-sm-weight: 400;
+
+  /* Caption / Small */
+  --text-caption-size: 0.75rem;
+  --text-caption-line: 1.125rem;
+  --text-caption-weight: 500;
+
+  --text-overline-size: 0.6875rem;
+  --text-overline-line: 1rem;
+  --text-overline-weight: 600;
+  --text-overline-transform: uppercase;
+  --text-overline-tracking: 0.08em;
+
+  /* Monospace */
+  --text-mono-sm-size: 0.75rem;
+  --text-mono-sm-line: 1.125rem;
+  --text-mono-sm-weight: 500;
+
+  --text-mono-base-size: 0.875rem;
+  --text-mono-base-line: 1.375rem;
+  --text-mono-base-weight: 500;
+}
+
+/* ============================================================
+   BORDER RADIUS SYSTEM
+   ============================================================ */
+:root {
+  --radius-none: 0;
+  --radius-xs: 0.125rem;
+  --radius-sm: 0.25rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+  --radius-2xl: 1.5rem;
+  --radius-full: 9999px;
+}
+
+/* ============================================================
+   SHADOW SYSTEM
+   ============================================================ */
+:root {
+  --shadow-xs: 0 1px 2px rgba(25, 52, 84, 0.04);
+  --shadow-sm: 0 2px 4px rgba(25, 52, 84, 0.06);
+  --shadow-md: 0 4px 12px rgba(25, 52, 84, 0.08);
+  --shadow-lg: 0 8px 24px rgba(25, 52, 84, 0.10);
+  --shadow-xl: 0 16px 48px rgba(25, 52, 84, 0.12);
+  --shadow-2xl: 0 24px 64px rgba(25, 52, 84, 0.15);
+
+  /* Colored shadows for brand */
+  --shadow-brand-sm: 0 2px 4px rgba(23, 104, 210, 0.15);
+  --shadow-brand-md: 0 4px 12px rgba(23, 104, 210, 0.20);
+  --shadow-brand-lg: 0 8px 24px rgba(23, 104, 210, 0.25);
+}
+
+/* ============================================================
+   TRANSITION SYSTEM
+   ============================================================ */
+:root {
+  --transition-fast: 100ms ease-out;
+  --transition-base: 150ms ease-out;
+  --transition-slow: 250ms ease-out;
+  --transition-slower: 350ms ease-out;
+}
+
+/* ============================================================
+   Z-INDEX SYSTEM
+   ============================================================ */
+:root {
+  --z-hide: -1;
+  --z-base: 0;
+  --z-dropdown: 100;
+  --z-sticky: 200;
+  --z-fixed: 300;
+  --z-modal-backdrop: 400;
+  --z-modal: 500;
+  --z-popover: 600;
+  --z-tooltip: 700;
+  --z-toast: 800;
+  --z-max: 9999;
+}
+
+/* ============================================================
+   BREAKPOINTS (for reference - Tailwind handles these)
+   ============================================================ */
+:root {
+  --breakpoint-sm: 640px;
+  --breakpoint-md: 768px;
+  --breakpoint-lg: 1024px;
+  --breakpoint-xl: 1280px;
+  --breakpoint-2xl: 1536px;
+}
+
+/* ============================================================
+   COMPONENT-SPECIFIC TOKENS
+   ============================================================ */
+:root {
+  /* Sidebar */
+  --sidebar-width-expanded: 16.5rem;
+  --sidebar-width-collapsed: 4.5rem;
+  --sidebar-header-height: 4.125rem;
+
+  /* Topbar */
+  --topbar-height: 4.125rem;
+  --topbar-height-mobile: 3.5rem;
+
+  /* Page Header */
+  --page-header-padding-y: var(--space-6);
+  --page-header-padding-x: var(--space-4);
+
+  /* Card */
+  --card-padding: var(--space-6);
+  --card-padding-sm: var(--space-4);
+  --card-gap: var(--space-6);
+
+  /* Form */
+  --form-field-gap: var(--space-4);
+  --form-label-gap: var(--space-2);
+  --input-height: 2.5rem;
+  --input-height-sm: 2.25rem;
+  --input-height-lg: 3rem;
+
+  /* Table */
+  --table-header-height: 2.75rem;
+  --table-row-height: 3rem;
+  --table-row-height-sm: 2.5rem;
+  --table-cell-padding-x: var(--space-4);
+  --table-cell-padding-y: var(--space-3);
+
+  /* Button */
+  --btn-height-sm: 2rem;
+  --btn-height-md: 2.5rem;
+  --btn-height-lg: 3rem;
+  --btn-padding-x-sm: var(--space-3);
+  --btn-padding-x-md: var(--space-4);
+  --btn-padding-x-lg: var(--space-6);
+
+  /* Badge */
+  --badge-height: 1.5rem;
+  --badge-height-sm: 1.25rem;
+  --badge-padding-x: var(--space-2);
+  --badge-padding-x-sm: var(--space-1);
+  --badge-radius: var(--radius-full);
+
+  /* Modal */
+  --modal-max-width-sm: 22.5rem;
+  --modal-max-width-md: 32.5rem;
+  --modal-max-width-lg: 45rem;
+  --modal-max-width-xl: 57.5rem;
+  --modal-max-width-full: calc(100vw - var(--space-8));
+
+  /* Tooltip */
+  --tooltip-max-width: 17.5rem;
+  --tooltip-gap: var(--space-1);
+
+  /* Progress Stepper */
+  --stepper-icon-size: 2rem;
+  --stepper-icon-size-sm: 1.5rem;
+  --stepper-line-width: 2px;
+}
+
+/* ============================================================
+   FOCUS VISIBLE POLYFILL (for older browsers)
+   ============================================================ */
+:focus:not(:focus-visible) {
+  outline: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-border-focus);
+  outline-offset: 2px;
+}
+
+/* Custom focus ring utility */
+.focus-ring {
+  @apply focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[var(--color-brand-primary)];
+}
+
+/* Skip link for accessibility */
+.skip-link {
+  @apply absolute -top-10 left-4 z-[var(--z-toast)] px-4 py-2 bg-[var(--color-brand-primary)] text-white rounded-md transition-all;
+}
+
+.skip-link:focus {
+  @apply top-4;
+}

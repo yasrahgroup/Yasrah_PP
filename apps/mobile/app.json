@@ -1,0 +1,62 @@
+{
+  "expo": {
+    "name": "YasrahPP",
+    "slug": "yasrah-mes",
+    "version": "2.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "scheme": "yasrah-mes",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#0F172A"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.yasrah.mes",
+      "infoPlist": {
+        "NSCameraUsageDescription": "YasrahPP uses the camera to scan Job Card QR codes on the production floor."
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#0F172A"
+      },
+      "package": "com.yasrah.mes",
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.RECEIVE_BOOT_COMPLETED",
+        "android.permission.VIBRATE"
+      ]
+    },
+    "plugins": [
+      "expo-router",
+      "expo-sqlite",
+      "expo-secure-store",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow YasrahPP to scan Job Card QR codes."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#0EA5E9"
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "extra": {
+      "apiUrl": "http://10.0.2.2:8000",
+      "router": {
+        "origin": false
+      }
+    }
+  }
+}

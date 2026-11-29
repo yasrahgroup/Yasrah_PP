@@ -1,0 +1,862 @@
+import api from './client';
+import type {
+  CustomerResponse,
+  JobCardCloseResponse,
+  JobCardDetailResponse,
+  JobCardResponse,
+  PackingBalanceResponse,
+  PackingBatchCreate,
+  PackingBatchResponse,
+  ProductionOrderCreate,
+  ProductionOrderListResponse,
+  ProductionOrderResponse,
+  ProductionSummaryResponse,
+  ProductResponse,
+  ProjectResponse,
+  QcInspectionCreate,
+  QcInspectionResponse,
+  QrResponse,
+  ReworkItemResponse,
+  ReworkResolution,
+  ScanEventResponse,
+  ScanLookupResponse,
+  ScanRequest,
+  ScanResponse,
+  TokenResponse,
+  UserResponse,
+  WorkCenterResponse,
+} from '@yasrah/api-client';
+
+// Auth
+export const authApi = {
+  login: (username: string, password: string) =>
+    api.post<TokenResponse>('/api/v1/auth/login', { username, password }),
+  me: () => api.get<UserResponse>('/api/v1/auth/me'),
+  refresh: (refresh_token: string) =>
+    api.post<TokenResponse>('/api/v1/auth/refresh', { refresh_token }),
+  logout: (refresh_token?: string | null) =>
+    api.post<{ message: string }>('/api/v1/auth/logout', refresh_token ? { refresh_token } : {}),
+};
+
+// Customers
+export const customersApi = {
+  list: (search?: string) =>
+    api.get<CustomerResponse[]>('/api/v1/customers', { params: { search } }),
+  create: (data: { name: string; code?: string }) =>
+    api.post<CustomerResponse>('/api/v1/customers', data),
+  get: (id: string) => api.get<CustomerResponse>(`/api/v1/customers/${id}`),
+  delete: (id: string) => api.delete<void>(`/api/v1/customers/${id}`),
+};
+
+// Projects
+export const projectsApi = {
+  list: (customer_id?: string, search?: string) =>
+    api.get<ProjectResponse[]>('/api/v1/projects', { params: { customer_id, search } }),
+  create: (data: { customer_id: string; name: string; code?: string }) =>
+    api.post<ProjectResponse>('/api/v1/projects', data),
+  get: (id: string) => api.get<ProjectResponse>(`/api/v1/projects/${id}`),
+  delete: (id: string) => api.delete<void>(`/api/v1/projects/${id}`),
+};
+
+// Products
+export const productsApi = {
+  list: (search?: string) =>
+    api.get<ProductResponse[]>('/api/v1/products', { params: { search } }),
+  create: (data: { code: string; name: string; product_type: string; lites_per_unit?: number }) =>
+    api.post<ProductResponse>('/api/v1/products', data),
+  get: (id: string) => api.get<ProductResponse>(`/api/v1/products/${id}`),
+  delete: (id: string) => api.delete<void>(`/api/v1/products/${id}`),
+};
+
+// Work Centers
+export const workCentersApi = {
+  list: (active?: boolean) =>
+    api.get<WorkCenterResponse[]>('/api/v1/work-centers', { params: { active } }),
+  create: (data: { code: string; name: string; stage: string; active?: boolean }) =>
+    api.post<WorkCenterResponse>('/api/v1/work-centers', data),
+  get: (id: string) => api.get<WorkCenterResponse>(`/api/v1/work-centers/${id}`),
+  delete: (id: string) => api.delete<void>(`/api/v1/work-centers/${id}`),
+};
+
+// Production Orders
+export const ordersApi = {
+  list: (params?: { status?: string; search?: string; page?: number; page_size?: number }) =>
+    api.get<ProductionOrderListResponse>('/api/v1/orders', { params }),
+  create: (data: ProductionOrderCreate) =>
+    api.post<ProductionOrderResponse>('/api/v1/orders', data),
+  get: (id: string) => api.get<ProductionOrderResponse>(`/api/v1/orders/${id}`),
+  generateJobCard: (id: string) => api.post<JobCardResponse>(`/api/v1/orders/${id}/job-card`),
+  getJobCardQR: (id: string) => api.get<QrResponse>(`/api/v1/orders/${id}/job-card/qr`),
+};
+
+// Job Cards
+export const jobCardsApi = {
+  list: (status?: string) => api.get<JobCardResponse[]>('/api/v1/job-cards', { params: { status } }),
+  get: (id: string) => api.get<JobCardDetailResponse>(`/api/v1/job-cards/${id}`),
+  getQR: (id: string) => api.get<QrResponse>(`/api/v1/job-cards/${id}/qr`),
+  close: (id: string) => api.post<JobCardCloseResponse>(`/api/v1/job-cards/${id}/close`),
+  getAuditEvents: (id: string) =>
+    api.get<ScanEventResponse[]>(`/api/v1/job-cards/${id}/audit-events`),
+};
+
+// Scans
+export const scansApi = {
+  submit: (data: ScanRequest) => api.post<ScanResponse>('/api/v1/scans', data),
+  lookup: (qr_token: string, station_code?: string) =>
+    api.get<ScanLookupResponse>(`/api/v1/scans/lookup/${encodeURIComponent(qr_token)}`, {
+      params: station_code ? { station_code } : undefined,
+    }),
+  audit: (params?: {
+    job_card_no?: string;
+    station_code?: string;
+    action?: string;
+    accepted?: boolean;
+    limit?: number;
+  }) => api.get<ScanEventResponse[]>('/api/v1/scans/audit', { params }),
+};
+
+// QC
+export const qcApi = {
+  createInspection: (data: QcInspectionCreate) =>
+    api.post<QcInspectionResponse>('/api/v1/qc/inspections', data),
+  listInspections: (jobCardId: string) =>
+    api.get<QcInspectionResponse[]>(`/api/v1/qc/${jobCardId}/inspections`),
+  getPackableBalance: (jobCardId: string) =>
+    api.get<{ packable_balance: number }>(`/api/v1/qc/${jobCardId}/packable-balance`),
+  listRework: (jobCardId: string) =>
+    api.get<ReworkItemResponse[]>(`/api/v1/qc/${jobCardId}/rework`),
+  listAllRework: (disposition?: string) =>
+    api.get<ReworkItemResponse[]>('/api/v1/qc/rework', { params: disposition ? { disposition } : undefined }),
+  resolveRework: (reworkId: string, data: ReworkResolution) =>
+    api.post<ReworkItemResponse>(`/api/v1/qc/rework/${reworkId}/resolve`, data),
+};
+
+// Packing
+export const packingApi = {
+  createBatch: (data: PackingBatchCreate) =>
+    api.post<PackingBatchResponse>('/api/v1/packing/batches', data),
+  listBatches: (jobCardId: string) =>
+    api.get<PackingBatchResponse[]>(`/api/v1/packing/${jobCardId}/batches`),
+  getBalance: (jobCardId: string) =>
+    api.get<PackingBalanceResponse>(`/api/v1/packing/${jobCardId}/balance`),
+};
+
+// Reports
+export const reportsApi = {
+  getProductionSummary: (params?: {
+    customer_id?: string;
+    status?: string;
+    date_from?: string;
+    date_to?: string;
+  }) => api.get<ProductionSummaryResponse>('/api/v1/reports/production-summary', { params }),
+  getAuditEvents: (jobCardId: string) =>
+    api.get<ScanEventResponse[]>(`/api/v1/reports/job-card/${jobCardId}/audit`),
+};
+
+// Notifications
+export interface NotificationItem {
+  id: string;
+  title: string;
+  body: string;
+  category?: string;
+  entity_type?: string;
+  entity_id?: string;
+  deep_link?: string;
+  is_read: boolean;
+  read_at?: string;
+  created_at: string;
+}
+
+export interface NotificationListResponse {
+  items: NotificationItem[];
+  total: number;
+  unread_count: number;
+}
+
+export const notificationsApi = {
+  list: (params?: { page?: number; page_size?: number }) =>
+    api.get<NotificationListResponse>('/api/v1/notifications', { params }),
+  markRead: (id: string) =>
+    api.post<NotificationItem>(`/api/v1/notifications/${id}/read`),
+};
+
+// Raw Materials & Stock
+export interface RawMaterialItem {
+  id: string;
+  code: string;
+  name: string;
+  material_type: string;
+  unit_of_measure: string;
+  thickness_mm?: number;
+  width_mm?: number;
+  height_mm?: number;
+  color?: string;
+  specification?: string;
+  min_stock_level?: number;
+  reorder_level?: number;
+  reorder_quantity?: number;
+  unit_cost?: number;
+  currency?: string;
+  active: boolean;
+}
+
+export interface RawMaterialStockEntry {
+  id: string;
+  material_id: string;
+  location?: string;
+  batch_no?: string;
+  quantity_on_hand: number;
+  quantity_reserved: number;
+  quantity_available: number;
+  material_code?: string;
+  material_name?: string;
+}
+
+export interface StockAvailabilityItem {
+  material_id: string;
+  material_code: string;
+  material_name: string;
+  total_on_hand: number;
+  total_reserved: number;
+  total_available: number;
+  unit_of_measure: string;
+  low_stock: boolean;
+  reorder_needed: boolean;
+  stock_entries: RawMaterialStockEntry[];
+}
+
+export interface RawMaterialMovementCreate {
+  material_id: string;
+  stock_entry_id?: string;
+  movement_type: 'RECEIPT' | 'ISSUE' | 'ADJUSTMENT' | 'RETURN' | 'TRANSFER';
+  quantity: number;
+  reference_type?: string;
+  reference_no?: string;
+  from_location?: string;
+  to_location?: string;
+  batch_no?: string;
+  notes?: string;
+}
+
+export const rawMaterialsApi = {
+  list: (params?: { material_type?: string; active?: boolean; search?: string }) =>
+    api.get<RawMaterialItem[]>('/api/v1/raw-materials', { params }),
+  getAvailability: (params?: { material_type?: string; low_stock_only?: boolean }) =>
+    api.get<StockAvailabilityItem[]>('/api/v1/raw-materials/availability', { params }),
+  createMovement: (data: RawMaterialMovementCreate) =>
+    api.post('/api/v1/raw-materials/movements', data),
+};
+
+export interface CuttingPatternPart {
+  id?: string;
+  part_name?: string;
+  width_mm: number;
+  height_mm: number;
+  quantity_per_pattern: number;
+  sequence?: number;
+}
+
+export interface CuttingPattern {
+  id?: string;
+  name?: string;
+  description?: string;
+  sheet_width_mm: number;
+  sheet_height_mm: number;
+  sheet_thickness_mm: number;
+  glass_spec?: string;
+  parts?: CuttingPatternPart[];
+  created_at?: string;
+}
+
+export interface CuttingPatternCreate {
+  name: string;
+  description?: string;
+  sheet_width_mm: number;
+  sheet_height_mm: number;
+  sheet_thickness_mm: number;
+  glass_spec?: string;
+  parts: CuttingPatternPart[];
+}
+
+export const cuttingPatternsApi = {
+  list: (search?: string) =>
+    api.get<CuttingPattern[]>('/api/v1/raw-materials/cutting-patterns', { params: { search } }),
+  get: (id: string) => api.get<CuttingPattern>(`/api/v1/raw-materials/cutting-patterns/${id}`),
+  create: (data: CuttingPatternCreate) =>
+    api.post<CuttingPattern>('/api/v1/raw-materials/cutting-patterns', data),
+};
+
+export interface ShiftHandover {
+  id: string;
+  shift_date: string;
+  shift_name: string;
+  from_shift: string;
+  to_shift: string;
+  work_center_id?: string;
+  outgoing_notes: string;
+  incoming_notes: string;
+  open_issues: string;
+  safety_notes: string;
+  handed_over_by?: string;
+  created_at: string;
+}
+
+export interface ShiftHandoverCreate {
+  shift_date: string;
+  shift_name: string;
+  from_shift: string;
+  to_shift: string;
+  work_center_id?: string;
+  outgoing_notes: string;
+  incoming_notes: string;
+  open_issues: string;
+  safety_notes: string;
+}
+
+export const shiftHandoversApi = {
+  list: () => api.get<ShiftHandover[]>('/api/v1/shift-handovers'),
+  create: (data: ShiftHandoverCreate) =>
+    api.post<ShiftHandover>('/api/v1/shift-handovers', data),
+};
+
+export interface WorkCenterDowntime {
+  id: string;
+  work_center_id: string;
+  work_center_code: string;
+  work_center_name: string;
+  reason: string;
+  started_at: string;
+  ended_at?: string | null;
+  notes?: string;
+  resolution_notes?: string;
+  reported_by?: string;
+  duration_minutes?: number;
+}
+
+export interface WorkCenterDowntimeCreate {
+  reason: string;
+  started_at: string;
+  notes?: string;
+}
+
+export interface WorkCenterDowntimeEnd {
+  ended_at: string;
+  resolution_notes?: string;
+}
+
+export const workCenterDowntimeApi = {
+  list: (params?: { work_center_id?: string; from?: string; to?: string }) =>
+    api.get<WorkCenterDowntime[]>('/api/v1/work-centers/downtime', { params }),
+  start: (workCenterId: string, data: WorkCenterDowntimeCreate) =>
+    api.post<WorkCenterDowntime>(`/api/v1/work-centers/${workCenterId}/downtime`, data),
+  end: (id: string, data: WorkCenterDowntimeEnd) =>
+    api.patch<WorkCenterDowntime>(`/api/v1/work-centers/downtime/${id}/end`, data),
+};
+
+// Centralized Feature Management & Platform Super Admin (snake_case matching backend Jackson)
+export interface EffectiveFeatureItem {
+  feature_key: string;
+  name: string;
+  description: string;
+  parent_module: string;
+  parent_feature_key?: string | null;
+  category: string;
+  is_module: boolean;
+  globally_enabled: boolean;
+  tenant_enabled: boolean;
+  effective_enabled: boolean;
+  availability_status: string;
+  dependencies: string[];
+  ui_navigation: string[];
+  config: Record<string, unknown>;
+  effective_from?: string | null;
+  effective_until?: string | null;
+}
+
+export interface EffectiveFeatureSetResponse {
+  tenant_id: string;
+  config_version: number;
+  is_demo: boolean;
+  features: Record<string, boolean>;
+  details: EffectiveFeatureItem[];
+  company_capabilities: Record<string, unknown>;
+}
+
+export interface CompanySummary {
+  id: string;
+  slug: string;
+  name: string;
+  status: string;
+  subscription_tier: string;
+  is_demo: boolean;
+  config_version: number;
+  contact_email?: string | null;
+  custom_domain?: string | null;
+  deployment_url?: string | null;
+  active_users: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PlatformDashboard {
+  total_companies: number;
+  active_companies: number;
+  suspended_companies: number;
+  deactivated_companies: number;
+  demo_companies: number;
+  total_users: number;
+  registered_features: number;
+  recent_audit_count: number;
+}
+
+export interface FeatureHistoryItem {
+  id: string;
+  tenant_id: string;
+  config_version: number;
+  feature_key: string;
+  action: string;
+  previous_enabled?: boolean | null;
+  new_enabled?: boolean | null;
+  changed_by_username?: string | null;
+  reason?: string | null;
+  created_at: string;
+}
+
+export const featuresApi = {
+  getEffective: () => api.get<EffectiveFeatureSetResponse>('/api/v1/features/effective'),
+  getEnabledMap: () => api.get<Record<string, boolean>>('/api/v1/features/enabled'),
+};
+
+export const platformApi = {
+  getDashboard: () => api.get<PlatformDashboard>('/api/v1/platform/dashboard'),
+  listCompanies: () => api.get<CompanySummary[]>('/api/v1/platform/companies'),
+  createCompany: (data: {
+    slug: string;
+    name: string;
+    subscription_tier?: string;
+    is_demo?: boolean;
+    contact_email?: string;
+    custom_domain?: string;
+    deployment_url?: string;
+    admin_username?: string;
+    admin_full_name?: string;
+    admin_password?: string;
+  }) => api.post<CompanySummary>('/api/v1/platform/companies', data),
+  updateCompanyStatus: (companyId: string, status: string, reason?: string, customDomain?: string, deploymentUrl?: string) =>
+    api.patch<CompanySummary>(`/api/v1/platform/companies/${companyId}/status`, {
+      status,
+      reason,
+      custom_domain: customDomain,
+      deployment_url: deploymentUrl,
+    }),
+  getCompanyHealth: (companyId: string) =>
+    api.get<{
+      company_id: string;
+      company_name: string;
+      status: string;
+      config_version: number;
+      active_users: number;
+      enabled_feature_count: number;
+      healthy: boolean;
+      checked_at: string;
+    }>(`/api/v1/platform/companies/${companyId}/health`),
+  getCompanyFeatures: (companyId: string) =>
+    api.get<EffectiveFeatureSetResponse>(`/api/v1/platform/companies/${companyId}/features`),
+  updateCompanyFeatures: (
+    companyId: string,
+    data: {
+      features: Array<{ feature_key: string; enabled: boolean; availability_status?: string }>;
+      company_capabilities?: Record<string, unknown>;
+      reason?: string;
+    }
+  ) => api.put<EffectiveFeatureSetResponse>(`/api/v1/platform/companies/${companyId}/features`, data),
+  applyDemoPreset: (companyId: string, preset: string) =>
+    api.post<EffectiveFeatureSetResponse>(`/api/v1/platform/companies/${companyId}/features/demo-preset?preset=${encodeURIComponent(preset)}`),
+  getCompanyFeatureHistory: (companyId: string) =>
+    api.get<FeatureHistoryItem[]>(`/api/v1/platform/companies/${companyId}/features/history`),
+  toggleGlobalFeature: (featureKey: string, enabled: boolean, reason?: string) =>
+    api.put<Record<string, boolean>>(`/api/v1/platform/features/${encodeURIComponent(featureKey)}`, { enabled, reason }),
+  listPlatformAdmins: () =>
+    api.get<Array<{ id: string; username: string; full_name: string; active: boolean; created_at: string }>>('/api/v1/platform/admins'),
+  createPlatformAdmin: (data: { username: string; full_name: string; password: string }) =>
+    api.post('/api/v1/platform/admins', data),
+  listAuditLogs: (limit = 50) =>
+    api.get<
+      Array<{
+        id: number;
+        user_id?: string;
+        username?: string;
+        actor_role?: string;
+        company_id?: string;
+        module_name?: string;
+        feature_key?: string;
+        previous_value?: string;
+        new_value?: string;
+        correlation_id?: string;
+        reason?: string;
+        action_source?: string;
+        outcome?: string;
+        event_type: string;
+        ip_address?: string;
+        details?: Record<string, unknown>;
+        created_at: string;
+      }>
+    >('/api/v1/platform/audit-logs', { params: { limit } }),
+  listCrossCompanyGrants: () =>
+    api.get<Array<{ id: string; admin_username: string; target_tenant_id: string; reason: string; granted_at: string; expires_at: string; revoked_at?: string | null }>>('/api/v1/platform/cross-company-access'),
+  grantCrossCompanyAccess: (data: { target_tenant_id: string; reason: string; duration_minutes?: number }) =>
+    api.post('/api/v1/platform/cross-company-access', data),
+  revokeCrossCompanyGrant: (grantId: string) =>
+    api.delete(`/api/v1/platform/cross-company-access/${grantId}`),
+  listGlobalUsers: (params: {
+    search?: string;
+    companyId?: string;
+    role?: string;
+    department?: string;
+    status?: string;
+    sortBy?: string;
+    sortDir?: string;
+    page?: number;
+    size?: number;
+  }) => api.get<{ items: GlobalUserItem[]; total: number; page: number; size: number }>('/api/v1/platform/users', { params }),
+  inspectGlobalUser: (userId: string) =>
+    api.get<GlobalUserProfile>(`/api/v1/platform/users/${userId}`),
+  updateGlobalUserStatus: (userId: string, data: { status?: string; mfa_enabled?: boolean }) =>
+    api.patch<GlobalUserItem>(`/api/v1/platform/users/${userId}/status`, data),
+  revokeUserSessions: (userId: string) =>
+    api.post<{ user_id: string; revoked_sessions: number }>(`/api/v1/platform/users/${userId}/revoke-sessions`),
+  listPlatformRoles: () =>
+    api.get<RbacRoleItem[]>('/api/v1/platform/roles'),
+  listCompanyRbacRolesForPlatform: (companyId: string) =>
+    api.get<RbacRoleItem[]>(`/api/v1/platform/companies/${companyId}/roles`),
+  createPlatformRole: (data: SaveRbacRolePayload) =>
+    api.post<RbacRoleItem>('/api/v1/platform/roles', data),
+  updatePlatformRole: (roleId: string, data: SaveRbacRolePayload) =>
+    api.put<RbacRoleItem>(`/api/v1/platform/roles/${roleId}`, data),
+  assignGlobalUserRole: (userId: string, data: { role_id: string; department_id?: string; reason?: string }) =>
+    api.post<void>(`/api/v1/platform/users/${userId}/roles`, data),
+  revokeGlobalUserRole: (userId: string, roleId: string, reason?: string) =>
+    api.delete<void>(`/api/v1/platform/users/${userId}/roles/${roleId}`, { params: { reason } }),
+  setGlobalUserOverride: (userId: string, data: { module_key: string; action: string; effect: string; data_scope?: string; reason?: string }) =>
+    api.post(`/api/v1/platform/users/${userId}/overrides`, data),
+  listGlobalRoleHistory: () =>
+    api.get<RoleAssignmentHistoryItem[]>('/api/v1/platform/role-history'),
+};
+
+export interface GlobalUserItem {
+  id: string;
+  username: string;
+  full_name: string;
+  email?: string;
+  phone?: string;
+  tenant_id?: string | null;
+  company_name: string;
+  department?: string;
+  branch?: string;
+  primary_role: string;
+  assigned_roles: string[];
+  account_status: string;
+  active: boolean;
+  mfa_enabled: boolean;
+  last_login_at?: string;
+  created_at: string;
+}
+
+export interface EffectivePermissionItem {
+  module_key: string;
+  action: string;
+  allowed: boolean;
+  data_scope: string;
+  explicitly_denied: boolean;
+  source: string;
+}
+
+export interface RoleAssignmentHistoryItem {
+  id: string;
+  user_id: string;
+  tenant_id?: string;
+  role_id?: string;
+  role_code: string;
+  action_type: string;
+  actor_user_id?: string;
+  actor_username?: string;
+  reason?: string;
+  created_at: string;
+}
+
+export interface GlobalUserProfile {
+  user: GlobalUserItem;
+  effective_permissions: string[];
+  module_matrix: Record<string, EffectivePermissionItem>;
+  role_history: RoleAssignmentHistoryItem[];
+  access_history: Array<{
+    id: number;
+    event_type: string;
+    outcome?: string;
+    ip_address?: string;
+    created_at: string;
+  }>;
+}
+
+export interface RolePermissionRule {
+  module_key: string;
+  action: string;
+  effect: 'ALLOW' | 'DENY';
+  data_scope: 'OWN' | 'ASSIGNED' | 'DEPARTMENT' | 'BRANCH' | 'COMPANY';
+}
+
+export interface RbacRoleItem {
+  id: string;
+  tenant_id?: string | null;
+  code: string;
+  name: string;
+  description?: string;
+  scope: 'PLATFORM' | 'COMPANY';
+  hierarchy_level: number;
+  is_system: boolean;
+  active: boolean;
+  permissions: RolePermissionRule[];
+}
+
+export interface SaveRbacRolePayload {
+  code: string;
+  name: string;
+  description?: string;
+  scope?: string;
+  hierarchy_level?: number;
+  permissions: RolePermissionRule[];
+}
+
+export interface DepartmentItem {
+  id: string;
+  tenant_id: string;
+  code: string;
+  name: string;
+  branch?: string;
+  manager_user_id?: string;
+  active: boolean;
+}
+
+export const authzApi = {
+  getCatalog: () =>
+    api.get<{
+      modules: Array<{ key: string; name: string; featureKey: string }>;
+      actions: string[];
+      dataScopes: string[];
+    }>('/api/v1/authz/catalog'),
+  getMyPermissions: (userId?: string) =>
+    api.get<{
+      userId: string;
+      role: string;
+      isPlatformRole: boolean;
+      permissions: string[];
+      moduleMatrix: Record<string, EffectivePermissionItem>;
+    }>('/api/v1/authz/permissions', { params: userId ? { userId } : undefined }),
+  refresh: () => api.post('/api/v1/authz/refresh'),
+};
+
+export const companyAdminApi = {
+  listUsers: () => api.get<Array<{ id: string; tenant_id: string; username: string; full_name: string; role: string; active: boolean; created_at: string }>>('/api/v1/company/users'),
+  createUser: (data: { username: string; full_name: string; password: string; role: string; custom_permissions?: string[] }) =>
+    api.post('/api/v1/company/users', data),
+  listRoles: () => api.get<Array<{ id: string; name: string; description?: string; permissions: string[] }>>('/api/v1/company/roles'),
+  createRole: (data: { name: string; description?: string; permissions: string[] }) =>
+    api.post('/api/v1/company/roles', data),
+  listRbacRoles: () => api.get<RbacRoleItem[]>('/api/v1/company/rbac-roles'),
+  createRbacRole: (data: SaveRbacRolePayload) => api.post<RbacRoleItem>('/api/v1/company/rbac-roles', data),
+  updateRbacRole: (roleId: string, data: SaveRbacRolePayload) => api.put<RbacRoleItem>(`/api/v1/company/rbac-roles/${roleId}`, data),
+  assignUserRole: (userId: string, data: { role_id: string; department_id?: string; reason?: string }) =>
+    api.post<void>(`/api/v1/company/users/${userId}/roles`, data),
+  revokeUserRole: (userId: string, roleId: string, reason?: string) =>
+    api.delete<void>(`/api/v1/company/users/${userId}/roles/${roleId}`, { params: { reason } }),
+  setUserOverride: (userId: string, data: { module_key: string; action: string; effect: string; data_scope?: string; reason?: string }) =>
+    api.post(`/api/v1/company/users/${userId}/overrides`, data),
+  listDepartments: () => api.get<DepartmentItem[]>('/api/v1/company/departments'),
+  saveDepartment: (data: { code: string; name: string; branch?: string; manager_user_id?: string; active?: boolean }) =>
+    api.post<DepartmentItem>('/api/v1/company/departments', data),
+  listRoleHistory: () => api.get<RoleAssignmentHistoryItem[]>('/api/v1/company/role-history'),
+  listAuditLogs: (limit = 50) => api.get<any[]>('/api/v1/company/audit-logs', { params: { limit } }),
+};
+
+// 7.2 CRM
+export const crmApi = {
+  listCustomers: (search?: string) => api.get<any[]>('/api/v1/crm/customers', { params: { search } }),
+  updateCustomer: (id: string, data: any) => api.put<any>(`/api/v1/crm/customers/${id}`, data),
+  getCustomerHistory: (id: string) => api.get<any>(`/api/v1/crm/customers/${id}/history`),
+  addContact: (customerId: string, data: any) => api.post<any>(`/api/v1/crm/customers/${customerId}/contacts`, data),
+  deleteContact: (contactId: string) => api.delete<void>(`/api/v1/crm/contacts/${contactId}`),
+  addDocument: (customerId: string, data: any) => api.post<any>(`/api/v1/crm/customers/${customerId}/documents`, data),
+  listLeads: (status?: string) => api.get<any[]>('/api/v1/crm/leads', { params: { status } }),
+  createLead: (data: any) => api.post<any>('/api/v1/crm/leads', data),
+  updateLeadStatus: (id: string, status: string) => api.patch<any>(`/api/v1/crm/leads/${id}/status`, { status }),
+  convertLead: (id: string) => api.post<any>(`/api/v1/crm/leads/${id}/convert`),
+  listEnquiries: () => api.get<any[]>('/api/v1/crm/enquiries'),
+  createEnquiry: (data: any) => api.post<any>('/api/v1/crm/enquiries', data),
+  updateEnquiryStatus: (id: string, status: string) => api.patch<any>(`/api/v1/crm/enquiries/${id}/status`, { status }),
+  listFollowUps: () => api.get<any[]>('/api/v1/crm/follow-ups'),
+  createFollowUp: (data: any) => api.post<any>('/api/v1/crm/follow-ups', data),
+  completeFollowUp: (id: string, outcome?: string) => api.patch<any>(`/api/v1/crm/follow-ups/${id}/complete`, { outcome }),
+  listCommunications: (customerId?: string) => api.get<any[]>('/api/v1/crm/communications', { params: { customerId } }),
+  logCommunication: (data: any) => api.post<any>('/api/v1/crm/communications', data),
+};
+
+// 7.3 Sales Management
+export const salesApi = {
+  getPipeline: () => api.get<any>('/api/v1/sales/pipeline'),
+  listEnquiries: () => api.get<any[]>('/api/v1/sales/enquiries'),
+  createEnquiry: (data: any) => api.post<any>('/api/v1/sales/enquiries', data),
+  listQuotations: () => api.get<any[]>('/api/v1/sales/quotations'),
+  getQuotation: (id: string) => api.get<any>(`/api/v1/sales/quotations/${id}`),
+  createQuotation: (data: any) => api.post<any>('/api/v1/sales/quotations', data),
+  reviseQuotation: (id: string, data: any) => api.post<any>(`/api/v1/sales/quotations/${id}/revise`, data),
+  submitQuotation: (id: string) => api.post<any>(`/api/v1/sales/quotations/${id}/submit`),
+  approveQuotation: (id: string) => api.post<any>(`/api/v1/sales/quotations/${id}/approve`),
+  sendQuotation: (id: string) => api.post<any>(`/api/v1/sales/quotations/${id}/send`),
+  acceptQuotation: (id: string, data?: any) => api.post<any>(`/api/v1/sales/quotations/${id}/accept`, data || {}),
+  convertQuotationToOrder: (id: string) => api.post<any>(`/api/v1/sales/quotations/${id}/convert-to-order`),
+  listSalesOrders: () => api.get<any[]>('/api/v1/sales/sales-orders'),
+  getSalesOrder: (id: string) => api.get<any>(`/api/v1/sales/sales-orders/${id}`),
+  amendSalesOrder: (id: string, data: any) => api.post<any>(`/api/v1/sales/sales-orders/${id}/amend`, data),
+};
+
+// 7.4 Site Survey & Measurement
+export const siteSurveyApi = {
+  list: () => api.get<any[]>('/api/v1/surveys'),
+  get: (id: string) => api.get<any>(`/api/v1/surveys/${id}`),
+  create: (data: any) => api.post<any>('/api/v1/surveys', data),
+  addOpening: (id: string, data: any) => api.post<any>(`/api/v1/surveys/${id}/openings`, data),
+  addAttachment: (id: string, data: any) => api.post<any>(`/api/v1/surveys/${id}/attachments`, data),
+  revise: (id: string) => api.post<any>(`/api/v1/surveys/${id}/revise`),
+  submit: (id: string) => api.post<any>(`/api/v1/surveys/${id}/submit`),
+  verify: (id: string) => api.post<any>(`/api/v1/surveys/${id}/verify`),
+  approve: (id: string) => api.post<any>(`/api/v1/surveys/${id}/approve`),
+};
+
+// 7.5 Estimation & Costing
+export const estimationApi = {
+  listTaxConfigs: () => api.get<any[]>('/api/v1/estimations/tax-configs'),
+  upsertTaxConfig: (data: any) => api.post<any>('/api/v1/estimations/tax-configs', data),
+  list: () => api.get<any[]>('/api/v1/estimations'),
+  get: (id: string) => api.get<any>(`/api/v1/estimations/${id}`),
+  create: (data: any) => api.post<any>('/api/v1/estimations', data),
+  approve: (id: string) => api.post<any>(`/api/v1/estimations/${id}/approve`),
+  convertToQuotation: (id: string) => api.post<any>(`/api/v1/estimations/${id}/convert-to-quotation`),
+};
+
+// 7.6 Procurement Extensions
+export const procurementExtApi = {
+  listRequisitions: () => api.get<any[]>('/api/v1/procurement/requisitions'),
+  createRequisition: (data: any) => api.post<any>('/api/v1/procurement/requisitions', data),
+  listQuotations: () => api.get<any[]>('/api/v1/procurement/quotations'),
+  listGrns: () => api.get<any[]>('/api/v1/procurement/grns'),
+  listInspections: () => api.get<any[]>('/api/v1/procurement/inspections'),
+  listInvoices: () => api.get<any[]>('/api/v1/procurement/invoices'),
+  listReturns: () => api.get<any[]>('/api/v1/procurement/returns'),
+  listWarehouses: () => api.get<any[]>('/api/v1/procurement/warehouses'),
+  createWarehouse: (data: any) => api.post<any>('/api/v1/procurement/warehouses', data),
+};
+
+// 7.7 Inventory Extensions
+export const inventoryExtApi = {
+  listRacks: () => api.get<any[]>('/api/v1/inventory/racks'),
+  createRack: (data: any) => api.post<any>('/api/v1/inventory/racks', data),
+  getValuation: () => api.get<any>('/api/v1/inventory/valuation'),
+};
+
+// 7.8 & 7.10 Production Planning & Terminals
+export const planningApi = {
+  listMachines: () => api.get<any[]>('/api/v1/planning/machines'),
+  createMachine: (data: any) => api.post<any>('/api/v1/planning/machines', data),
+  listSchedules: () => api.get<any[]>('/api/v1/planning/schedules'),
+  createSchedule: (data: any) => api.post<any>('/api/v1/planning/schedules', data),
+  getCapacity: () => api.get<any>('/api/v1/planning/capacity'),
+  listTerminals: () => api.get<any[]>('/api/v1/planning/terminals'),
+  registerTerminal: (data: any) => api.post<any>('/api/v1/planning/terminals', data),
+};
+
+// 7.11 Quality Extensions
+export const qcExtApi = {
+  listTemplates: () => api.get<any[]>('/api/v1/qc/extensions/templates'),
+  createTemplate: (data: any) => api.post<any>('/api/v1/qc/extensions/templates', data),
+  listDefects: () => api.get<any[]>('/api/v1/qc/extensions/defect-categories'),
+  createDefect: (data: any) => api.post<any>('/api/v1/qc/extensions/defect-categories', data),
+  getSummary: () => api.get<any>('/api/v1/qc/extensions/summary'),
+};
+
+// 7.1 Subscription Persistence
+export const subscriptionsApi = {
+  getCurrent: () => api.get<any>('/api/v1/subscriptions/current'),
+  listAll: () => api.get<any[]>('/api/v1/subscriptions'),
+  getForTenant: (tenantId: string) => api.get<any>(`/api/v1/subscriptions/${tenantId}`),
+  upsertForTenant: (tenantId: string, data: any) => api.put<any>(`/api/v1/subscriptions/${tenantId}`, data),
+};
+
+// 7.12 Packing & Dispatch Notes
+export const dispatchApi = {
+  list: (status?: string) => api.get<any[]>('/api/v1/dispatch-notes', status ? { params: { status } } : undefined),
+  get: (id: string) => api.get<any>(`/api/v1/dispatch-notes/${id}`),
+  create: (data: any) => api.post<any>('/api/v1/dispatch-notes', data),
+  updateStatus: (id: string, data: any) => api.patch<any>(`/api/v1/dispatch-notes/${id}/status`, data),
+};
+
+// 7.13 Installation & Project Management
+export const installationApi = {
+  getDetails: (projectId: string) => api.get<any>(`/api/v1/projects/${projectId}/details`),
+  updateDetails: (projectId: string, data: any) => api.patch<any>(`/api/v1/projects/${projectId}/details`, data),
+  listTeams: () => api.get<any[]>('/api/v1/projects/teams'),
+  createTeam: (data: any) => api.post<any>('/api/v1/projects/teams', data),
+  listTasks: (projectId: string) => api.get<any[]>(`/api/v1/projects/${projectId}/tasks`),
+  createTask: (projectId: string, data: any) => api.post<any>(`/api/v1/projects/${projectId}/tasks`, data),
+  updateTask: (taskId: string, data: any) => api.patch<any>(`/api/v1/projects/tasks/${taskId}`, data),
+  listSnags: (projectId: string) => api.get<any[]>(`/api/v1/projects/${projectId}/snags`),
+  createSnag: (projectId: string, data: any) => api.post<any>(`/api/v1/projects/${projectId}/snags`, data),
+  updateSnag: (snagId: string, data: any) => api.patch<any>(`/api/v1/projects/snags/${snagId}`, data),
+};
+
+// 7.14 Finance & Accounts
+export const financeApi = {
+  getSummary: () => api.get<any>('/api/v1/finance/summary'),
+  getSettings: () => api.get<any>('/api/v1/finance/settings'),
+  updateSettings: (data: any) => api.put<any>('/api/v1/finance/settings', data),
+  listInvoices: (status?: string) => api.get<any[]>('/api/v1/finance/invoices', status ? { params: { status } } : undefined),
+  getInvoice: (id: string) => api.get<any>(`/api/v1/finance/invoices/${id}`),
+  createInvoice: (data: any) => api.post<any>('/api/v1/finance/invoices', data),
+  createInvoiceFromSalesOrder: (salesOrderId: string) => api.post<any>(`/api/v1/finance/invoices/from-sales-order/${salesOrderId}`),
+  updateInvoiceStatus: (id: string, status: string) => api.patch<any>(`/api/v1/finance/invoices/${id}/status`, { status }),
+  listPayments: (invoiceId?: string) => api.get<any[]>('/api/v1/finance/payments', invoiceId ? { params: { invoiceId } } : undefined),
+  recordPayment: (invoiceId: string, data: any) => api.post<any>(`/api/v1/finance/invoices/${invoiceId}/payments`, data),
+  getArAging: () => api.get<any[]>('/api/v1/finance/ar/aging'),
+  listApInvoices: () => api.get<any[]>('/api/v1/finance/ap/invoices'),
+  recordApPayment: (supplierInvoiceId: string, data: any) => api.post<any>(`/api/v1/finance/ap/invoices/${supplierInvoiceId}/payments`, data),
+  listExpenses: () => api.get<any[]>('/api/v1/finance/expenses'),
+  createExpense: (data: any) => api.post<any>('/api/v1/finance/expenses', data),
+  getVatReturn: (from?: string, to?: string) =>
+    api.get<any>('/api/v1/finance/vat-return', { params: { ...(from ? { from } : {}), ...(to ? { to } : {}) } }),
+  listVatReturns: () => api.get<any[]>('/api/v1/finance/vat-returns'),
+  fileVatReturn: (from?: string, to?: string) =>
+    api.post<any>('/api/v1/finance/vat-returns/file', null, { params: { ...(from ? { from } : {}), ...(to ? { to } : {}) } }),
+  listCoa: () => api.get<any[]>('/api/v1/finance/coa'),
+  createCoa: (data: any) => api.post<any>('/api/v1/finance/coa', data),
+  listJournalEntries: () => api.get<any[]>('/api/v1/finance/journal-entries'),
+  createJournalEntry: (data: any) => api.post<any>('/api/v1/finance/journal-entries', data),
+  reverseJournalEntry: (id: string) => api.post<any>(`/api/v1/finance/journal-entries/${id}/reverse`),
+  getGeneralLedger: (accountId?: string) =>
+    api.get<any[]>('/api/v1/finance/general-ledger', accountId ? { params: { accountId } } : undefined),
+  getTrialBalance: () => api.get<any>('/api/v1/finance/reports/trial-balance'),
+  getProfitAndLoss: () => api.get<any>('/api/v1/finance/reports/profit-and-loss'),
+  getBalanceSheet: () => api.get<any>('/api/v1/finance/reports/balance-sheet'),
+  getCashFlow: () => api.get<any>('/api/v1/finance/reports/cash-flow'),
+  listBankAccounts: () => api.get<any[]>('/api/v1/finance/bank-accounts'),
+  createBankAccount: (data: any) => api.post<any>('/api/v1/finance/bank-accounts', data),
+  listBankStatements: (bankAccountId: string) => api.get<any[]>(`/api/v1/finance/bank-accounts/${bankAccountId}/statements`),
+  addBankStatementLine: (bankAccountId: string, data: any) => api.post<any>(`/api/v1/finance/bank-accounts/${bankAccountId}/statements`, data),
+  reconcileBankStatementLine: (lineId: string, journalLineId?: string) =>
+    api.post<any>(`/api/v1/finance/bank-statements/${lineId}/reconcile`, journalLineId ? { journalLineId } : {}),
+  listCreditDebitNotes: () => api.get<any[]>('/api/v1/finance/credit-debit-notes'),
+  createCreditDebitNote: (data: any) => api.post<any>('/api/v1/finance/credit-debit-notes', data),
+};
+
+// 7.15 Executive Reporting & Analytics
+export const analyticsApi = {
+  getExecutiveAnalytics: () => api.get<any>('/api/v1/reports/executive-analytics'),
+};

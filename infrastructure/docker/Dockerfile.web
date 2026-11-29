@@ -1,0 +1,30 @@
+FROM node:20-alpine AS build
+WORKDIR /repo
+
+RUN corepack enable && corepack prepare pnpm@9.15.0 --activate
+
+COPY package.json pnpm-workspace.yaml turbo.json .npmrc ./
+COPY packages/api-client/package.json packages/api-client/package.json
+COPY packages/configuration/package.json packages/configuration/package.json
+COPY packages/design-system/package.json packages/design-system/package.json
+COPY packages/ui/package.json packages/ui/package.json
+COPY packages/utilities/package.json packages/utilities/package.json
+COPY packages/validation/package.json packages/validation/package.json
+COPY apps/web/package.json apps/web/package.json
+COPY apps/mobile/package.json apps/mobile/package.json
+
+RUN pnpm install --filter @yasrah/api-client... --filter @yasrah/configuration... --filter @yasrah/design-system... --filter @yasrah/ui... --filter @yasrah/utilities... --filter @yasrah/validation... --filter @yasrah/web...
+
+COPY contracts/openapi/openapi.json contracts/openapi/openapi.json
+COPY packages packages
+COPY apps/web apps/web
+
+RUN pnpm run build:packages && pnpm --filter @yasrah/web build
+
+FROM nginx:1.27-alpine AS runtime
+COPY infrastructure/docker/nginx.web.conf /etc/nginx/conf.d/default.conf
+COPY --from=build /repo/apps/web/dist /usr/share/nginx/html
+
+EXPOSE 80
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD wget -qO- http://localhost/ >/dev/null 2>&1 || exit 1
