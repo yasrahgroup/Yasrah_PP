@@ -360,4 +360,39 @@ describe('Mobile SQLite Offline Storage & Sync Engine', () => {
     expect(alive).not.toBeNull();
     expect(deleted).toBeNull();
   });
+
+  it('enqueues site survey openings and dispatch POD operations for offline synchronization', async () => {
+    const surveyOp = await queueManager.enqueueOperation({
+      operationType: 'SITE_SURVEY_OPENING',
+      entityType: 'site_survey_opening',
+      entityId: 'surv-101',
+      payload: {
+        openingCode: 'W-01',
+        floorLocation: 'Level 1',
+        width: 1500,
+        height: 2400,
+        glassType: '12mm Tempered Clear',
+        quantity: 2,
+      },
+    });
+
+    const podOp = await queueManager.enqueueOperation({
+      operationType: 'DISPATCH_POD',
+      entityType: 'dispatch_note',
+      entityId: 'dn-201',
+      payload: {
+        status: 'DELIVERED',
+        receivedBy: 'Hassan Al-Kuwari',
+        podNotes: 'A-frame verified, zero breakage',
+      },
+    });
+
+    expect(surveyOp.operation_type).toBe('SITE_SURVEY_OPENING');
+    expect(surveyOp.entity_type).toBe('site_survey_opening');
+    expect(podOp.operation_type).toBe('DISPATCH_POD');
+    expect(podOp.entity_type).toBe('dispatch_note');
+
+    const pending = await queueManager.getReadyOperations();
+    expect(pending.length).toBeGreaterThanOrEqual(2);
+  });
 });

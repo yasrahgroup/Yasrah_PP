@@ -38,6 +38,8 @@ describe('Mobile Navigation, Auth, Design System & Sync UI', () => {
     const operatorIds = operatorDrawer.flatMap((s) => s.items.map((i) => i.id));
     expect(operatorIds).toContain('scan');
     expect(operatorIds).toContain('handovers');
+    expect(operatorIds).toContain('survey');
+    expect(operatorIds).toContain('dispatch');
     expect(operatorIds).not.toContain('inventory');
   });
 

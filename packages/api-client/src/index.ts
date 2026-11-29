@@ -291,5 +291,18 @@ export function createMesApi(client: AxiosInstance) {
       end: (id: string, data: WorkCenterDowntimeEnd) =>
         client.patch<WorkCenterDowntimeResponse>(`/api/v1/work-centers/downtime/${id}/end`, data),
     },
+    siteSurveys: {
+      list: () => client.get<any[]>('/api/v1/site-surveys'),
+      get: (id: string) => client.get<any>(`/api/v1/site-surveys/${id}`),
+      create: (data: any) => client.post<any>('/api/v1/site-surveys', data),
+      addOpening: (id: string, data: any) => client.post<any>(`/api/v1/site-surveys/${id}/openings`, data),
+    },
+    dispatchNotes: {
+      list: (status?: string) =>
+        client.get<any[]>('/api/v1/dispatch-notes', { params: status ? { status } : undefined }),
+      get: (id: string) => client.get<any>(`/api/v1/dispatch-notes/${id}`),
+      create: (data: any) => client.post<any>('/api/v1/dispatch-notes', data),
+      updateStatus: (id: string, data: any) => client.patch<any>(`/api/v1/dispatch-notes/${id}/status`, data),
+    },
   };
 }

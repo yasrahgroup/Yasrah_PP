@@ -126,7 +126,10 @@ export function getDrawerSections(role?: string): DrawerSection[] {
     mfgItems.push({ id: 'packing', label: 'Packing & Stillages', icon: 'cube-outline', route: '/packing' });
   }
 
-  const opsItems: DrawerNavItem[] = [];
+  const opsItems: DrawerNavItem[] = [
+    { id: 'survey', label: 'Site Survey & Openings', icon: 'clipboard-outline', route: '/survey' },
+    { id: 'dispatch', label: 'Dispatch & Delivery (POD)', icon: 'bus-outline', route: '/dispatch' },
+  ];
   if (canAccessInventory(role)) {
     opsItems.push({
       id: 'inventory',

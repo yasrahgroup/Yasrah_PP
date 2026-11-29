@@ -13,14 +13,18 @@ type BackendOperationType =
   | 'SCAN'
   | 'QC_INSPECTION'
   | 'REWORK_RESOLVE'
-  | 'PACKING_BATCH';
+  | 'PACKING_BATCH'
+  | 'SITE_SURVEY_OPENING'
+  | 'DISPATCH_POD';
 
 type BackendEntityType = 
   | 'production_order'
   | 'scan'
   | 'qc_inspection'
   | 'rework_item'
-  | 'packing_batch';
+  | 'packing_batch'
+  | 'site_survey_opening'
+  | 'dispatch_note';
 
 interface MobileOperation {
   operationType: 
@@ -31,7 +35,9 @@ interface MobileOperation {
     | 'QC_INSPECTION'
     | 'REWORK_RESOLVE'
     | 'PACKING_BATCH'
-    | 'WORKFLOW_ACTION';
+    | 'WORKFLOW_ACTION'
+    | 'SITE_SURVEY_OPENING'
+    | 'DISPATCH_POD';
   entityType: string;
   entityId?: string | null;
   expectedVersion?: number | null;
@@ -56,6 +62,10 @@ function mapToBackendOperation(mobileOp: MobileOperation): { operationType: Back
       return { operationType: 'REWORK_RESOLVE', entityType: 'rework_item' };
     case 'PACKING_BATCH':
       return { operationType: 'PACKING_BATCH', entityType: 'packing_batch' };
+    case 'SITE_SURVEY_OPENING':
+      return { operationType: 'SITE_SURVEY_OPENING', entityType: 'site_survey_opening' };
+    case 'DISPATCH_POD':
+      return { operationType: 'DISPATCH_POD', entityType: 'dispatch_note' };
     case 'WORKFLOW_ACTION':
       // Default fallback
       return { operationType: 'UPDATE', entityType: 'production_order' };
@@ -74,7 +84,9 @@ export const queueManager = {
       | 'QC_INSPECTION'
       | 'REWORK_RESOLVE'
       | 'PACKING_BATCH'
-      | 'WORKFLOW_ACTION';
+      | 'WORKFLOW_ACTION'
+      | 'SITE_SURVEY_OPENING'
+      | 'DISPATCH_POD';
     entityType: string;
     entityId?: string | null;
     expectedVersion?: number | null;
