@@ -46,20 +46,20 @@ public class FinanceController {
     // ============ INVOICES & AR ============
 
     @GetMapping("/invoices")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER','AUDITOR')")
+    @PreAuthorize("hasAnyRole('ADMIN','MANAGER','FINANCE_MANAGER','ACCOUNTANT','AUDITOR')")
     public List<InvoiceView> listInvoices(@RequestParam(required = false) String status) {
         return financeService.listInvoices(status);
     }
 
     @GetMapping("/invoices/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER','AUDITOR')")
+    @PreAuthorize("hasAnyRole('ADMIN','MANAGER','FINANCE_MANAGER','ACCOUNTANT','AUDITOR')")
     public InvoiceView getInvoice(@PathVariable UUID id) {
         return financeService.getInvoice(id);
     }
 
     @PostMapping("/invoices")
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN','MANAGER','FINANCE_MANAGER','ACCOUNTANT')")
     public InvoiceView createInvoice(
             @RequestBody CreateInvoiceRequest request,
             @AuthenticationPrincipal UserPrincipal user

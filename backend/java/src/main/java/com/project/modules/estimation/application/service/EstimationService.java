@@ -414,7 +414,8 @@ public class EstimationService {
                                 i.getHeightMm(),
                                 i.getQuantity(),
                                 i.getQuantity() > 0 ? i.getLineTotal().divide(BigDecimal.valueOf(i.getQuantity()), 2,
-                                                RoundingMode.HALF_UP) : i.getLineTotal()))
+                                                RoundingMode.HALF_UP) : i.getLineTotal(),
+                                null, null))
                                 .toList();
 
                 QuotationDetailResponse quote = salesService.createQuotation(new QuotationCreateRequest(

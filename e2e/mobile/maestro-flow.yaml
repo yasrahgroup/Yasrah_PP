@@ -1,0 +1,17 @@
+appId: com.yasrah.mobile
+---
+- launchApp
+- assertVisible: "Sign In"
+- tapOn:
+    id: "username-input"
+- inputText: "rashid"
+- tapOn:
+    id: "password-input"
+- inputText: "password123"
+- tapOn:
+    id: "login-button"
+- assertVisible: "Dashboard"
+- tapOn: "QR Scan"
+- assertVisible: "Scan Job Card"
+- tapOn: "Offline Queue"
+- assertVisible: "Sync Now"

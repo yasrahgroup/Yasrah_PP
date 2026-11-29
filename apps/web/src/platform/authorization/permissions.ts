@@ -16,13 +16,24 @@ export type ModulePermission =
   | 'projects:manage'
   | 'quality:inspect'
   | 'finance:read'
-  | 'reporting:view';
+  | 'reporting:view'
+  | 'glass3d:view'
+  | 'glass3d:create'
+  | 'glass3d:edit'
+  | 'glass3d:upload'
+  | 'glass3d:approve'
+  | 'glass3d:publish'
+  | 'glass3d:export'
+  | 'glass3d:manage-templates'
+  | 'glass3d:settings';
 
 const ALL_COMPANY_PERMISSIONS: ModulePermission[] = [
   'dashboard:view', 'organization:manage', 'crm:manage', 'sales:read', 'sales:write',
   'procurement:manage', 'inventory:read', 'inventory:write', 'glass-engineering:manage',
   'production:execute', 'production:cutting', 'production:grinding', 'production:tempering', 'production:assembly',
   'projects:manage', 'quality:inspect', 'finance:read', 'reporting:view',
+  'glass3d:view', 'glass3d:create', 'glass3d:edit', 'glass3d:upload', 'glass3d:approve',
+  'glass3d:publish', 'glass3d:export', 'glass3d:manage-templates', 'glass3d:settings',
 ];
 
 export const ROLE_PERMISSION_MAP: Record<string, ModulePermission[]> = {
@@ -37,10 +48,10 @@ export const ROLE_PERMISSION_MAP: Record<string, ModulePermission[]> = {
   MANAGER: ALL_COMPANY_PERMISSIONS,
   DEPARTMENT_MANAGER: ALL_COMPANY_PERMISSIONS,
   SUPERVISOR: ['dashboard:view', 'production:execute', 'production:cutting', 'production:grinding', 'production:tempering', 'production:assembly', 'inventory:read', 'quality:inspect'],
-  EXECUTIVE: ['dashboard:view', 'crm:manage', 'sales:read', 'sales:write', 'reporting:view'],
-  SALES_MANAGER: ['dashboard:view', 'crm:manage', 'sales:read', 'sales:write', 'reporting:view'],
-  SALES_EXECUTIVE: ['dashboard:view', 'crm:manage', 'sales:read', 'sales:write'],
-  ESTIMATOR: ['dashboard:view', 'glass-engineering:manage', 'sales:read'],
+  EXECUTIVE: ['dashboard:view', 'crm:manage', 'sales:read', 'sales:write', 'reporting:view', 'glass3d:view', 'glass3d:export'],
+  SALES_MANAGER: ['dashboard:view', 'crm:manage', 'sales:read', 'sales:write', 'reporting:view', 'glass3d:view', 'glass3d:create', 'glass3d:edit', 'glass3d:export'],
+  SALES_EXECUTIVE: ['dashboard:view', 'crm:manage', 'sales:read', 'sales:write', 'glass3d:view', 'glass3d:create', 'glass3d:edit', 'glass3d:export'],
+  ESTIMATOR: ['dashboard:view', 'glass-engineering:manage', 'sales:read', 'glass3d:view', 'glass3d:create', 'glass3d:edit', 'glass3d:export'],
   PROCUREMENT_MANAGER: ['dashboard:view', 'procurement:manage', 'inventory:read', 'reporting:view'],
   STORE_MANAGER: ['dashboard:view', 'inventory:read', 'inventory:write'],
   PRODUCTION_MANAGER: [
@@ -55,6 +66,15 @@ export const ROLE_PERMISSION_MAP: Record<string, ModulePermission[]> = {
     'inventory:read',
     'quality:inspect',
     'reporting:view',
+    'glass3d:view',
+    'glass3d:create',
+    'glass3d:edit',
+    'glass3d:upload',
+    'glass3d:approve',
+    'glass3d:publish',
+    'glass3d:export',
+    'glass3d:manage-templates',
+    'glass3d:settings',
   ],
   PRODUCTION_SUPERVISOR: [
     'dashboard:view',
@@ -64,6 +84,8 @@ export const ROLE_PERMISSION_MAP: Record<string, ModulePermission[]> = {
     'production:tempering',
     'production:assembly',
     'inventory:read',
+    'glass3d:view',
+    'glass3d:export',
   ],
   PRODUCTION_OPERATOR: ['dashboard:view', 'inventory:read', 'production:execute', 'production:cutting', 'production:grinding', 'production:tempering', 'production:assembly'],
   OPERATOR: ['dashboard:view', 'inventory:read', 'production:execute', 'production:cutting', 'production:grinding', 'production:tempering', 'production:assembly'],
@@ -76,9 +98,9 @@ export const ROLE_PERMISSION_MAP: Record<string, ModulePermission[]> = {
   ASSEMBLY_OPERATOR: ['dashboard:view', 'production:assembly'],
 
   // Quality & Inspection
-  QC_INSPECTOR: ['dashboard:view', 'quality:inspect'],
-  QC: ['dashboard:view', 'quality:inspect'],
-  QUALITY_MANAGER: ['dashboard:view', 'quality:inspect', 'reporting:view'],
+  QC_INSPECTOR: ['dashboard:view', 'quality:inspect', 'glass3d:view', 'glass3d:export'],
+  QC: ['dashboard:view', 'quality:inspect', 'glass3d:view', 'glass3d:export'],
+  QUALITY_MANAGER: ['dashboard:view', 'quality:inspect', 'reporting:view', 'glass3d:view', 'glass3d:export'],
 
   // Packing & Dispatch
   PACKING_OPERATOR: ['dashboard:view', 'sales:read', 'inventory:read', 'inventory:write'],

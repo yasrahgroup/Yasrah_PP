@@ -152,6 +152,8 @@ public class SalesService {
                 item.setUnitPrice(in.unitPrice());
                 BigDecimal lineTotal = in.unitPrice().multiply(BigDecimal.valueOf(qty)).setScale(2, RoundingMode.HALF_UP);
                 item.setLineTotal(lineTotal);
+                item.setGlass3dConfigurationId(in.glass3dConfigurationId());
+                item.setGlass3dModelId(in.glass3dModelId());
                 subtotal = subtotal.add(lineTotal);
                 items.add(quotationItemRepo.save(item));
             }

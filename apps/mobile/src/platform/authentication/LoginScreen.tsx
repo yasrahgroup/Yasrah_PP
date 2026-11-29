@@ -35,7 +35,12 @@ export function LoginScreen() {
       await login(parsed.data.username, parsed.data.password);
       router.replace('/(tabs)/dashboard');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Invalid username or password');
+      const axiosErr = err as { response?: { data?: { detail?: string; message?: string } } };
+      setError(
+        axiosErr.response?.data?.detail ??
+          axiosErr.response?.data?.message ??
+          (err instanceof Error ? err.message : 'Invalid username or password')
+      );
     } finally {
       setLoading(false);
     }

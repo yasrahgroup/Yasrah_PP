@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/v1")
@@ -79,9 +80,32 @@ public class FeatureController {
     @PreAuthorize("@authz.hasPermission(authentication, 'PLATFORM.FEATURE_CONFIGURATION.MANAGE')")
     public EffectiveFeatureSetResponse updateCompanyFeatures(
             @PathVariable UUID companyId,
-            @RequestBody UpdateCompanyFeaturesRequest request,
+            @RequestBody Object requestBody,
             @AuthenticationPrincipal UserPrincipal principal
     ) {
+        UpdateCompanyFeaturesRequest request;
+        if (requestBody instanceof Map) {
+            // Handle map format: { "features": { "FEATURE_KEY": true/false } }
+            @SuppressWarnings("unchecked")
+            Map<String, Object> body = (Map<String, Object>) requestBody;
+            List<FeatureUpdateEntry> features = List.of();
+            if (body.containsKey("features")) {
+                @SuppressWarnings("unchecked")
+                Map<String, Boolean> featuresMap = (Map<String, Boolean>) body.get("features");
+                features = featuresMap.entrySet().stream()
+                        .map(e -> new FeatureUpdateEntry(e.getKey(), e.getValue(), "ACTIVE", null, null, null))
+                        .collect(Collectors.toList());
+            }
+            Map<String, Object> capabilities = body.containsKey("companyCapabilities")
+                ? (Map<String, Object>) body.get("companyCapabilities")
+                : Map.of();
+            String reason = body.containsKey("reason") ? (String) body.get("reason") : "E2E feature update";
+            request = new UpdateCompanyFeaturesRequest(features, capabilities, reason);
+        } else if (requestBody instanceof UpdateCompanyFeaturesRequest) {
+            request = (UpdateCompanyFeaturesRequest) requestBody;
+        } else {
+            throw new IllegalArgumentException("Invalid request format");
+        }
         return featureAccessService.updateCompanyFeatures(
                 companyId,
                 request,

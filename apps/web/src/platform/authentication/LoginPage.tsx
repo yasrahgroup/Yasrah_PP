@@ -92,23 +92,7 @@ export function LoginPage() {
       const loggedUser = await login(data.username, data.password);
       handlePostLoginRedirect(loggedUser?.role);
     } catch (err: unknown) {
-      // If user typed a password that failed, attempt alternate candidate passwords
-      const alternates = getCandidatePasswords(data.username).filter((p) => p !== data.password);
-      let recovered = false;
-      for (const fallback of alternates) {
-        try {
-          const loggedUser = await login(data.username, fallback);
-          setValue("password", fallback);
-          handlePostLoginRedirect(loggedUser?.role);
-          recovered = true;
-          break;
-        } catch {
-          // continue fallback trial
-        }
-      }
-      if (!recovered) {
-        setError(getApiErrorMessage(err, "Invalid username or password"));
-      }
+      setError(getApiErrorMessage(err, "Invalid username or password"));
     } finally {
       setIsLoading(false);
     }
@@ -134,7 +118,7 @@ export function LoginPage() {
       }
     }
 
-    setError(getApiErrorMessage(lastError, `Invalid credentials for @${username}. Run database/seeds/dev-seed.sql to sync passwords.`));
+    setError(getApiErrorMessage(lastError, `Invalid credentials for @${username}. Please check your username and password.`));
     setIsLoading(false);
     setClickedUsername(null);
   };

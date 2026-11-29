@@ -21,7 +21,8 @@ public final class SalesDtos {
 
     public record QuotationItemInput(
             @NotBlank String description, String glassType, BigDecimal thicknessMm,
-            BigDecimal widthMm, BigDecimal heightMm, int quantity, @NotNull BigDecimal unitPrice
+            BigDecimal widthMm, BigDecimal heightMm, int quantity, @NotNull BigDecimal unitPrice,
+            UUID glass3dConfigurationId, UUID glass3dModelId
     ) {}
 
     public record QuotationCreateRequest(

@@ -1,0 +1,30 @@
+server:
+  port: ${E2E_BACKEND_PORT:8001}
+
+spring:
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration
+      - org.springframework.boot.autoconfigure.data.redis.RedisRepositoriesAutoConfiguration
+  datasource:
+    url: ${E2E_DB_URL:jdbc:h2:mem:yasrah_e2e;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1}
+    username: ${E2E_DB_USERNAME:sa}
+    password: ${E2E_DB_PASSWORD:}
+    driver-class-name: ${E2E_DB_DRIVER:org.h2.Driver}
+  jpa:
+    hibernate:
+      ddl-auto: ${E2E_DDL_AUTO:create-drop}
+  flyway:
+    enabled: ${E2E_FLYWAY_ENABLED:false}
+
+app:
+  env: test
+  redis:
+    enabled: ${E2E_REDIS_ENABLED:false}
+  secret-key: ${E2E_SECRET_KEY:e2e-test-secret-key-minimum-32-chars-long-2026}
+  access-token-minutes: ${E2E_ACCESS_TOKEN_MINUTES:60}
+  refresh-token-days: ${E2E_REFRESH_TOKEN_DAYS:7}
+  allowed-origins: http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173
+  frontend-origin: http://localhost:5173
+  qr-base-url: http://localhost:5173/scan
+  qr-token-ttl-hours: 24

@@ -37,6 +37,13 @@ import { WorkCenterDowntimePage } from '../../modules/production/pages/WorkCente
 import { PlatformAdminPage } from '../../modules/platform-admin/pages/PlatformAdminPage';
 import { ProjectsPage } from '../../modules/projects/pages/ProjectsPage';
 import { FinancePage } from '../../modules/finance/pages/FinancePage';
+import ProductCatalogue from '../../modules/glass3dstudio/pages/ProductCatalogue';
+import DesignStudio from '../../modules/glass3dstudio/pages/DesignStudio';
+import StructuralVisualizer from '../../modules/glass3dstudio/pages/StructuralVisualizer';
+import GlassConfigurator from '../../modules/glass3dstudio/pages/GlassConfigurator';
+import ModelLibrary from '../../modules/glass3dstudio/pages/ModelLibrary';
+import RealTimeDashboard from '../../modules/glass3dstudio/pages/RealTimeDashboard';
+import RealTimeStructuralDemo from '../../modules/glass3dstudio/pages/RealTimeStructuralDemo';
 import { useEffect, type ReactNode } from 'react';
 import { useAuth } from '../../platform/authentication/auth-context';
 import { useFeatures } from '../../platform/features/FeatureContext';
@@ -173,6 +180,15 @@ const router = createBrowserRouter(
           <Route path="finance" element={<PermissionRouteGuard path="/finance"><FinancePage /></PermissionRouteGuard>} />
           <Route path="audit" element={<PermissionRouteGuard path="/audit"><AuditPage /></PermissionRouteGuard>} />
           <Route path="platform-admin" element={<PlatformAdminGuard><PlatformAdminPage /></PlatformAdminGuard>} />
+
+          {/* Glass 3D Studio */}
+          <Route path="glass3d/catalogue" element={<PermissionRouteGuard path="/glass3d/catalogue" featureKey="GLASS_3D_STUDIO"><ProductCatalogue /></PermissionRouteGuard>} />
+          <Route path="glass3d/design-studio" element={<PermissionRouteGuard path="/glass3d/design-studio" featureKey="GLASS_3D_STUDIO"><DesignStudio /></PermissionRouteGuard>} />
+          <Route path="glass3d/structural" element={<PermissionRouteGuard path="/glass3d/structural" featureKey="GLASS_3D_STUDIO"><StructuralVisualizer /></PermissionRouteGuard>} />
+          <Route path="glass3d/configurator" element={<PermissionRouteGuard path="/glass3d/configurator" featureKey="GLASS_3D_STUDIO"><GlassConfigurator /></PermissionRouteGuard>} />
+          <Route path="glass3d/library" element={<PermissionRouteGuard path="/glass3d/library" featureKey="GLASS_3D_STUDIO"><ModelLibrary /></PermissionRouteGuard>} />
+          <Route path="glass3d/realtime" element={<PermissionRouteGuard path="/glass3d/realtime" featureKey="GLASS_3D_STUDIO"><RealTimeDashboard /></PermissionRouteGuard>} />
+          <Route path="glass3d/structural-realtime" element={<PermissionRouteGuard path="/glass3d/structural-realtime" featureKey="GLASS_3D_STUDIO"><RealTimeStructuralDemo /></PermissionRouteGuard>} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>

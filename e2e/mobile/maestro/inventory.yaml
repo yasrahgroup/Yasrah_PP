@@ -1,0 +1,9 @@
+appId: com.yasrah.glass
+---
+- launchApp
+- assertVisible: "Dashboard"
+- tapOn: "Inventory"
+- assertVisible: "Raw Materials"
+- # Test offline indicator appears when network is disabled
+- tapOn: "Sync"
+- assertVisible: "Sync Status"

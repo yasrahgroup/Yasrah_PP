@@ -37,6 +37,10 @@ public class QuotationItemEntity {
     private BigDecimal unitPrice = BigDecimal.ZERO;
     @Column(name = "line_total", nullable = false, precision = 14, scale = 2)
     private BigDecimal lineTotal = BigDecimal.ZERO;
+    @Column(name = "glass_3d_configuration_id", columnDefinition = "uuid")
+    private UUID glass3dConfigurationId;
+    @Column(name = "glass_3d_model_id", columnDefinition = "uuid")
+    private UUID glass3dModelId;
 
     @PrePersist
     void onCreate() {
@@ -72,4 +76,8 @@ public class QuotationItemEntity {
     public void setUnitPrice(BigDecimal unitPrice) { this.unitPrice = unitPrice; }
     public BigDecimal getLineTotal() { return lineTotal; }
     public void setLineTotal(BigDecimal lineTotal) { this.lineTotal = lineTotal; }
+    public UUID getGlass3dConfigurationId() { return glass3dConfigurationId; }
+    public void setGlass3dConfigurationId(UUID glass3dConfigurationId) { this.glass3dConfigurationId = glass3dConfigurationId; }
+    public UUID getGlass3dModelId() { return glass3dModelId; }
+    public void setGlass3dModelId(UUID glass3dModelId) { this.glass3dModelId = glass3dModelId; }
 }

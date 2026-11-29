@@ -1,0 +1,207 @@
+<testsuites id="" name="" tests="10" failures="5" skipped="0" errors="0" time="18.002713">
+<testsuite name="authentication\auth.api.spec.ts" timestamp="2026-11-29T09:28:00.612Z" hostname="security" tests="7" failures="2" skipped="0" time="5.609" errors="0">
+<testcase name="Authentication &amp; Session Security (API) › successful login returns access and refresh tokens and /me profile" classname="authentication\auth.api.spec.ts" time="1.13">
+</testcase>
+<testcase name="Authentication &amp; Session Security (API) › rejects invalid password and unknown user with 401" classname="authentication\auth.api.spec.ts" time="0.789">
+</testcase>
+<testcase name="Authentication &amp; Session Security (API) › rejects disabled user account login" classname="authentication\auth.api.spec.ts" time="0.758">
+</testcase>
+<testcase name="Authentication &amp; Session Security (API) › rejects login for suspended tenant" classname="authentication\auth.api.spec.ts" time="0.838">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|..\..\test-results\authentication-auth.api-Au-17fac--login-for-suspended-tenant-security\error-context.md]]
+
+[[ATTACHMENT|..\..\test-results\authentication-auth.api-Au-17fac--login-for-suspended-tenant-security\trace.zip]]
+]]>
+</system-out>
+<failure message="expect(received).toContain(expected) // indexOf" type="expect.toContain">
+<![CDATA[  [security] › authentication\auth.api.spec.ts:32:3 › Authentication & Session Security (API) › rejects login for suspended tenant 
+
+    Error: expect(received).toContain(expected) // indexOf
+
+    Expected value: 200
+    Received array: [401, 403]
+
+      34 |       data: { username: E2E_ENV.users.suspendedAdmin, password: E2E_ENV.defaultPassword },
+      35 |     });
+    > 36 |     expect([401, 403]).toContain(res.status());
+         |                        ^
+      37 |   });
+      38 |
+      39 |   test('refresh token rotation invalidates previous refresh token and reuse revokes active session', async ({
+        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\authentication\auth.api.spec.ts:36:24
+
+    Error Context: ..\test-results\authentication-auth.api-Au-17fac--login-for-suspended-tenant-security\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    ..\test-results\authentication-auth.api-Au-17fac--login-for-suspended-tenant-security\trace.zip
+    Usage:
+
+        npx playwright show-trace ..\test-results\authentication-auth.api-Au-17fac--login-for-suspended-tenant-security\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+]]>
+</failure>
+</testcase>
+<testcase name="Authentication &amp; Session Security (API) › refresh token rotation invalidates previous refresh token and reuse revokes active session" classname="authentication\auth.api.spec.ts" time="1.086">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|..\..\test-results\authentication-auth.api-Au-25a49-euse-revokes-active-session-security\error-context.md]]
+
+[[ATTACHMENT|..\..\test-results\authentication-auth.api-Au-25a49-euse-revokes-active-session-security\trace.zip]]
+]]>
+</system-out>
+<failure message="expect(received).toBe(expected) // Object.is equality" type="expect.toBe">
+<![CDATA[  [security] › authentication\auth.api.spec.ts:39:3 › Authentication & Session Security (API) › refresh token rotation invalidates previous refresh token and reuse revokes active session 
+
+    Error: expect(received).toBe(expected) // Object.is equality
+
+    Expected: 401
+    Received: 200
+
+      61 |       data: { refresh_token: rotated.refresh_token },
+      62 |     });
+    > 63 |     expect(afterReuseRes.status()).toBe(401);
+         |                                    ^
+      64 |   });
+      65 |
+      66 |   test('logout revokes refresh token and unauthenticated API calls are rejected', async ({ request, api }) => {
+        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\authentication\auth.api.spec.ts:63:36
+
+    Error Context: ..\test-results\authentication-auth.api-Au-25a49-euse-revokes-active-session-security\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    ..\test-results\authentication-auth.api-Au-25a49-euse-revokes-active-session-security\trace.zip
+    Usage:
+
+        npx playwright show-trace ..\test-results\authentication-auth.api-Au-25a49-euse-revokes-active-session-security\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+]]>
+</failure>
+</testcase>
+<testcase name="Authentication &amp; Session Security (API) › logout revokes refresh token and unauthenticated API calls are rejected" classname="authentication\auth.api.spec.ts" time="0.976">
+</testcase>
+<testcase name="Authentication &amp; Session Security (API) › rejects tampered/invalid JWT access token" classname="authentication\auth.api.spec.ts" time="0.032">
+</testcase>
+</testsuite>
+<testsuite name="rbac\rbac.api.spec.ts" timestamp="2026-11-29T09:28:00.612Z" hostname="security" tests="1" failures="1" skipped="0" time="0.933" errors="0">
+<testcase name="RBAC Permission Matrix &amp; Privilege Escalation (API) › enforces endpoint-level RBAC across company personas" classname="rbac\rbac.api.spec.ts" time="0.933">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|..\..\test-results\rbac-rbac.api-RBAC-Permiss-b01db-BAC-across-company-personas-security\error-context.md]]
+
+[[ATTACHMENT|..\..\test-results\rbac-rbac.api-RBAC-Permiss-b01db-BAC-across-company-personas-security\trace.zip]]
+]]>
+</system-out>
+<failure message="finance should be allowed GET /api/v1/finance/invoices" type="expect.toBeLessThan">
+<![CDATA[  [security] › rbac\rbac.api.spec.ts:13:3 › RBAC Permission Matrix & Privilege Escalation (API) › enforces endpoint-level RBAC across company personas 
+
+    Error: finance should be allowed GET /api/v1/finance/invoices
+
+    expect(received).toBeLessThan(expected)
+
+    Expected: < 400
+    Received:   403
+
+      46 |       const res = c.method === 'GET' ? await api.get(c.path, token) : await api.post(c.path, token, c.body ?? {});
+      47 |       if (c.expectedAllowed) {
+    > 48 |         expect(res.status(), `${c.roleUser} should be allowed ${c.method} ${c.path}`).toBeLessThan(400);
+         |                                                                                       ^
+      49 |       } else {
+      50 |         expect(res.status(), `${c.roleUser} should be denied ${c.method} ${c.path}`).toBe(403);
+      51 |       }
+        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\rbac\rbac.api.spec.ts:48:87
+
+    Error Context: ..\test-results\rbac-rbac.api-RBAC-Permiss-b01db-BAC-across-company-personas-security\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    ..\test-results\rbac-rbac.api-RBAC-Permiss-b01db-BAC-across-company-personas-security\trace.zip
+    Usage:
+
+        npx playwright show-trace ..\test-results\rbac-rbac.api-RBAC-Permiss-b01db-BAC-across-company-personas-security\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+]]>
+</failure>
+</testcase>
+</testsuite>
+<testsuite name="security\security.api.spec.ts" timestamp="2026-11-29T09:28:00.612Z" hostname="security" tests="1" failures="1" skipped="0" time="1.791" errors="0">
+<testcase name="Feature Enablement &amp; Security Revocation (API) › disabling a feature for a company immediately denies API access for active sessions" classname="security\security.api.spec.ts" time="1.791">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|..\..\test-results\security-security.api-Feat-fbc2b--access-for-active-sessions-security\error-context.md]]
+
+[[ATTACHMENT|..\..\test-results\security-security.api-Feat-fbc2b--access-for-active-sessions-security\trace.zip]]
+]]>
+</system-out>
+<failure message="expect(received).toContain(expected) // indexOf" type="expect.toContain">
+<![CDATA[  [security] › security\security.api.spec.ts:5:3 › Feature Enablement & Security Revocation (API) › disabling a feature for a company immediately denies API access for active sessions 
+
+    Error: expect(received).toContain(expected) // indexOf
+
+    Expected value: 500
+    Received array: [200, 422]
+
+      18 |       }
+      19 |     );
+    > 20 |     expect([200, 422]).toContain(disableRes.status());
+         |                        ^
+      21 |
+      22 |     if (disableRes.status() === 200) {
+      23 |       const deniedRes = await api.get('/api/v1/crm/leads', compAAdmin.accessToken);
+        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\security\security.api.spec.ts:20:24
+
+    Error Context: ..\test-results\security-security.api-Feat-fbc2b--access-for-active-sessions-security\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    ..\test-results\security-security.api-Feat-fbc2b--access-for-active-sessions-security\trace.zip
+    Usage:
+
+        npx playwright show-trace ..\test-results\security-security.api-Feat-fbc2b--access-for-active-sessions-security\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+]]>
+</failure>
+</testcase>
+</testsuite>
+<testsuite name="tenancy\tenancy.api.spec.ts" timestamp="2026-11-29T09:28:00.612Z" hostname="security" tests="1" failures="1" skipped="0" time="2.741" errors="0">
+<testcase name="Multi-Tenant Isolation (Company A vs B vs C) › prevents cross-tenant read, write, and header/query tenant-id spoofing" classname="tenancy\tenancy.api.spec.ts" time="2.741">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|..\..\test-results\tenancy-tenancy.api-Multi--3331d-er-query-tenant-id-spoofing-security\error-context.md]]
+
+[[ATTACHMENT|..\..\test-results\tenancy-tenancy.api-Multi--3331d-er-query-tenant-id-spoofing-security\trace.zip]]
+]]>
+</system-out>
+<failure message="expect(received).toContain(expected) // indexOf" type="expect.toContain">
+<![CDATA[  [security] › tenancy\tenancy.api.spec.ts:6:3 › Multi-Tenant Isolation (Company A vs B vs C) › prevents cross-tenant read, write, and header/query tenant-id spoofing 
+
+    Error: expect(received).toContain(expected) // indexOf
+
+    Expected value: 401
+    Received array: [403, 404]
+
+      30 |       'X-Tenant-Id': E2E_ENV.tenants.companyAId,
+      31 |     });
+    > 32 |     expect([403, 404]).toContain(directBRes.status());
+         |                        ^
+      33 |
+      34 |     // Company C attempts to spoof X-Tenant-Id on list endpoint -> still only gets Company C data
+      35 |     const spoofCRes = await api.get('/api/v1/customers', compC.accessToken, {
+        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\tenancy\tenancy.api.spec.ts:32:24
+
+    Error Context: ..\test-results\tenancy-tenancy.api-Multi--3331d-er-query-tenant-id-spoofing-security\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    ..\test-results\tenancy-tenancy.api-Multi--3331d-er-query-tenant-id-spoofing-security\trace.zip
+    Usage:
+
+        npx playwright show-trace ..\test-results\tenancy-tenancy.api-Multi--3331d-er-query-tenant-id-spoofing-security\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+]]>
+</failure>
+</testcase>
+</testsuite>
+</testsuites>

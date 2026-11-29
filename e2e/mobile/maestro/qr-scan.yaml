@@ -1,0 +1,9 @@
+appId: com.yasrah.glass
+---
+- launchApp
+- assertVisible: "Dashboard"
+- tapOn: "Scan"
+- assertVisible: "Point camera at QR code"
+- # Mock QR scan - in real test this would scan actual QR
+- tapOn: "Cancel"
+- assertVisible: "Dashboard"
