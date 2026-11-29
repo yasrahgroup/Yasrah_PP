@@ -27,7 +27,8 @@ export default function RealTimeDashboard() {
     queryKey: ['production-orders-for-3d'],
     queryFn: async () => {
       const res = await api.get('/api/v1/orders', { params: { status: 'IN_PRODUCTION', page_size: 20 } });
-      return res.data.items || res.data || [];
+      const body = res as { items?: ProductionOrder[] } | ProductionOrder[];
+      return Array.isArray(body) ? body : body.items || [];
     },
   });
 
@@ -36,7 +37,7 @@ export default function RealTimeDashboard() {
     queryKey: ['raw-materials-for-3d'],
     queryFn: async () => {
       const res = await api.get('/api/v1/raw-materials', { params: { active: true, page_size: 20 } });
-      return res.data || [];
+      return (res as RawMaterial[]) || [];
     },
   });
 
@@ -282,8 +283,8 @@ export default function RealTimeDashboard() {
               <h4 className="font-medium text-white mb-2">New API Endpoints Needed</h4>
               <ul className="space-y-1 font-mono text-xs">
                 <li>GET /api/v1/iot/sensors/latest?productionOrderId=</li>
-                <li>GET /api/v1/production/orders/{id}/status</li>
-                <li>GET /api/v1/raw-materials/{id}/stock</li>
+                <li>GET /api/v1/production/orders/{'{id}'}/status</li>
+                <li>GET /api/v1/raw-materials/{'{id}'}/stock</li>
                 <li>WebSocket: /ws/realtime?topics=sensors,production,inventory</li>
               </ul>
             </div>

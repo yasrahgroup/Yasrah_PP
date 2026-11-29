@@ -65,7 +65,7 @@ export default function RealTimeStructuralViewer({
         const res = await api.get(`/api/v1/iot/layers/latest`, {
           params: { productionOrderId }
         });
-        setLayerData(res.data);
+        setLayerData(res as LayerSensorData[]);
         setIsConnected(true);
       } catch {
         // Fallback to simulated data

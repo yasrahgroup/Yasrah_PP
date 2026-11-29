@@ -1,5 +1,5 @@
 import { Canvas } from '@react-three/fiber';
-import { OrbitControls, Environment, ContactShadows, Float, Html, Text, Line } from '@react-three/drei';
+import { OrbitControls, Environment, ContactShadows, Float, Html } from '@react-three/drei';
 import { useRef, useState, useEffect } from 'react';
 import * as THREE from 'three';
 import api from '@/shared/api/client';
@@ -74,6 +74,7 @@ export default function RealTimeGlass3DViewer({
   materialId,
   refreshInterval = 5000,
 }: RealTimeGlass3DViewerProps) {
+  void cornerRadius;
   const meshRef = useRef<THREE.Mesh>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [sensorData, setSensorData] = useState<SensorData | null>(null);
@@ -81,7 +82,7 @@ export default function RealTimeGlass3DViewer({
   const [inventoryStatus, setInventoryStatus] = useState<InventoryStatus | null>(null);
   const [annotations, setAnnotations] = useState<SensorAnnotation[]>([]);
   const [isConnected, setIsConnected] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [, setError] = useState<string | null>(null);
 
   // Simulated real-time data fetching (replace with actual WebSocket/SSE in production)
   useEffect(() => {
@@ -93,7 +94,7 @@ export default function RealTimeGlass3DViewer({
             const sensorRes = await api.get(`/api/v1/iot/sensors/latest`, {
               params: { productionOrderId }
             });
-            setSensorData(sensorRes.data);
+            setSensorData(sensorRes as SensorData);
             setIsConnected(true);
           } catch {
             // Simulate sensor data if endpoint doesn't exist
@@ -110,7 +111,7 @@ export default function RealTimeGlass3DViewer({
           // Fetch production status
           try {
             const prodRes = await api.get(`/api/v1/production/orders/${productionOrderId}/status`);
-            setProductionStatus(prodRes.data);
+            setProductionStatus(prodRes as ProductionStatus);
           } catch {
             // Simulate production status
             const stages = ['CUTTING', 'GRINDING', 'TEMPERING', 'ASSEMBLY', 'QC', 'PACKING'] as const;
@@ -130,7 +131,7 @@ export default function RealTimeGlass3DViewer({
         if (materialId) {
           try {
             const invRes = await api.get(`/api/v1/raw-materials/${materialId}/stock`);
-            setInventoryStatus(invRes.data);
+            setInventoryStatus(invRes as InventoryStatus);
           } catch {
             // Simulate inventory
             setInventoryStatus({
@@ -187,7 +188,7 @@ export default function RealTimeGlass3DViewer({
         }
 
         setError(null);
-      } catch (err) {
+      } catch {
         setError('Failed to fetch real-time data');
         setIsConnected(false);
       }
