@@ -244,4 +244,31 @@ class ServiceUnitTests {
         insecureProps.setSecretKey("a-very-strong-production-secret-key-32-chars-plus");
         org.junit.jupiter.api.Assertions.assertDoesNotThrow(appWithDefaultSecret::validateProductionSecuritySecrets);
     }
+
+    @Test
+    void defaultRoutingStagesAdaptToGlassProductType() {
+        OrderService service = new OrderService(
+                orderRepository, customerRepository, projectRepository, productRepository,
+                jobCardRepository, workCenterRepository, routingStepRepository,
+                syncChangePublisher, notificationService, new AppProperties()
+        );
+
+        var temperedStages = service.defaultRoutingStages("TEMPERED_GLASS");
+        assertThat(temperedStages).hasSize(5);
+        assertThat(temperedStages.stream().map(s -> s.get("stage"))).containsExactly(
+                "CUTTING", "GRINDING", "TEMPERING", "QC", "PACKING"
+        );
+
+        var laminatedStages = service.defaultRoutingStages("LAMINATED_ARCHITECTURAL");
+        assertThat(laminatedStages).hasSize(5);
+        assertThat(laminatedStages.stream().map(s -> s.get("stage"))).containsExactly(
+                "CUTTING", "GRINDING", "ASSEMBLY", "QC", "PACKING"
+        );
+
+        var defaultStages = service.defaultRoutingStages(null);
+        assertThat(defaultStages).hasSize(6);
+        assertThat(defaultStages.stream().map(s -> s.get("stage"))).containsExactly(
+                "CUTTING", "GRINDING", "TEMPERING", "ASSEMBLY", "QC", "PACKING"
+        );
+    }
 }

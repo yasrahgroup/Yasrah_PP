@@ -132,6 +132,10 @@ public class CertificateService {
         lines.add("FINAL QUALITY RECORD");
         lines.add("Inspections: " + inspections.size() + "; checked: " + checked
                 + "; initially approved: " + approved + "; held: " + held + "; total released: " + released);
+        if (!inspections.isEmpty()) {
+            int nonConformant = checked - approved;
+            lines.add("QC Status: " + (nonConformant == 0 ? "PASSED FULL INSPECTION (Zero Defects)" : "CONFORMANT (" + nonConformant + " defect(s) re-worked/reconciled)"));
+        }
         lines.add("");
         lines.add("COMPLETED ROUTING");
         for (RoutingStepEntity step : steps) {

@@ -7,9 +7,11 @@ export interface CuttingPart {
 }
 
 export interface SheetSize {
+  name?: string;
   width: number;
   height: number;
   kerf?: number;
+  trimMargin?: number;
   allowRotation?: boolean;
 }
 
@@ -20,9 +22,19 @@ export interface PlacedPart extends CuttingPart {
 }
 
 export interface OptimizedSheet {
+  sheetIndex?: number;
+  stockName?: string;
+  sheetWidth?: number;
+  sheetHeight?: number;
+  trimMargin?: number;
+  kerf?: number;
   placements: PlacedPart[];
   usedArea: number;
+  grossArea?: number;
+  netArea?: number;
+  wasteArea?: number;
   utilization: number;
+  netUtilization?: number;
 }
 
 export interface CuttingPlan {
@@ -31,7 +43,28 @@ export interface CuttingPlan {
   totalParts: number;
   placedParts: number;
   utilization: number;
+  totalGrossArea?: number;
+  totalUsedArea?: number;
+  totalWasteArea?: number;
 }
+
+export interface MultiStockEvaluation {
+  stock: SheetSize;
+  plan: CuttingPlan;
+  sheetCount: number;
+  totalArea: number;
+  utilization: number;
+  wasteArea: number;
+  unplacedCount: number;
+}
+
+export const STANDARD_GLASS_STOCKS: ReadonlyArray<SheetSize> = [
+  { name: 'Jumbo (6000 × 3210)', width: 6000, height: 3210, kerf: 5, trimMargin: 15, allowRotation: true },
+  { name: 'Jumbo Split (3210 × 2250)', width: 3210, height: 2250, kerf: 5, trimMargin: 15, allowRotation: true },
+  { name: 'Standard (3660 × 2440)', width: 3660, height: 2440, kerf: 5, trimMargin: 15, allowRotation: true },
+  { name: 'Split (3048 × 2134)', width: 3048, height: 2134, kerf: 5, trimMargin: 10, allowRotation: true },
+  { name: 'Medium (3000 × 2000)', width: 3000, height: 2000, kerf: 5, trimMargin: 10, allowRotation: true },
+];
 
 interface FreeRect {
   x: number;
@@ -97,16 +130,34 @@ function expandParts(parts: CuttingPart[]): CuttingPart[] {
 }
 
 /**
- * Deterministic MaxRects best-short-side-fit packing. Each sheet is packed in
- * descending part-area order, with stable geometric tie-breakers.
+ * Deterministic MaxRects best-short-side-fit packing.
+ * Supports edge trim margins (trimming factory raw glass borders) and kerf allowances.
  */
 export function optimizeCutting(parts: CuttingPart[], sheet: SheetSize): CuttingPlan {
   const validSheet = Number.isFinite(sheet.width) && Number.isFinite(sheet.height) && sheet.width > 0 && sheet.height > 0;
   if (!validSheet) throw new Error('Sheet width and height must be positive numbers.');
 
   const kerf = Math.max(0, sheet.kerf || 0);
+  const trimMargin = Math.max(0, sheet.trimMargin || 0);
+  const usableWidth = sheet.width - (2 * trimMargin);
+  const usableHeight = sheet.height - (2 * trimMargin);
+
   const expanded = expandParts(parts);
   const totalParts = expanded.length;
+
+  if (usableWidth <= 0 || usableHeight <= 0) {
+    return {
+      sheets: [],
+      unplaced: expanded,
+      totalParts,
+      placedParts: 0,
+      utilization: 0,
+      totalGrossArea: 0,
+      totalUsedArea: 0,
+      totalWasteArea: 0,
+    };
+  }
+
   const pending = expanded
     .map((part, index) => ({ part, index }))
     .sort((a, b) =>
@@ -116,12 +167,14 @@ export function optimizeCutting(parts: CuttingPart[], sheet: SheetSize): Cutting
       a.index - b.index
     )
     .map(({ part }) => part);
+
   const sheets: OptimizedSheet[] = [];
   const unplaced: CuttingPart[] = [];
-  const sheetArea = sheet.width * sheet.height;
+  const grossArea = sheet.width * sheet.height;
+  const netArea = usableWidth * usableHeight;
 
   while (pending.length > 0) {
-    const free: FreeRect[] = [{ x: 0, y: 0, width: sheet.width, height: sheet.height }];
+    const free: FreeRect[] = [{ x: trimMargin, y: trimMargin, width: usableWidth, height: usableHeight }];
     const placements: PlacedPart[] = [];
     let usedArea = 0;
 
@@ -174,17 +227,66 @@ export function optimizeCutting(parts: CuttingPart[], sheet: SheetSize): Cutting
       unplaced.push(...pending);
       break;
     }
-    sheets.push({ placements, usedArea, utilization: usedArea / sheetArea });
+
+    sheets.push({
+      sheetIndex: sheets.length + 1,
+      stockName: sheet.name,
+      sheetWidth: sheet.width,
+      sheetHeight: sheet.height,
+      trimMargin,
+      kerf,
+      placements,
+      usedArea,
+      grossArea,
+      netArea,
+      wasteArea: grossArea - usedArea,
+      utilization: usedArea / grossArea,
+      netUtilization: netArea > 0 ? usedArea / netArea : 0,
+    });
   }
 
   const placedParts = sheets.reduce((sum, item) => sum + item.placements.length, 0);
-  const totalArea = sheets.length * sheetArea;
-  const usedArea = sheets.reduce((sum, item) => sum + item.usedArea, 0);
+  const totalGross = sheets.length * grossArea;
+  const totalUsed = sheets.reduce((sum, item) => sum + item.usedArea, 0);
+
   return {
     sheets,
     unplaced,
     totalParts,
     placedParts,
-    utilization: totalArea ? usedArea / totalArea : 0,
+    utilization: totalGross > 0 ? totalUsed / totalGross : 0,
+    totalGrossArea: totalGross,
+    totalUsedArea: totalUsed,
+    totalWasteArea: totalGross - totalUsed,
   };
+}
+
+/**
+ * Evaluates candidate stock sizes against a cut list to recommend the sheet size with
+ * the highest material yield and minimal waste.
+ */
+export function evaluateStockSizes(
+  parts: CuttingPart[],
+  availableStocks: SheetSize[] = [...STANDARD_GLASS_STOCKS]
+): MultiStockEvaluation[] {
+  return availableStocks
+    .map((stock) => {
+      const plan = optimizeCutting(parts, stock);
+      const totalArea = plan.totalGrossArea || (plan.sheets.length * stock.width * stock.height);
+      const usedArea = plan.totalUsedArea || plan.sheets.reduce((sum, s) => sum + s.usedArea, 0);
+      return {
+        stock,
+        plan,
+        sheetCount: plan.sheets.length,
+        totalArea,
+        utilization: plan.utilization,
+        wasteArea: totalArea - usedArea,
+        unplacedCount: plan.unplaced.length,
+      };
+    })
+    .sort((a, b) => {
+      if (a.unplacedCount !== b.unplacedCount) return a.unplacedCount - b.unplacedCount;
+      if (Math.abs(b.utilization - a.utilization) > 0.001) return b.utilization - a.utilization;
+      return a.sheetCount - b.sheetCount;
+    });
 }

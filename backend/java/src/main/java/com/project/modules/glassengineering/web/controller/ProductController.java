@@ -57,6 +57,35 @@ public class ProductController {
         return list.stream().map(this::toResponse).toList();
     }
 
+    @GetMapping("/routing-templates")
+    @PreAuthorize("hasAnyRole('ADMIN','MANAGER','OPERATOR')")
+    public java.util.Map<String, List<java.util.Map<String, Object>>> getRoutingTemplates() {
+        return java.util.Map.of(
+            "TEMPERED", List.of(
+                java.util.Map.of("sequence", 1, "stage", "CUTTING", "work_center_code", "WC-CUT-01", "qty_type", "LITE"),
+                java.util.Map.of("sequence", 2, "stage", "GRINDING", "work_center_code", "WC-EDG-01", "qty_type", "LITE"),
+                java.util.Map.of("sequence", 3, "stage", "TEMPERING", "work_center_code", "WC-TMP-01", "qty_type", "LITE"),
+                java.util.Map.of("sequence", 4, "stage", "QC", "work_center_code", "WC-QC-01", "qty_type", "UNIT"),
+                java.util.Map.of("sequence", 5, "stage", "PACKING", "work_center_code", "WC-PACK-01", "qty_type", "UNIT")
+            ),
+            "IGU", List.of(
+                java.util.Map.of("sequence", 1, "stage", "CUTTING", "work_center_code", "WC-CUT-01", "qty_type", "LITE"),
+                java.util.Map.of("sequence", 2, "stage", "GRINDING", "work_center_code", "WC-EDG-01", "qty_type", "LITE"),
+                java.util.Map.of("sequence", 3, "stage", "TEMPERING", "work_center_code", "WC-TMP-01", "qty_type", "LITE"),
+                java.util.Map.of("sequence", 4, "stage", "ASSEMBLY", "work_center_code", "WC-IGU-01", "qty_type", "UNIT"),
+                java.util.Map.of("sequence", 5, "stage", "QC", "work_center_code", "WC-QC-01", "qty_type", "UNIT"),
+                java.util.Map.of("sequence", 6, "stage", "PACKING", "work_center_code", "WC-PACK-01", "qty_type", "UNIT")
+            ),
+            "LAMINATED", List.of(
+                java.util.Map.of("sequence", 1, "stage", "CUTTING", "work_center_code", "WC-CUT-01", "qty_type", "LITE"),
+                java.util.Map.of("sequence", 2, "stage", "GRINDING", "work_center_code", "WC-EDG-01", "qty_type", "LITE"),
+                java.util.Map.of("sequence", 3, "stage", "ASSEMBLY", "work_center_code", "WC-IGU-01", "qty_type", "UNIT"),
+                java.util.Map.of("sequence", 4, "stage", "QC", "work_center_code", "WC-QC-01", "qty_type", "UNIT"),
+                java.util.Map.of("sequence", 5, "stage", "PACKING", "work_center_code", "WC-PACK-01", "qty_type", "UNIT")
+            )
+        );
+    }
+
     @GetMapping("/{productId}")
     @PreAuthorize("hasAnyRole('ADMIN','MANAGER')")
     public ProductResponse get(@PathVariable UUID productId) {

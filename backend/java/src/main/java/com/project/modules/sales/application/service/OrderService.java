@@ -278,7 +278,7 @@ public class OrderService {
         List<Map<String, Object>> stages = new ArrayList<>(
                 (product != null && product.getRoutingStages() != null && !product.getRoutingStages().isEmpty())
                         ? product.getRoutingStages()
-                        : defaultRoutingStages()
+                        : defaultRoutingStages(product != null ? product.getProductType() : null)
         );
 
         stages.sort(Comparator.comparingInt(s -> ((Number) s.get("sequence")).intValue()));
@@ -455,7 +455,33 @@ public class OrderService {
         return String.format("%s%04d", prefix, maxNum + 1);
     }
 
-    private List<Map<String, Object>> defaultRoutingStages() {
+    public List<Map<String, Object>> defaultRoutingStages(String productType) {
+        if (productType == null || productType.isBlank()) {
+            return defaultRoutingStages();
+        }
+        String type = productType.trim().toUpperCase();
+        if (type.contains("TEMPER") || type.contains("TOUGH")) {
+            return List.of(
+                    Map.of("sequence", 1, "stage", "CUTTING", "work_center_code", "WC-CUT-01", "qty_type", "LITE"),
+                    Map.of("sequence", 2, "stage", "GRINDING", "work_center_code", "WC-EDG-01", "qty_type", "LITE"),
+                    Map.of("sequence", 3, "stage", "TEMPERING", "work_center_code", "WC-TMP-01", "qty_type", "LITE"),
+                    Map.of("sequence", 4, "stage", "QC", "work_center_code", "WC-QC-01", "qty_type", "UNIT"),
+                    Map.of("sequence", 5, "stage", "PACKING", "work_center_code", "WC-PACK-01", "qty_type", "UNIT")
+            );
+        }
+        if (type.contains("LAM")) {
+            return List.of(
+                    Map.of("sequence", 1, "stage", "CUTTING", "work_center_code", "WC-CUT-01", "qty_type", "LITE"),
+                    Map.of("sequence", 2, "stage", "GRINDING", "work_center_code", "WC-EDG-01", "qty_type", "LITE"),
+                    Map.of("sequence", 3, "stage", "ASSEMBLY", "work_center_code", "WC-IGU-01", "qty_type", "UNIT"),
+                    Map.of("sequence", 4, "stage", "QC", "work_center_code", "WC-QC-01", "qty_type", "UNIT"),
+                    Map.of("sequence", 5, "stage", "PACKING", "work_center_code", "WC-PACK-01", "qty_type", "UNIT")
+            );
+        }
+        return defaultRoutingStages();
+    }
+
+    public List<Map<String, Object>> defaultRoutingStages() {
         return List.of(
                 Map.of("sequence", 1, "stage", "CUTTING", "work_center_code", "WC-CUT-01", "qty_type", "LITE"),
                 Map.of("sequence", 2, "stage", "GRINDING", "work_center_code", "WC-EDG-01", "qty_type", "LITE"),
