@@ -75,10 +75,10 @@ export const Radii = {
 
 export const Typography = {
   displayLg: { fontSize: 24, lineHeight: 30, fontWeight: '700' as const },
-  displayMd: { fontSize: 20, lineHeight: 26, fontWeight: '700' as const },
-  headingLg: { fontSize: 18, lineHeight: 24, fontWeight: '700' as const },
-  headingMd: { fontSize: 16, lineHeight: 22, fontWeight: '700' as const },
-  headingSm: { fontSize: 14, lineHeight: 20, fontWeight: '700' as const },
+  displayMd: { fontSize: 20, lineHeight: 26, fontWeight: '600' as const },
+  headingLg: { fontSize: 18, lineHeight: 24, fontWeight: '600' as const },
+  headingMd: { fontSize: 16, lineHeight: 22, fontWeight: '600' as const },
+  headingSm: { fontSize: 14, lineHeight: 20, fontWeight: '600' as const },
   bodyLg: { fontSize: 15, lineHeight: 22, fontWeight: '400' as const },
   bodyMd: { fontSize: 14, lineHeight: 20, fontWeight: '400' as const },
   bodySm: { fontSize: 12, lineHeight: 18, fontWeight: '400' as const },

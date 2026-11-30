@@ -108,7 +108,14 @@ public final class FeatureRegistryCatalog {
                 feat("REPORTS.AUDIT_LOGS", "Company Audit Logs", "View company-level security and change audit trails", "REPORTS", null, "ANALYTICS", true, List.of(), List.of("AUDIT_VIEW", "/api/v1/audit/**"), List.of("/audit"), 112),
                 feat("ORGANIZATION.MASTER_DATA", "Master Data", "Manage products, work centers, and plant master data", "ORGANIZATION", null, "ADMINISTRATION", true, List.of(), List.of("ORGANIZATION_MANAGE", "/api/v1/work-centers/**"), List.of("/master-data"), 121),
                 feat("ORGANIZATION.USER_MANAGEMENT", "User & Role Management", "Manage company users, roles, and permissions", "ORGANIZATION", null, "ADMINISTRATION", true, List.of(), List.of("COMPANY_ADMIN", "/api/v1/company/users/**", "/api/v1/company/roles/**"), List.of("/settings"), 122),
-                feat("ORGANIZATION.SETTINGS", "Company Settings", "Configure company timezone, currency, and workflows", "ORGANIZATION", null, "ADMINISTRATION", true, List.of(), List.of("COMPANY_ADMIN", "/api/v1/company/settings/**"), List.of("/settings"), 123)
+                feat("ORGANIZATION.SETTINGS", "Company Settings", "Configure company timezone, currency, and workflows", "ORGANIZATION", null, "ADMINISTRATION", true, List.of(), List.of("COMPANY_ADMIN", "/api/v1/company/settings/**"), List.of("/settings"), 123),
+
+                // Glass 3D Studio module & subfeatures
+                mod("GLASS_3D_STUDIO", "Glass 3D Studio", "Interactive 3D glass product visualization, parametric design studio, structural visualizer, and GLB/PDF export", "ENGINEERING", true, List.of("/glass3d/catalogue", "/glass3d/design-studio", "/glass3d/structural", "/glass3d/configurator", "/glass3d/library", "/glass3d/realtime", "/glass3d/structural-realtime"), 130),
+                feat("GLASS_3D_STUDIO.DESIGN_STUDIO", "3D Design Studio", "Parametric 3D glass modeling, shapes, curvature, and optical preview", "GLASS_3D_STUDIO", null, "ENGINEERING", true, List.of(), List.of("GLASS3D_VIEW", "/api/glass3d/**"), List.of("/glass3d/design-studio"), 131),
+                feat("GLASS_3D_STUDIO.CONFIGURATOR", "3D Glass Configurator", "Save, approve, and link 3D glass configurations to ERP quotations and orders", "GLASS_3D_STUDIO", null, "ENGINEERING", true, List.of(), List.of("GLASS3D_CREATE", "/api/glass3d/configurations/**"), List.of("/glass3d/configurator"), 132),
+                feat("GLASS_3D_STUDIO.MODEL_LIBRARY", "3D Model Library", "Upload, version, publish, and preview tenant-scoped GLB/glTF 3D assets", "GLASS_3D_STUDIO", null, "ENGINEERING", true, List.of(), List.of("GLASS3D_UPLOAD", "/api/glass3d/models/**"), List.of("/glass3d/library", "/glass3d/catalogue"), 133),
+                feat("GLASS_3D_STUDIO.EXPORT", "3D GLB & Technical Export", "Export parametric GLB 2.0 3D models, JSON/CSV specs, and PDF engineering reports", "GLASS_3D_STUDIO", null, "ENGINEERING", true, List.of(), List.of("GLASS3D_EXPORT", "/api/glass3d/export/**"), List.of("/glass3d/configurator"), 134)
         );
     }
 

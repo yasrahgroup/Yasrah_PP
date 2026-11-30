@@ -25,6 +25,9 @@ export function buildExportableGlassGroup(params: GlassEngineeringParams): THREE
 
   const layers = buildDefaultLayersForConfig(params);
   const layout = computeLayerStackLayout(layers, 'assembled', 0);
+  const isCurved =
+    (params.glassType || '').toUpperCase() === 'CURVED' ||
+    (typeof params.arcAngleDeg === 'number' && params.arcAngleDeg >= 10);
 
   for (const item of layout.layers) {
     const { layer, zCenterM } = item;
@@ -36,8 +39,12 @@ export function buildExportableGlassGroup(params: GlassEngineeringParams): THREE
         heightMm: params.heightMm,
         spacerThicknessMm: layer.thicknessMm,
         shape: params.shape,
+        glassType: params.glassType,
         cornerRadiusMm: params.cornerRadiusMm,
         customShapePreset: params.customShapePreset,
+        bendRadiusMm: params.bendRadiusMm,
+        arcAngleDeg: params.arcAngleDeg,
+        radialOffsetM: isCurved ? zCenterM : 0,
       });
       const spacerMat = new THREE.MeshStandardMaterial({
         color: new THREE.Color(spacerSpec.color),
@@ -46,7 +53,7 @@ export function buildExportableGlassGroup(params: GlassEngineeringParams): THREE
       });
       const spacerMesh = new THREE.Mesh(spacerGeom, spacerMat);
       spacerMesh.name = `Spacer_L${layer.layerSequence}`;
-      spacerMesh.position.z = zCenterM;
+      spacerMesh.position.z = isCurved ? 0 : zCenterM;
       group.add(spacerMesh);
 
       const gasSpec = getGasCavitySpec(layer.gasFill || params.gasFill);
@@ -55,8 +62,12 @@ export function buildExportableGlassGroup(params: GlassEngineeringParams): THREE
         heightMm: params.heightMm,
         spacerThicknessMm: layer.thicknessMm,
         shape: params.shape,
+        glassType: params.glassType,
         cornerRadiusMm: params.cornerRadiusMm,
         customShapePreset: params.customShapePreset,
+        bendRadiusMm: params.bendRadiusMm,
+        arcAngleDeg: params.arcAngleDeg,
+        radialOffsetM: isCurved ? zCenterM : 0,
       });
       const gasMat = new THREE.MeshStandardMaterial({
         color: new THREE.Color(gasSpec.color),
@@ -67,7 +78,7 @@ export function buildExportableGlassGroup(params: GlassEngineeringParams): THREE
       });
       const gasMesh = new THREE.Mesh(gasGeom, gasMat);
       gasMesh.name = `Cavity_L${layer.layerSequence}`;
-      gasMesh.position.z = zCenterM;
+      gasMesh.position.z = isCurved ? 0 : zCenterM;
       group.add(gasMesh);
     } else if (layer.layerType === 'INTERLAYER') {
       const ilSpec = getInterlayerMaterialSpec(layer.interlayerType || params.interlayerType);
@@ -80,6 +91,7 @@ export function buildExportableGlassGroup(params: GlassEngineeringParams): THREE
         cornerRadiusMm: params.cornerRadiusMm,
         bendRadiusMm: params.bendRadiusMm,
         arcAngleDeg: params.arcAngleDeg,
+        radialOffsetM: isCurved ? zCenterM : 0,
         customShapePreset: params.customShapePreset,
         drillHoles: params.drillHoles,
         isInterlayer: true,
@@ -93,7 +105,7 @@ export function buildExportableGlassGroup(params: GlassEngineeringParams): THREE
       });
       const mesh = new THREE.Mesh(geom, mat);
       mesh.name = `Interlayer_L${layer.layerSequence}`;
-      mesh.position.z = zCenterM;
+      mesh.position.z = isCurved ? 0 : zCenterM;
       group.add(mesh);
     } else {
       const optical = getGlassMaterialSpec(
@@ -112,6 +124,7 @@ export function buildExportableGlassGroup(params: GlassEngineeringParams): THREE
         edgeType: params.edgeType,
         bendRadiusMm: params.bendRadiusMm,
         arcAngleDeg: params.arcAngleDeg,
+        radialOffsetM: isCurved ? zCenterM : 0,
         customShapePreset: params.customShapePreset,
         drillHoles: params.drillHoles,
       });
@@ -126,7 +139,7 @@ export function buildExportableGlassGroup(params: GlassEngineeringParams): THREE
       });
       const mesh = new THREE.Mesh(geom, mat);
       mesh.name = `GlassPane_L${layer.layerSequence}`;
-      mesh.position.z = zCenterM;
+      mesh.position.z = isCurved ? 0 : zCenterM;
       group.add(mesh);
     }
   }

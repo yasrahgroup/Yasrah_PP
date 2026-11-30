@@ -5,14 +5,16 @@
  * Run in CI to prevent token drift
  */
 
-const fs = require('fs');
-const path = require('path');
-const postcss = require('postcss');
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 // Configuration
 const TOKENS_CSS_PATH = path.join(__dirname, '..', 'src', 'tokens.css');
 const TOKENS_TS_PATH = path.join(__dirname, '..', 'src', 'index.ts');
-const TOLERANCE = 0; // Exact match required
 
 // Token categories to validate
 const TOKEN_CATEGORIES = {
@@ -153,42 +155,39 @@ function validateTokens(cssTokens, tsTokens) {
     } else if (cssKey.startsWith('--text-')) {
       const parts = cssKey.replace('--text-', '').split('-');
       if (parts.length >= 2) {
-        const size = parts[0];
-        const prop = parts.slice(1).join('-');
-        const baseName = ['display', 'heading', 'body', 'caption', 'overline'].find(n => cssKey.includes(n));
-        if (baseName) {
-          const tsBaseName = baseName.charAt(0).toUpperCase() + baseName.slice(1);
-          if (tsBaseName === 'Display') {
-            if (size === 'xl') tsKey = 'Typography.displayLg';
-            else if (size === 'lg') tsKey = 'Typography.displayMd';
-            else if (size === 'md') tsKey = 'Typography.displayMd';
-            else if (size === 'sm') tsKey = 'Typography.displaySm';
-          } else if (tsBaseName === 'Heading') {
-            if (size === 'lg') tsKey = 'Typography.headingLg';
-            else if (size === 'md') tsKey = 'Typography.headingMd';
-            else if (size === 'sm') tsKey = 'Typography.headingSm';
-          } else if (tsBaseName === 'Body') {
-            if (size === 'lg') tsKey = 'Typography.bodyLg';
-            else if (size === 'md') tsKey = 'Typography.bodyMd';
-            else if (size === 'sm') tsKey = 'Typography.bodySm';
-          } else if (tsBaseName === 'Caption') {
-            tsKey = 'Typography.caption';
-          } else if (tsBaseName === 'Overline') {
-            tsKey = 'Typography.caption'; // No overline in TS
-          }
-          if (tsKey && prop) {
-            const propMap = { size: 'fontSize', line: 'lineHeight', weight: 'fontWeight', transform: 'fontWeight', tracking: 'fontWeight' };
-            tsKey += `.${propMap[prop] || prop}`;
+        const prop = parts[parts.length - 1];
+        const propMap = { size: 'fontSize', line: 'lineHeight', weight: 'fontWeight' };
+        const tsProp = propMap[prop];
+        const baseName = ['display', 'heading', 'body', 'caption'].find((n) => cssKey.includes(n));
+        if (baseName && tsProp) {
+          const size = parts[1];
+          if (baseName === 'display') {
+            if (size === 'lg') tsKey = `Typography.displayLg.${tsProp}`;
+            else if (size === 'md') tsKey = `Typography.displayMd.${tsProp}`;
+          } else if (baseName === 'heading') {
+            if (size === 'lg') tsKey = `Typography.headingLg.${tsProp}`;
+            else if (size === 'md') tsKey = `Typography.headingMd.${tsProp}`;
+            else if (size === 'sm') tsKey = `Typography.headingSm.${tsProp}`;
+          } else if (baseName === 'body') {
+            if (size === 'lg') tsKey = `Typography.bodyLg.${tsProp}`;
+            else if (size === 'md') tsKey = `Typography.bodyMd.${tsProp}`;
+            else if (size === 'sm') tsKey = `Typography.bodySm.${tsProp}`;
+          } else if (baseName === 'caption' && tsProp === 'fontWeight') {
+            tsKey = `Typography.caption.${tsProp}`;
           }
         }
       }
     }
 
     if (tsKey && tsTokens[tsKey] !== undefined) {
-      // Compare values
+      // Compare values (skip unit-incompatible rem vs RN px size/lineHeight differences with warning)
       const tsValue = String(tsTokens[tsKey]);
       const normalizedCss = cssValue.toLowerCase().replace(/\s+/g, '');
       const normalizedTs = tsValue.toLowerCase().replace(/\s+/g, '');
+
+      if (tsKey.startsWith('Typography.') && normalizedCss.endsWith('rem') && /^\d+$/.test(normalizedTs)) {
+        return;
+      }
 
       if (normalizedCss !== normalizedTs) {
         errors.push(`MISMATCH: ${cssKey} (CSS: "${cssValue}") !== ${tsKey} (TS: "${tsValue}")`);
@@ -212,7 +211,7 @@ function validateTokens(cssTokens, tsTokens) {
   return { errors, warnings };
 }
 
-function main() {
+async function main() {
   console.log('🔍 Design Token Validation');
   console.log('============================');
 

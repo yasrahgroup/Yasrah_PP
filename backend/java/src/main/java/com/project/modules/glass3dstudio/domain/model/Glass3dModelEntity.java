@@ -42,7 +42,7 @@ public class Glass3dModelEntity {
     private Boolean isTemplate = false;
     @Column(columnDefinition = "jsonb")
     private String metadata;
-    @Column(columnDefinition = "text[]")
+    @Column(name = "tags")
     private String[] tags;
     @Column(nullable = false)
     private Boolean active = true;

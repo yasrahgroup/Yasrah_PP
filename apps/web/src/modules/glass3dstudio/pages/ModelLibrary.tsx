@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  ArrowUpRight,
   CheckCircle2,
   Copy,
   Download,
@@ -12,15 +14,26 @@ import {
   Upload,
   X,
 } from 'lucide-react';
+import { useAuth } from '../../../platform/authentication/auth-context';
+import { hasModulePermission } from '../../../platform/authorization/permissions';
 import { glass3dApi } from '../api';
 import { Glass3DViewer, type Glass3DViewerHandle } from '../components/Glass3DViewer';
 import { downloadBlobFile } from '../engine/glbExporter';
 import type { Glass3dModel } from '../types';
 
 export const ModelLibrary: React.FC = () => {
+  const navigate = useNavigate();
+  const { user } = useAuth();
   const queryClient = useQueryClient();
   const viewerRef = useRef<Glass3DViewerHandle>(null);
   const previewContainerRef = useRef<HTMLDivElement>(null);
+
+  const canUpload = hasModulePermission(user?.role, 'glass3d:upload', user?.username);
+  const canCreate = hasModulePermission(user?.role, 'glass3d:create', user?.username);
+  const canEdit = hasModulePermission(user?.role, 'glass3d:edit', user?.username);
+  const canPublish = hasModulePermission(user?.role, 'glass3d:publish', user?.username);
+  const canExport = hasModulePermission(user?.role, 'glass3d:export', user?.username);
+  const canDelete = canPublish || canEdit;
 
   const [selectedModelId, setSelectedModelId] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
@@ -293,13 +306,15 @@ export const ModelLibrary: React.FC = () => {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setShowUploadModal(true)}
-          className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-blue-600 rounded-lg hover:bg-blue-700"
-        >
-          <Upload className="w-4 h-4" /> Upload 3D Model (.GLB/.GLTF)
-        </button>
+        {canUpload && (
+          <button
+            type="button"
+            onClick={() => setShowUploadModal(true)}
+            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-blue-600 rounded-lg hover:bg-blue-700"
+          >
+            <Upload className="w-4 h-4" /> Upload 3D Model (.GLB/.GLTF)
+          </button>
+        )}
       </div>
 
       {feedback && (
@@ -471,71 +486,90 @@ export const ModelLibrary: React.FC = () => {
                 )}
 
                 <div className="grid grid-cols-2 gap-2 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => openEditModal(selectedModel)}
-                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium bg-white border border-slate-300 rounded-lg hover:bg-slate-50"
-                  >
-                    <Edit3 className="w-3.5 h-3.5" /> Edit / New Rev
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleExportGlb(selectedModel)}
-                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium bg-blue-600 text-white rounded-lg hover:bg-blue-700"
-                  >
-                    <Download className="w-3.5 h-3.5" /> Export GLB
-                  </button>
-                  <button
-                    type="button"
-                    disabled={duplicateMutation.isPending}
-                    onClick={() => duplicateMutation.mutate(selectedModel)}
-                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium bg-white border border-slate-300 rounded-lg hover:bg-slate-50"
-                  >
-                    <Copy className="w-3.5 h-3.5" /> Create Copy
-                  </button>
-                  <button
-                    type="button"
-                    disabled={
-                      publishMutation.isPending || selectedModel.status === 'PUBLISHED'
-                    }
-                    onClick={() => publishMutation.mutate(selectedModel.id)}
-                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 disabled:opacity-50"
-                  >
-                    <CheckCircle2 className="w-3.5 h-3.5" />{' '}
-                    {selectedModel.status === 'PUBLISHED' ? 'Published' : 'Publish'}
-                  </button>
+                  {canEdit && (
+                    <button
+                      type="button"
+                      onClick={() => openEditModal(selectedModel)}
+                      className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium bg-white border border-slate-300 rounded-lg hover:bg-slate-50"
+                    >
+                      <Edit3 className="w-3.5 h-3.5" /> Edit / New Rev
+                    </button>
+                  )}
+                  {canExport && (
+                    <button
+                      type="button"
+                      onClick={() => handleExportGlb(selectedModel)}
+                      className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+                    >
+                      <Download className="w-3.5 h-3.5" /> Export GLB
+                    </button>
+                  )}
+                  {canCreate && (
+                    <button
+                      type="button"
+                      disabled={duplicateMutation.isPending}
+                      onClick={() => duplicateMutation.mutate(selectedModel)}
+                      className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium bg-white border border-slate-300 rounded-lg hover:bg-slate-50"
+                    >
+                      <Copy className="w-3.5 h-3.5" /> Create Copy
+                    </button>
+                  )}
+                  {canPublish && (
+                    <button
+                      type="button"
+                      disabled={
+                        publishMutation.isPending || selectedModel.status === 'PUBLISHED'
+                      }
+                      onClick={() => publishMutation.mutate(selectedModel.id)}
+                      className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 disabled:opacity-50"
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5" />{' '}
+                      {selectedModel.status === 'PUBLISHED' ? 'Published' : 'Publish'}
+                    </button>
+                  )}
                 </div>
 
-                {confirmDeleteId === selectedModel.id ? (
-                  <div className="p-2.5 rounded-lg bg-red-50 border border-red-200 flex items-center justify-between gap-2 text-xs">
-                    <span className="text-red-800 font-medium">Confirm delete?</span>
-                    <div className="flex gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => setConfirmDeleteId(null)}
-                        className="px-2 py-1 rounded bg-white border border-slate-300 text-slate-700"
-                      >
-                        Cancel
-                      </button>
-                      <button
-                        type="button"
-                        disabled={deleteMutation.isPending}
-                        onClick={() => deleteMutation.mutate(selectedModel.id)}
-                        className="px-2 py-1 rounded bg-red-600 text-white font-semibold"
-                      >
-                        Delete
-                      </button>
-                    </div>
-                  </div>
-                ) : (
+                {canCreate && (
                   <button
                     type="button"
-                    onClick={() => setConfirmDeleteId(selectedModel.id)}
-                    className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium text-red-700 bg-red-50 border border-red-200 rounded-lg hover:bg-red-100"
+                    onClick={() => navigate(`/glass3d/configurator?modelId=${selectedModel.id}`)}
+                    className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-lg hover:bg-indigo-100"
                   >
-                    <Trash2 className="w-3.5 h-3.5" /> Delete Model
+                    Configure with this 3D Asset <ArrowUpRight className="w-3.5 h-3.5" />
                   </button>
                 )}
+
+                {canDelete &&
+                  (confirmDeleteId === selectedModel.id ? (
+                    <div className="p-2.5 rounded-lg bg-red-50 border border-red-200 flex items-center justify-between gap-2 text-xs">
+                      <span className="text-red-800 font-medium">Confirm delete?</span>
+                      <div className="flex gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteId(null)}
+                          className="px-2 py-1 rounded bg-white border border-slate-300 text-slate-700"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="button"
+                          disabled={deleteMutation.isPending}
+                          onClick={() => deleteMutation.mutate(selectedModel.id)}
+                          className="px-2 py-1 rounded bg-red-600 text-white font-semibold"
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteId(selectedModel.id)}
+                      className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium text-red-700 bg-red-50 border border-red-200 rounded-lg hover:bg-red-100"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" /> Delete Model
+                    </button>
+                  ))}
               </div>
 
               {/* Version History */}

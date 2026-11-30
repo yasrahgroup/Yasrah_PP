@@ -19,8 +19,11 @@ public class Glass3dExportController {
         this.exportService = exportService;
     }
 
+    private static final String EXPORT_AUTH =
+            "hasAnyRole('PLATFORM_SUPER_ADMIN','COMPANY_OWNER','COMPANY_SUPER_ADMIN','COMPANY_ADMIN','ADMIN','MANAGER','DEPARTMENT_MANAGER','PRODUCTION_MANAGER','SALES_MANAGER','SALES_EXECUTIVE','ESTIMATOR','QUALITY_MANAGER') or hasAuthority('PERM_GLASS_ENGINEERING.MANAGE') or hasAuthority('PERM_GLASS3D.EXPORT')";
+
     @GetMapping("/configuration/{id}/json")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize(EXPORT_AUTH)
     public ResponseEntity<byte[]> exportConfigurationAsJson(@PathVariable UUID id) {
         byte[] data = exportService.exportConfigurationAsJson(id);
         return ResponseEntity.ok()
@@ -30,7 +33,7 @@ public class Glass3dExportController {
     }
 
     @GetMapping("/configuration/{id}/csv")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize(EXPORT_AUTH)
     public ResponseEntity<byte[]> exportConfigurationAsCsv(@PathVariable UUID id) {
         byte[] data = exportService.exportConfigurationAsCsv(id);
         return ResponseEntity.ok()
@@ -40,7 +43,7 @@ public class Glass3dExportController {
     }
 
     @GetMapping("/configuration/{id}/glb")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize(EXPORT_AUTH)
     public ResponseEntity<byte[]> exportConfigurationAsGlb(@PathVariable UUID id) {
         byte[] data = exportService.exportConfigurationAsGlb(id);
         return ResponseEntity.ok()
@@ -50,7 +53,7 @@ public class Glass3dExportController {
     }
 
     @GetMapping("/model/{id}/glb")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize(EXPORT_AUTH)
     public ResponseEntity<byte[]> exportModelAsGlb(@PathVariable UUID id) {
         byte[] data = exportService.exportModelAsGlb(id);
         return ResponseEntity.ok()
@@ -60,7 +63,7 @@ public class Glass3dExportController {
     }
 
     @GetMapping("/configuration/{id}/report")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize(EXPORT_AUTH)
     public ResponseEntity<byte[]> generateTechnicalReport(@PathVariable UUID id) {
         byte[] data = exportService.generateTechnicalReport(id);
         return ResponseEntity.ok()

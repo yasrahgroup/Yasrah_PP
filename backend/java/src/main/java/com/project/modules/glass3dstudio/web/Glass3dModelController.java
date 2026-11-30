@@ -25,32 +25,35 @@ public class Glass3dModelController {
         this.modelService = modelService;
     }
 
+    private static final String VIEW_AUTH =
+            "hasAnyRole('PLATFORM_SUPER_ADMIN','COMPANY_OWNER','COMPANY_SUPER_ADMIN','COMPANY_ADMIN','ADMIN','MANAGER','DEPARTMENT_MANAGER','PRODUCTION_MANAGER','SALES_MANAGER','SALES_EXECUTIVE','ESTIMATOR','QUALITY_MANAGER','QC','ASSEMBLY_OPERATOR') or hasAuthority('PERM_GLASS_ENGINEERING.MANAGE') or hasAuthority('PERM_GLASS3D.VIEW')";
+
     @GetMapping
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize(VIEW_AUTH)
     public ResponseEntity<List<Glass3dModelDto>> getAllModels() {
         return ResponseEntity.ok(modelService.getAllModels());
     }
 
     @GetMapping("/category/{categoryId}")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize(VIEW_AUTH)
     public ResponseEntity<List<Glass3dModelDto>> getModelsByCategory(@PathVariable UUID categoryId) {
         return ResponseEntity.ok(modelService.getModelsByCategory(categoryId));
     }
 
     @GetMapping("/product/{productId}")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize(VIEW_AUTH)
     public ResponseEntity<List<Glass3dModelDto>> getModelsByProduct(@PathVariable UUID productId) {
         return ResponseEntity.ok(modelService.getModelsByProduct(productId));
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize(VIEW_AUTH)
     public ResponseEntity<Glass3dModelDto> getModelById(@PathVariable UUID id) {
         return ResponseEntity.ok(modelService.getModelById(id));
     }
 
     @GetMapping("/{id}/file")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize(VIEW_AUTH)
     public ResponseEntity<byte[]> downloadModelFile(@PathVariable UUID id) {
         byte[] data = modelService.downloadModelFile(id);
         return ResponseEntity.ok()
@@ -60,7 +63,7 @@ public class Glass3dModelController {
     }
 
     @GetMapping("/{id}/versions")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize(VIEW_AUTH)
     public ResponseEntity<List<Glass3dModelVersionDto>> getModelVersions(@PathVariable UUID id) {
         return ResponseEntity.ok(modelService.getModelVersions(id));
     }

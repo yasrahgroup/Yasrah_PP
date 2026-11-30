@@ -241,6 +241,113 @@ export function computeLayerStackLayout(
 }
 
 /**
+ * Validate that a circular drill hole (with minimum edge safety margin) lies strictly
+ * inside the actual 2D profile boundary for every supported architectural glass shape.
+ */
+export function isDrillHoleInsideProfile(options: {
+  widthM: number;
+  heightM: number;
+  shape: GlassShape | string;
+  cornerRadiusM?: number;
+  customShapePreset?: CustomShapePreset | string;
+  cxM: number;
+  cyM: number;
+  radiusM: number;
+}): boolean {
+  const wM = Math.max(0.02, options.widthM);
+  const hM = Math.max(0.02, options.heightM);
+  const hw = wM / 2;
+  const hh = hM / 2;
+  const shape = (options.shape || 'RECTANGULAR').toUpperCase();
+  const { cxM: cx, cyM: cy, radiusM: r } = options;
+  const margin = Math.max(0.008, r * 0.15);
+  const effR = r + margin;
+
+  if (Math.abs(cx) + effR > hw || Math.abs(cy) + effR > hh) {
+    return false;
+  }
+
+  if (shape === 'CIRCULAR') {
+    const outerR = Math.min(hw, hh);
+    return Math.hypot(cx, cy) + effR <= outerR;
+  }
+
+  if (shape === 'OVAL') {
+    for (let i = 0; i < 12; i++) {
+      const a = (Math.PI * 2 * i) / 12;
+      const px = cx + effR * Math.cos(a);
+      const py = cy + effR * Math.sin(a);
+      if ((px * px) / (hw * hw) + (py * py) / (hh * hh) > 1.0) return false;
+    }
+    return true;
+  }
+
+  if (shape === 'CUSTOM') {
+    const preset = (options.customShapePreset || 'ARCH_TOP').toUpperCase();
+    if (preset === 'ARCH_TOP') {
+      const archR = Math.min(hw, hM * 0.45);
+      const springY = hh - archR;
+      for (let i = 0; i < 12; i++) {
+        const a = (Math.PI * 2 * i) / 12;
+        const px = cx + effR * Math.cos(a);
+        const py = cy + effR * Math.sin(a);
+        if (py > springY) {
+          const dy = py - springY;
+          if ((px * px) / (hw * hw) + (dy * dy) / (archR * archR) > 1.0) return false;
+        }
+      }
+      return true;
+    }
+    if (preset === 'TRAPEZOID') {
+      const topHalf = hw * 0.72;
+      for (let i = 0; i < 12; i++) {
+        const a = (Math.PI * 2 * i) / 12;
+        const px = cx + effR * Math.cos(a);
+        const py = cy + effR * Math.sin(a);
+        const t = (py + hh) / Math.max(1e-6, hM);
+        const allowedHalf = hw + (topHalf - hw) * t;
+        if (Math.abs(px) > allowedHalf) return false;
+      }
+      return true;
+    }
+    if (preset === 'NOTCHED_SHOWER') {
+      const notchW = wM * 0.14;
+      const notchH = hM * 0.18;
+      return !(cx + effR > hw - notchW && cy + effR > hh - notchH);
+    }
+    if (preset === 'L_CUTOUT') {
+      const cutW = wM * 0.35;
+      const cutH = hM * 0.35;
+      return !(cx + effR > hw - cutW && cy + effR > hh - cutH);
+    }
+    if (preset === 'OCTAGON') {
+      const c = Math.min(wM, hM) * 0.22;
+      const limit = hw + hh - c;
+      for (let i = 0; i < 12; i++) {
+        const a = (Math.PI * 2 * i) / 12;
+        const px = cx + effR * Math.cos(a);
+        const py = cy + effR * Math.sin(a);
+        if (Math.abs(px) + Math.abs(py) > limit) return false;
+      }
+      return true;
+    }
+  }
+
+  // RECTANGULAR corner radius check
+  const cr = Math.max(0, Math.min(options.cornerRadiusM ?? 0, Math.min(hw, hh) * 0.48));
+  if (cr > 0.001) {
+    const ax = Math.abs(cx);
+    const ay = Math.abs(cy);
+    if (ax > hw - cr && ay > hh - cr) {
+      const dx = ax - (hw - cr);
+      const dy = ay - (hh - cr);
+      return Math.hypot(dx, dy) + effR <= cr;
+    }
+  }
+  return true;
+}
+
+/**
  * Build a 2D glass profile THREE.Shape in the upright XY plane (centered at 0,0)
  * using real physical dimensions in meters.
  */
@@ -262,8 +369,8 @@ export function buildGlassProfileShape(options: {
 
   switch (options.shape) {
     case 'CIRCULAR': {
-      // True upright circular glass plate in XY plane (diameter = widthM)
-      const r = hw;
+      // True upright circular glass plate in XY plane (diameter = min(widthM, heightM))
+      const r = Math.min(hw, hh);
       profile.absarc(0, 0, r, 0, Math.PI * 2, false);
       break;
     }
@@ -282,7 +389,7 @@ export function buildGlassProfileShape(options: {
         profile.moveTo(-hw, -hh);
         profile.lineTo(hw, -hh);
         profile.lineTo(hw, springY);
-        profile.absarc(0, springY, hw, 0, Math.PI, false);
+        profile.absellipse(0, springY, hw, archR, 0, Math.PI, false, 0);
         profile.lineTo(-hw, -hh);
       } else if (preset === 'TRAPEZOID') {
         const topHalfW = hw * 0.72;
@@ -351,13 +458,24 @@ export function buildGlassProfileShape(options: {
     }
   }
 
-  // Add optional drilled hardware holes (only if they fit inside the glass)
+  // Add optional drilled hardware holes strictly inside the actual 2D profile boundary
   if (options.drillHoles && options.drillHoles.length > 0 && inset === 0) {
     for (const hole of options.drillHoles) {
-      const rM = Math.max(0.003, (hole.diameterMm / 2) * MM_TO_M);
+      const rM = Math.max(0.002, (hole.diameterMm / 2) * MM_TO_M);
       const cx = hole.xMm * MM_TO_M;
       const cy = hole.yMm * MM_TO_M;
-      if (Math.abs(cx) + rM < hw * 0.94 && Math.abs(cy) + rM < hh * 0.94) {
+      if (
+        isDrillHoleInsideProfile({
+          widthM: w,
+          heightM: h,
+          shape: options.shape,
+          cornerRadiusM: options.cornerRadiusM,
+          customShapePreset: options.customShapePreset,
+          cxM: cx,
+          cyM: cy,
+          radiusM: rM,
+        })
+      ) {
         const holePath = new THREE.Path();
         holePath.absarc(cx, cy, rM, 0, Math.PI * 2, true);
         profile.holes.push(holePath);
@@ -426,30 +544,34 @@ export function buildCurvedGlassGeometry(options: {
   bendRadiusM?: number;
   arcAngleDeg?: number;
   radialSegments?: number;
+  /** Optional concentric radial offset in meters for multi-layer curved stacks (zero pinching/overlap) */
+  radialOffsetM?: number;
 }): THREE.BufferGeometry {
   const w = Math.max(0.05, options.widthM);
   const h = Math.max(0.05, options.heightM);
   const t = Math.max(0.001, options.thicknessM);
   const segs = Math.max(16, Math.min(96, options.radialSegments ?? 48));
+  const radialOffset = options.radialOffsetM ?? 0;
 
-  // Derive consistent radius & central angle
+  // Derive consistent base radius & central angle
   let arcAngleRad: number;
-  let midRadius: number;
+  let baseMidRadius: number;
   if (options.arcAngleDeg && options.arcAngleDeg > 5) {
     arcAngleRad = THREE.MathUtils.degToRad(Math.min(165, Math.max(10, options.arcAngleDeg)));
-    midRadius = w / arcAngleRad;
+    baseMidRadius = Math.max(options.bendRadiusM ?? 0, w / arcAngleRad);
   } else {
-    midRadius = Math.max(w * 0.6, options.bendRadiusM ?? Math.max(w * 1.15, 0.8));
-    arcAngleRad = Math.min(Math.PI * 0.92, w / midRadius);
+    baseMidRadius = Math.max(w * 0.6, options.bendRadiusM ?? Math.max(w * 1.15, 0.8));
+    arcAngleRad = Math.min(Math.PI * 0.92, w / baseMidRadius);
   }
 
-  const rOuter = midRadius + t / 2;
-  const rInner = Math.max(0.02, midRadius - t / 2);
+  const layerMidRadius = Math.max(0.05, baseMidRadius + radialOffset);
+  const rOuter = layerMidRadius + t / 2;
+  const rInner = Math.max(0.02, layerMidRadius - t / 2);
   const halfAngle = arcAngleRad / 2;
   const hh = h / 2;
 
-  // Offset Z so the center of the arc sits at Z=0
-  const zOffset = -midRadius * Math.cos(halfAngle * 0.5);
+  // Anchor Z relative to shared baseMidRadius so concentric layers share exact cylinder axis
+  const zOffset = -baseMidRadius * Math.cos(halfAngle * 0.5);
 
   const positions: number[] = [];
   const uvs: number[] = [];
@@ -535,6 +657,7 @@ export function buildGlassPaneGeometry(options: {
   edgeType?: EdgeType | string;
   bendRadiusMm?: number;
   arcAngleDeg?: number;
+  radialOffsetM?: number;
   customShapePreset?: CustomShapePreset;
   drillHoles?: GlassDrillHole[];
   isInterlayer?: boolean;
@@ -553,6 +676,7 @@ export function buildGlassPaneGeometry(options: {
       thicknessM,
       bendRadiusM: options.bendRadiusMm ? options.bendRadiusMm * MM_TO_M : undefined,
       arcAngleDeg: options.arcAngleDeg,
+      radialOffsetM: options.radialOffsetM,
     });
   }
 
@@ -602,10 +726,14 @@ export function buildSpacerFrameGeometry(options: {
   heightMm: number;
   spacerThicknessMm: number;
   shape?: GlassShape;
+  glassType?: string;
   cornerRadiusMm?: number;
   customShapePreset?: CustomShapePreset;
   spacerBarWidthMm?: number;
   edgeInsetMm?: number;
+  bendRadiusMm?: number;
+  arcAngleDeg?: number;
+  radialOffsetM?: number;
 }): THREE.BufferGeometry {
   const widthM = Math.max(0.05, options.widthMm * MM_TO_M);
   const heightM = Math.max(0.05, options.heightMm * MM_TO_M);
@@ -618,6 +746,83 @@ export function buildSpacerFrameGeometry(options: {
     Math.min(widthM, heightM) * 0.12,
     (options.spacerBarWidthMm ?? 12) * MM_TO_M
   );
+
+  const isCurved =
+    (options.glassType || '').toUpperCase() === 'CURVED' ||
+    (typeof options.arcAngleDeg === 'number' && options.arcAngleDeg >= 10);
+
+  if (isCurved) {
+    // Build a true concentric curved perimeter spacer frame (top, bottom, left, right curved bars)
+    const arcRad = THREE.MathUtils.degToRad(Math.min(165, Math.max(10, options.arcAngleDeg ?? 32)));
+    const baseMidRadius = Math.max(
+      options.bendRadiusMm ? options.bendRadiusMm * MM_TO_M : 0,
+      widthM / arcRad
+    );
+    const layerMid = Math.max(0.05, baseMidRadius + (options.radialOffsetM ?? 0));
+    const rOuter = layerMid + depthM / 2;
+    const rInner = Math.max(0.02, layerMid - depthM / 2);
+    const halfAngle = arcRad / 2;
+    const zOffset = -baseMidRadius * Math.cos(halfAngle * 0.5);
+    const hh = heightM / 2;
+
+    const angleInset = edgeInsetM / Math.max(0.1, baseMidRadius);
+    const angleBar = barWidthM / Math.max(0.1, baseMidRadius);
+    const tMin = -halfAngle + angleInset;
+    const tMax = halfAngle - angleInset;
+    const yBot = -hh + edgeInsetM;
+    const yTop = hh - edgeInsetM;
+
+    const positions: number[] = [];
+    const indices: number[] = [];
+
+    const pushQuad = (
+      p0: [number, number, number],
+      p1: [number, number, number],
+      p2: [number, number, number],
+      p3: [number, number, number]
+    ) => {
+      const b = positions.length / 3;
+      positions.push(...p0, ...p1, ...p2, ...p3);
+      indices.push(b, b + 1, b + 2, b, b + 2, b + 3);
+    };
+
+    const appendCurvedBar = (aStart: number, aEnd: number, y0: number, y1: number, segs: number) => {
+      if (aEnd <= aStart || y1 <= y0) return;
+      for (let i = 0; i < segs; i++) {
+        const a0 = aStart + ((aEnd - aStart) * i) / segs;
+        const a1 = aStart + ((aEnd - aStart) * (i + 1)) / segs;
+        const s0 = Math.sin(a0), c0 = Math.cos(a0);
+        const s1 = Math.sin(a1), c1 = Math.cos(a1);
+        const o00: [number, number, number] = [rOuter * s0, y0, rOuter * c0 + zOffset];
+        const o10: [number, number, number] = [rOuter * s1, y0, rOuter * c1 + zOffset];
+        const o11: [number, number, number] = [rOuter * s1, y1, rOuter * c1 + zOffset];
+        const o01: [number, number, number] = [rOuter * s0, y1, rOuter * c0 + zOffset];
+        const i00: [number, number, number] = [rInner * s0, y0, rInner * c0 + zOffset];
+        const i10: [number, number, number] = [rInner * s1, y0, rInner * c1 + zOffset];
+        const i11: [number, number, number] = [rInner * s1, y1, rInner * c1 + zOffset];
+        const i01: [number, number, number] = [rInner * s0, y1, rInner * c0 + zOffset];
+        pushQuad(o00, o10, o11, o01);
+        pushQuad(i10, i00, i01, i11);
+        pushQuad(o01, o11, i11, i01);
+        pushQuad(i00, i10, o10, o00);
+        if (i === 0) pushQuad(i00, o00, o01, i01);
+        if (i === segs - 1) pushQuad(o10, i10, i11, o11);
+      }
+    };
+
+    appendCurvedBar(tMin, tMax, yTop - barWidthM, yTop, 28);
+    appendCurvedBar(tMin, tMax, yBot, yBot + barWidthM, 28);
+    appendCurvedBar(tMin, tMin + angleBar, yBot + barWidthM, yTop - barWidthM, 4);
+    appendCurvedBar(tMax - angleBar, tMax, yBot + barWidthM, yTop - barWidthM, 4);
+
+    const geom = new THREE.BufferGeometry();
+    geom.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geom.setIndex(indices);
+    geom.computeVertexNormals();
+    geom.computeBoundingBox();
+    geom.computeBoundingSphere();
+    return geom;
+  }
 
   const outerShape = buildGlassProfileShape({
     widthM,
@@ -657,17 +862,21 @@ export function buildSpacerFrameGeometry(options: {
 }
 
 /**
- * Build the subtle translucent gas cavity prism inside the perimeter spacer frame.
+ * Build the subtle translucent gas cavity prism (or concentric curved shell) inside the perimeter spacer frame.
  */
 export function buildGasCavityGeometry(options: {
   widthMm: number;
   heightMm: number;
   spacerThicknessMm: number;
   shape?: GlassShape;
+  glassType?: string;
   cornerRadiusMm?: number;
   customShapePreset?: CustomShapePreset;
   spacerBarWidthMm?: number;
   edgeInsetMm?: number;
+  bendRadiusMm?: number;
+  arcAngleDeg?: number;
+  radialOffsetM?: number;
 }): THREE.BufferGeometry {
   const widthM = Math.max(0.05, options.widthMm * MM_TO_M);
   const heightM = Math.max(0.05, options.heightMm * MM_TO_M);
@@ -676,6 +885,24 @@ export function buildGasCavityGeometry(options: {
     Math.min(widthM, heightM) * 0.2,
     ((options.edgeInsetMm ?? 6) + (options.spacerBarWidthMm ?? 12)) * MM_TO_M
   );
+
+  const isCurved =
+    (options.glassType || '').toUpperCase() === 'CURVED' ||
+    (typeof options.arcAngleDeg === 'number' && options.arcAngleDeg >= 10);
+
+  if (isCurved) {
+    const innerW = Math.max(0.05, widthM - totalInsetM * 2);
+    const innerH = Math.max(0.05, heightM - totalInsetM * 2);
+    const fullArc = Math.min(165, Math.max(10, options.arcAngleDeg ?? 32));
+    return buildCurvedGlassGeometry({
+      widthM: innerW,
+      heightM: innerH,
+      thicknessM: depthM,
+      bendRadiusM: options.bendRadiusMm ? options.bendRadiusMm * MM_TO_M : undefined,
+      arcAngleDeg: fullArc * (innerW / widthM),
+      radialOffsetM: options.radialOffsetM,
+    });
+  }
 
   const innerShape = buildGlassProfileShape({
     widthM,

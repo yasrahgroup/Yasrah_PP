@@ -266,25 +266,30 @@ export const RealTimeStructuralDemo: React.FC = () => {
 
           {/* Calculated Engineering Performance */}
           <div className="pt-3 border-t border-slate-100 space-y-2 text-xs">
-            <h3 className="font-semibold text-slate-800">Calculated Thermal &amp; Mass</h3>
+            <h3 className="font-semibold text-slate-800">
+              Stack Geometry &amp; Preliminary Estimates
+            </h3>
             <div className="grid grid-cols-2 gap-2">
               <div className="p-2 rounded bg-slate-50 border border-slate-200">
-                <div className="text-[10px] text-slate-500">Total Stack</div>
+                <div className="text-[10px] text-slate-500">Total Stack (Exact)</div>
                 <div className="font-bold text-slate-900">{metrics.totalThicknessMm} mm</div>
               </div>
-              <div className="p-2 rounded bg-slate-50 border border-slate-200">
-                <div className="text-[10px] text-slate-500">U-Value</div>
-                <div className="font-bold text-blue-700">{metrics.uValueWm2K} W/m²K</div>
+              <div className="p-2 rounded bg-amber-50/50 border border-amber-200">
+                <div className="text-[10px] text-slate-500">Est. U-Value</div>
+                <div className="font-bold text-blue-700">~{metrics.uValueWm2K} W/m²K</div>
               </div>
-              <div className="p-2 rounded bg-slate-50 border border-slate-200">
-                <div className="text-[10px] text-slate-500">SHGC</div>
-                <div className="font-bold text-slate-900">{metrics.shgc}</div>
+              <div className="p-2 rounded bg-amber-50/50 border border-amber-200">
+                <div className="text-[10px] text-slate-500">Est. SHGC</div>
+                <div className="font-bold text-slate-900">~{metrics.shgc}</div>
               </div>
-              <div className="p-2 rounded bg-slate-50 border border-slate-200">
-                <div className="text-[10px] text-slate-500">Acoustic Rw</div>
-                <div className="font-bold text-slate-900">{metrics.acousticRwDb} dB</div>
+              <div className="p-2 rounded bg-amber-50/50 border border-amber-200">
+                <div className="text-[10px] text-slate-500">Est. Acoustic Rw</div>
+                <div className="font-bold text-slate-900">~{metrics.acousticRwDb} dB</div>
               </div>
             </div>
+            <p className="p-2 rounded bg-amber-50 border border-amber-200 text-[10px] leading-snug text-amber-900">
+              {metrics.estimateDisclaimer}
+            </p>
           </div>
         </aside>
 

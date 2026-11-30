@@ -78,7 +78,7 @@ public class FeatureAndBoundaryInterceptor implements HandlerInterceptor {
             return true;
         }
         String path = request.getRequestURI();
-        if (path == null || (!path.startsWith("/api/v1/") && !path.startsWith("/api/glass3d/"))) {
+        if (path == null || (!path.startsWith("/api/v1/") && !path.equals("/api/glass3d") && !path.startsWith("/api/glass3d/"))) {
             return true;
         }
         if (path.startsWith("/api/v1/auth/") || path.startsWith("/api/v1/features/")) {

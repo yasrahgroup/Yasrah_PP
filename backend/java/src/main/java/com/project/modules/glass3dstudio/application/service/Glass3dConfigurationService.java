@@ -12,7 +12,9 @@ import com.project.modules.platformsettings.domain.exception.BadRequestException
 import com.project.modules.platformsettings.domain.exception.BusinessRuleException;
 import com.project.modules.platformsettings.domain.exception.ConflictException;
 import com.project.modules.platformsettings.domain.exception.ResourceNotFoundException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.project.modules.tenancy.api.TenantContext;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,15 +31,27 @@ public class Glass3dConfigurationService {
     private final Glass3dConfigurationRepository configurationRepository;
     private final Glass3dLayerRepository layerRepository;
     private final Glass3dApprovalRepository approvalRepository;
+    private final ObjectMapper objectMapper;
+
+    @Autowired
+    public Glass3dConfigurationService(
+            Glass3dConfigurationRepository configurationRepository,
+            Glass3dLayerRepository layerRepository,
+            Glass3dApprovalRepository approvalRepository,
+            ObjectMapper objectMapper
+    ) {
+        this.configurationRepository = configurationRepository;
+        this.layerRepository = layerRepository;
+        this.approvalRepository = approvalRepository;
+        this.objectMapper = objectMapper != null ? objectMapper : new ObjectMapper();
+    }
 
     public Glass3dConfigurationService(
             Glass3dConfigurationRepository configurationRepository,
             Glass3dLayerRepository layerRepository,
             Glass3dApprovalRepository approvalRepository
     ) {
-        this.configurationRepository = configurationRepository;
-        this.layerRepository = layerRepository;
-        this.approvalRepository = approvalRepository;
+        this(configurationRepository, layerRepository, approvalRepository, new ObjectMapper());
     }
 
     @Transactional(readOnly = true)
@@ -131,7 +145,7 @@ public class Glass3dConfigurationService {
         entity.setCustomProperties(dto.getCustomProperties());
         entity.setIsTemplate(dto.getIsTemplate() != null ? dto.getIsTemplate() : false);
         entity.setStatus("DRAFT");
-        entity.setCreatedBy(actorId != null ? actorId : dto.getCreatedBy());
+        entity.setCreatedBy(actorId);
 
         Glass3dConfigurationEntity saved = configurationRepository.save(entity);
 
@@ -171,6 +185,7 @@ public class Glass3dConfigurationService {
         if (dto.getInterlayerType() != null) entity.setInterlayerType(dto.getInterlayerType());
         if (dto.getSpacerThicknessMm() != null) entity.setSpacerThicknessMm(dto.getSpacerThicknessMm());
         if (dto.getCustomProperties() != null) entity.setCustomProperties(dto.getCustomProperties());
+        if (dto.getModelId() != null) entity.setModelId(dto.getModelId());
         if (dto.getProductId() != null) entity.setProductId(dto.getProductId());
         if (dto.getQuotationId() != null) entity.setQuotationId(dto.getQuotationId());
         if (dto.getSalesOrderId() != null) entity.setSalesOrderId(dto.getSalesOrderId());
@@ -291,14 +306,38 @@ public class Glass3dConfigurationService {
     }
 
     private void validateDimensions(Glass3dConfigurationDto dto) {
-        if (dto.getWidthMm() != null && dto.getWidthMm().compareTo(BigDecimal.ZERO) <= 0) {
-            throw new BadRequestException("Width must be positive");
+        if (dto.getWidthMm() != null) {
+            if (dto.getWidthMm().compareTo(BigDecimal.valueOf(100)) < 0 || dto.getWidthMm().compareTo(BigDecimal.valueOf(10000)) > 0) {
+                throw new BadRequestException("Width must be between 100 mm and 10000 mm");
+            }
         }
-        if (dto.getHeightMm() != null && dto.getHeightMm().compareTo(BigDecimal.ZERO) <= 0) {
-            throw new BadRequestException("Height must be positive");
+        if (dto.getHeightMm() != null) {
+            if (dto.getHeightMm().compareTo(BigDecimal.valueOf(100)) < 0 || dto.getHeightMm().compareTo(BigDecimal.valueOf(10000)) > 0) {
+                throw new BadRequestException("Height must be between 100 mm and 10000 mm");
+            }
         }
-        if (dto.getThicknessMm() != null && dto.getThicknessMm().compareTo(BigDecimal.ZERO) <= 0) {
-            throw new BadRequestException("Thickness must be positive");
+        if (dto.getThicknessMm() != null) {
+            if (dto.getThicknessMm().compareTo(BigDecimal.ONE) < 0 || dto.getThicknessMm().compareTo(BigDecimal.valueOf(200)) > 0) {
+                throw new BadRequestException("Thickness must be between 1 mm and 200 mm");
+            }
+        }
+        if (dto.getCornerRadiusMm() != null && dto.getCornerRadiusMm().compareTo(BigDecimal.ZERO) < 0) {
+            throw new BadRequestException("Corner radius cannot be negative");
+        }
+        if (dto.getTransparency() != null) {
+            if (dto.getTransparency().compareTo(BigDecimal.ZERO) < 0 || dto.getTransparency().compareTo(BigDecimal.ONE) > 0) {
+                throw new BadRequestException("Transparency must be between 0.0 and 1.0");
+            }
+        }
+        if (dto.getColorHex() != null && !dto.getColorHex().isBlank() && !dto.getColorHex().matches("^#[0-9A-Fa-f]{6}$")) {
+            throw new BadRequestException("Color hex must match #RRGGBB format");
+        }
+        if (dto.getCustomProperties() != null && !dto.getCustomProperties().isBlank()) {
+            try {
+                objectMapper.readTree(dto.getCustomProperties());
+            } catch (Exception e) {
+                throw new BadRequestException("customProperties must be valid JSON");
+            }
         }
     }
 

@@ -95,7 +95,7 @@ public class Glass3dModelService {
         entity.setMetadata(dto.getMetadata());
         entity.setTags(dto.getTags());
         entity.setActive(true);
-        entity.setCreatedBy(actorId != null ? actorId : dto.getCreatedBy());
+        entity.setCreatedBy(actorId);
 
         Glass3dModelEntity saved = modelRepository.save(entity);
         return toDto(saved);

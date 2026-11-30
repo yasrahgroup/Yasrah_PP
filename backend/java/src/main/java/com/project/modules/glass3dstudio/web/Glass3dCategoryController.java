@@ -21,14 +21,17 @@ public class Glass3dCategoryController {
         this.categoryService = categoryService;
     }
 
+    private static final String VIEW_AUTH =
+            "hasAnyRole('PLATFORM_SUPER_ADMIN','COMPANY_OWNER','COMPANY_SUPER_ADMIN','COMPANY_ADMIN','ADMIN','MANAGER','DEPARTMENT_MANAGER','PRODUCTION_MANAGER','SALES_MANAGER','SALES_EXECUTIVE','ESTIMATOR','QUALITY_MANAGER','QC','ASSEMBLY_OPERATOR') or hasAuthority('PERM_GLASS_ENGINEERING.MANAGE') or hasAuthority('PERM_GLASS3D.VIEW')";
+
     @GetMapping
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize(VIEW_AUTH)
     public ResponseEntity<List<Glass3dCategoryDto>> getAllCategories() {
         return ResponseEntity.ok(categoryService.getAllCategories());
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize(VIEW_AUTH)
     public ResponseEntity<Glass3dCategoryDto> getCategoryById(@PathVariable UUID id) {
         return ResponseEntity.ok(categoryService.getCategoryById(id));
     }

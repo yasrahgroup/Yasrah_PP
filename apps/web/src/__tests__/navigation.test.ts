@@ -32,6 +32,7 @@ describe('ERP Categorized Sidebar Navigation', () => {
       'Inventory & Warehouse',
       'Quality & Maintenance',
       'Insights & Administration',
+      'Glass 3D Studio',
     ]);
 
     const mfg = NAVIGATION_CATEGORIES.find((c) => c.id === 'manufacturing-operations');
@@ -164,6 +165,12 @@ describe('ERP Categorized Sidebar Navigation', () => {
       '/settings',
       '/packing',
       '/audit',
+      '/glass3d/catalogue',
+      '/glass3d/design-studio',
+      '/glass3d/structural',
+      '/glass3d/configurator',
+      '/glass3d/library',
+      '/glass3d/realtime',
     ];
 
     for (const route of existingRoutes) {

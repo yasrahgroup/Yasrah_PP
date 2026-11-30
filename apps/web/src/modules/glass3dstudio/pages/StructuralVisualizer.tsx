@@ -1,11 +1,22 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import { Camera, Download, Layers } from 'lucide-react';
+import { glass3dApi } from '../api';
 import { StructuralViewer, type StructuralViewerHandle } from '../components/StructuralViewer';
+import { buildDefaultLayersForConfig } from '../engine/glassGeometry';
 import { calculateOpticalThermalMetrics, formatDimension } from '../engine/glassOptics';
 import { downloadBlobFile } from '../engine/glbExporter';
 import type {
+  CustomShapePreset,
+  EdgeType,
   GasFillType,
+  Glass3dConfiguration,
+  Glass3dCustomProperties,
   Glass3dLayer,
+  GlassDrillHole,
+  GlassShape,
+  GlassType,
   InterlayerType,
   MeasurementUnit,
   SpacerMaterial,
@@ -15,7 +26,21 @@ import type {
 type AssemblyPreset = 'LAMINATED' | 'DOUBLE_GLAZED' | 'TRIPLE_GLAZED' | 'LAMINATED_IGU';
 
 export const StructuralVisualizer: React.FC = () => {
+  const [searchParams] = useSearchParams();
   const viewerRef = useRef<StructuralViewerHandle>(null);
+
+  const [loadedConfigId, setLoadedConfigId] = useState<string>('');
+  const [loadedConfigLayers, setLoadedConfigLayers] = useState<Glass3dLayer[] | null>(null);
+  const [shape, setShape] = useState<GlassShape>('RECTANGULAR');
+  const [glassType, setGlassType] = useState<GlassType>('DOUBLE_GLAZED');
+  const [cornerRadiusMm, setCornerRadiusMm] = useState(0);
+  const [customShapePreset, setCustomShapePreset] = useState<CustomShapePreset | undefined>(
+    undefined
+  );
+  const [bendRadiusMm, setBendRadiusMm] = useState<number | undefined>(undefined);
+  const [arcAngleDeg, setArcAngleDeg] = useState<number | undefined>(undefined);
+  const [edgeType, setEdgeType] = useState<EdgeType>('POLISHED');
+  const [drillHoles, setDrillHoles] = useState<GlassDrillHole[]>([]);
 
   const [assembly, setAssembly] = useState<AssemblyPreset>('DOUBLE_GLAZED');
   const [viewMode, setViewMode] = useState<ViewerMode>('exploded');
@@ -37,7 +62,96 @@ export const StructuralVisualizer: React.FC = () => {
   const [spacerMaterial, setSpacerMaterial] = useState<SpacerMaterial>('WARM_EDGE');
   const [gasFill, setGasFill] = useState<GasFillType>('ARGON');
 
-  const layers: Glass3dLayer[] = useMemo(() => {
+  const { data: savedConfigs = [] } = useQuery({
+    queryKey: ['glass3d-configurations'],
+    queryFn: () => glass3dApi.getConfigurations(),
+    retry: false,
+  });
+
+  const applySavedConfiguration = (cfg: Glass3dConfiguration) => {
+    setLoadedConfigId(cfg.id);
+    setSelectedLayerSeq(null);
+    setWidthMm(Number(cfg.widthMm) || 1000);
+    setHeightMm(Number(cfg.heightMm) || 1400);
+    setShape(cfg.shape || 'RECTANGULAR');
+    setGlassType((cfg.glassType as GlassType) || 'DOUBLE_GLAZED');
+    setCornerRadiusMm(Number(cfg.cornerRadiusMm || 0));
+    setEdgeType((cfg.edgeType as EdgeType) || 'POLISHED');
+
+    let parsed: Glass3dCustomProperties = {};
+    if (cfg.customProperties) {
+      try {
+        parsed = JSON.parse(cfg.customProperties) as Glass3dCustomProperties;
+      } catch {
+        parsed = {};
+      }
+    }
+    setCustomShapePreset(parsed.customShapePreset);
+    setBendRadiusMm(parsed.bendRadiusMm);
+    setArcAngleDeg(parsed.arcAngleDeg);
+    setDrillHoles(Array.isArray(parsed.drillHoles) ? parsed.drillHoles : []);
+    if (parsed.spacerMaterial) setSpacerMaterial(parsed.spacerMaterial);
+    if (parsed.gasFill) setGasFill(parsed.gasFill);
+    if (parsed.interlayerThicknessMm) setInterlayerMm(parsed.interlayerThicknessMm);
+    if (cfg.spacerThicknessMm) setSpacerMm(Number(cfg.spacerThicknessMm));
+
+    if (cfg.layers && cfg.layers.length > 0) {
+      const normalized: Glass3dLayer[] = cfg.layers.map((l) => {
+        let props: Record<string, unknown> = {};
+        if (l.properties) {
+          try {
+            props = JSON.parse(l.properties) as Record<string, unknown>;
+          } catch {
+            props = {};
+          }
+        }
+        return {
+          ...l,
+          thicknessMm: Number(l.thicknessMm),
+          label: (props.label as string) || l.label || l.layerType,
+          spacerMaterial: (props.spacerMaterial as SpacerMaterial) || parsed.spacerMaterial,
+          gasFill: (props.gasFill as GasFillType) || parsed.gasFill,
+          interlayerType: (props.interlayerType as InterlayerType) || (cfg.interlayerType as InterlayerType),
+        };
+      });
+      setLoadedConfigLayers(normalized);
+    } else {
+      setLoadedConfigLayers(
+        buildDefaultLayersForConfig({
+          widthMm: Number(cfg.widthMm) || 1000,
+          heightMm: Number(cfg.heightMm) || 1400,
+          thicknessMm: Number(cfg.thicknessMm) || 10,
+          glassType: (cfg.glassType as GlassType) || 'DOUBLE_GLAZED',
+          shape: cfg.shape || 'RECTANGULAR',
+          spacerThicknessMm: Number(cfg.spacerThicknessMm || 12),
+          spacerMaterial: parsed.spacerMaterial,
+          gasFill: parsed.gasFill,
+          interlayerType: cfg.interlayerType as InterlayerType,
+          interlayerThicknessMm: parsed.interlayerThicknessMm,
+        })
+      );
+    }
+  };
+
+  useEffect(() => {
+    const queryConfigId = searchParams.get('configId');
+    if (queryConfigId && queryConfigId !== loadedConfigId) {
+      const match = savedConfigs.find((c) => c.id === queryConfigId);
+      if (match) {
+        applySavedConfiguration(match);
+      } else {
+        glass3dApi
+          .getConfiguration(queryConfigId)
+          .then((cfg) => applySavedConfiguration(cfg))
+          .catch(() => {
+            // Keep default assembly if inaccessible
+          });
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams, savedConfigs]);
+
+  const presetLayers: Glass3dLayer[] = useMemo(() => {
     const outerColor = tintOuter ? '#6d8d9e' : '#cce7f2';
     const outerGlassType = tintOuter ? 'TINTED' : includeLowE ? 'LOW_E' : 'TEMPERED';
 
@@ -234,6 +348,8 @@ export const StructuralVisualizer: React.FC = () => {
     gasFill,
   ]);
 
+  const layers = loadedConfigLayers ?? presetLayers;
+
   const metrics = useMemo(
     () =>
       calculateOpticalThermalMetrics(
@@ -241,8 +357,17 @@ export const StructuralVisualizer: React.FC = () => {
           widthMm,
           heightMm,
           thicknessMm: layers.reduce((s, l) => s + l.thicknessMm, 0),
-          glassType: assembly === 'LAMINATED_IGU' ? 'DOUBLE_GLAZED' : assembly,
-          shape: 'RECTANGULAR',
+          glassType: loadedConfigLayers
+            ? glassType
+            : assembly === 'LAMINATED_IGU'
+              ? 'DOUBLE_GLAZED'
+              : assembly,
+          shape,
+          cornerRadiusMm,
+          customShapePreset,
+          bendRadiusMm,
+          arcAngleDeg,
+          drillHoles,
           spacerMaterial,
           gasFill,
           interlayerType,
@@ -250,7 +375,23 @@ export const StructuralVisualizer: React.FC = () => {
         },
         layers
       ),
-    [widthMm, heightMm, layers, assembly, spacerMaterial, gasFill, interlayerType]
+    [
+      widthMm,
+      heightMm,
+      layers,
+      loadedConfigLayers,
+      glassType,
+      assembly,
+      shape,
+      cornerRadiusMm,
+      customShapePreset,
+      bendRadiusMm,
+      arcAngleDeg,
+      drillHoles,
+      spacerMaterial,
+      gasFill,
+      interlayerType,
+    ]
   );
 
   const selectedLayer = layers.find((l) => l.layerSequence === selectedLayerSeq) || null;
@@ -300,6 +441,34 @@ export const StructuralVisualizer: React.FC = () => {
 
         <div className="flex flex-wrap items-center gap-2">
           <select
+            aria-label="Inspect saved configuration"
+            value={loadedConfigId}
+            onChange={(e) => {
+              if (!e.target.value) {
+                setLoadedConfigId('');
+                setLoadedConfigLayers(null);
+                setShape('RECTANGULAR');
+                setCornerRadiusMm(0);
+                setCustomShapePreset(undefined);
+                setBendRadiusMm(undefined);
+                setArcAngleDeg(undefined);
+                setDrillHoles([]);
+                return;
+              }
+              const found = savedConfigs.find((c) => c.id === e.target.value);
+              if (found) applySavedConfiguration(found);
+            }}
+            className="text-xs border border-slate-300 rounded-lg px-2.5 py-2 bg-white text-slate-700"
+          >
+            <option value="">Custom Stack Presets ({savedConfigs.length} saved configs)</option>
+            {savedConfigs.map((cfg) => (
+              <option key={cfg.id} value={cfg.id}>
+                {cfg.code} — {cfg.name} ({cfg.glassType})
+              </option>
+            ))}
+          </select>
+
+          <select
             value={unit}
             onChange={(e) => setUnit(e.target.value as MeasurementUnit)}
             className="text-xs border border-slate-300 rounded-lg px-2.5 py-2 bg-white"
@@ -347,6 +516,14 @@ export const StructuralVisualizer: React.FC = () => {
                 key={key}
                 type="button"
                 onClick={() => {
+                  setLoadedConfigId('');
+                  setLoadedConfigLayers(null);
+                  setShape('RECTANGULAR');
+                  setCornerRadiusMm(0);
+                  setCustomShapePreset(undefined);
+                  setBendRadiusMm(undefined);
+                  setArcAngleDeg(undefined);
+                  setDrillHoles([]);
                   setAssembly(key);
                   setSelectedLayerSeq(null);
                 }}
@@ -596,6 +773,14 @@ export const StructuralVisualizer: React.FC = () => {
               layers={layers}
               widthMm={widthMm}
               heightMm={heightMm}
+              shape={shape}
+              glassType={loadedConfigLayers ? glassType : assembly === 'LAMINATED_IGU' ? 'DOUBLE_GLAZED' : assembly}
+              cornerRadiusMm={cornerRadiusMm}
+              customShapePreset={customShapePreset}
+              drillHoles={drillHoles}
+              bendRadiusMm={bendRadiusMm}
+              arcAngleDeg={arcAngleDeg}
+              edgeType={edgeType}
               viewMode={viewMode}
               explosionFactor={explosionFactor}
               unit={unit}
@@ -611,26 +796,44 @@ export const StructuralVisualizer: React.FC = () => {
             Stack Specifications
           </h2>
 
-          <div className="grid grid-cols-2 gap-2 text-xs">
-            <div className="p-2.5 bg-slate-50 rounded-lg border border-slate-200">
-              <div className="text-[10px] text-slate-500">Total Depth</div>
-              <div className="font-bold text-slate-900">
-                {formatDimension(metrics.totalThicknessMm, unit)}
+          <div className="space-y-3">
+            <div>
+              <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 mb-1">
+                Exact Geometry &amp; Nominal Mass
+              </div>
+              <div className="grid grid-cols-2 gap-2 text-xs">
+                <div className="p-2.5 bg-slate-50 rounded-lg border border-slate-200">
+                  <div className="text-[10px] text-slate-500">Total Depth</div>
+                  <div className="font-bold text-slate-900">
+                    {formatDimension(metrics.totalThicknessMm, unit)}
+                  </div>
+                </div>
+                <div className="p-2.5 bg-slate-50 rounded-lg border border-slate-200">
+                  <div className="text-[10px] text-slate-500">Nominal Mass</div>
+                  <div className="font-bold text-slate-900">{metrics.weightKg} kg</div>
+                </div>
               </div>
             </div>
-            <div className="p-2.5 bg-slate-50 rounded-lg border border-slate-200">
-              <div className="text-[10px] text-slate-500">Unit Mass</div>
-              <div className="font-bold text-slate-900">{metrics.weightKg} kg</div>
-            </div>
-            <div className="p-2.5 bg-slate-50 rounded-lg border border-slate-200">
-              <div className="text-[10px] text-slate-500">U-Value</div>
-              <div className="font-bold text-blue-700">{metrics.uValueWm2K} W/m²K</div>
-            </div>
-            <div className="p-2.5 bg-slate-50 rounded-lg border border-slate-200">
-              <div className="text-[10px] text-slate-500">SHGC / VT</div>
-              <div className="font-bold text-emerald-700">
-                {metrics.shgc} / {metrics.visibleTransmittancePct}%
+
+            <div>
+              <div className="text-[10px] font-semibold uppercase tracking-wide text-amber-800 mb-1">
+                Preliminary Estimates (Non-Certified)
               </div>
+              <div className="grid grid-cols-2 gap-2 text-xs">
+                <div className="p-2.5 bg-amber-50/50 rounded-lg border border-amber-200">
+                  <div className="text-[10px] text-slate-500">Est. U-Value</div>
+                  <div className="font-bold text-blue-700">~{metrics.uValueWm2K} W/m²K</div>
+                </div>
+                <div className="p-2.5 bg-amber-50/50 rounded-lg border border-amber-200">
+                  <div className="text-[10px] text-slate-500">Est. SHGC / VT</div>
+                  <div className="font-bold text-emerald-700">
+                    ~{metrics.shgc} / ~{metrics.visibleTransmittancePct}%
+                  </div>
+                </div>
+              </div>
+              <p className="mt-2 p-2 rounded-lg bg-amber-50 border border-amber-200 text-[10px] leading-snug text-amber-900">
+                {metrics.estimateDisclaimer}
+              </p>
             </div>
           </div>
 

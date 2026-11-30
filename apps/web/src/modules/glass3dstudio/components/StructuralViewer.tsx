@@ -10,8 +10,11 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Html, Line, OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import type {
+  CustomShapePreset,
+  EdgeType,
   GasFillType,
   Glass3dLayer,
+  GlassDrillHole,
   GlassShape,
   InterlayerType,
   MeasurementUnit,
@@ -46,7 +49,13 @@ export interface StructuralViewerProps {
   widthMm?: number;
   heightMm?: number;
   shape?: GlassShape;
+  glassType?: string;
   cornerRadiusMm?: number;
+  customShapePreset?: CustomShapePreset;
+  drillHoles?: GlassDrillHole[];
+  bendRadiusMm?: number;
+  arcAngleDeg?: number;
+  edgeType?: EdgeType | string;
   viewMode: ViewerMode;
   explosionFactor?: number;
   unit?: MeasurementUnit;
@@ -60,7 +69,13 @@ interface LayerStackSceneProps {
   widthMm: number;
   heightMm: number;
   shape: GlassShape;
+  glassType?: string;
   cornerRadiusMm: number;
+  customShapePreset?: CustomShapePreset;
+  drillHoles?: GlassDrillHole[];
+  bendRadiusMm?: number;
+  arcAngleDeg?: number;
+  edgeType?: EdgeType | string;
   viewMode: ViewerMode;
   explosionFactor: number;
   unit: MeasurementUnit;
@@ -74,7 +89,13 @@ const LayerStackScene: React.FC<LayerStackSceneProps> = ({
   widthMm,
   heightMm,
   shape,
+  glassType,
   cornerRadiusMm,
+  customShapePreset,
+  drillHoles,
+  bendRadiusMm,
+  arcAngleDeg,
+  edgeType,
   viewMode,
   explosionFactor,
   unit,
@@ -101,6 +122,10 @@ const LayerStackScene: React.FC<LayerStackSceneProps> = ({
     [layers, viewMode, explosionFactor]
   );
 
+  const isCurved =
+    (glassType || '').toUpperCase() === 'CURVED' ||
+    (typeof arcAngleDeg === 'number' && arcAngleDeg >= 10);
+
   const items = useMemo(() => {
     return layout.layers.map((pos) => {
       const { layer } = pos;
@@ -120,7 +145,12 @@ const LayerStackScene: React.FC<LayerStackSceneProps> = ({
           heightMm,
           spacerThicknessMm: layer.thicknessMm,
           shape,
+          glassType,
           cornerRadiusMm,
+          customShapePreset,
+          bendRadiusMm,
+          arcAngleDeg,
+          radialOffsetM: isCurved && viewMode !== 'exploded' ? pos.zCenterM : 0,
         });
         const spacerMat = new THREE.MeshStandardMaterial({
           color: new THREE.Color(spacerSpec.color),
@@ -139,7 +169,12 @@ const LayerStackScene: React.FC<LayerStackSceneProps> = ({
           heightMm,
           spacerThicknessMm: layer.thicknessMm,
           shape,
+          glassType,
           cornerRadiusMm,
+          customShapePreset,
+          bendRadiusMm,
+          arcAngleDeg,
+          radialOffsetM: isCurved && viewMode !== 'exploded' ? pos.zCenterM : 0,
         });
         const gasMat = new THREE.MeshStandardMaterial({
           color: new THREE.Color(gasSpec.color),
@@ -168,7 +203,13 @@ const LayerStackScene: React.FC<LayerStackSceneProps> = ({
           heightMm,
           thicknessMm: layer.thicknessMm,
           shape,
+          glassType,
           cornerRadiusMm,
+          customShapePreset,
+          drillHoles,
+          bendRadiusMm,
+          arcAngleDeg,
+          radialOffsetM: isCurved && viewMode !== 'exploded' ? pos.zCenterM : 0,
           isInterlayer: true,
         });
         const mat = new THREE.MeshStandardMaterial({
@@ -198,7 +239,12 @@ const LayerStackScene: React.FC<LayerStackSceneProps> = ({
           heightMm,
           thicknessMm: Math.max(0.4, layer.thicknessMm),
           shape,
+          glassType,
           cornerRadiusMm,
+          customShapePreset,
+          bendRadiusMm,
+          arcAngleDeg,
+          radialOffsetM: isCurved && viewMode !== 'exploded' ? pos.zCenterM : 0,
           isInterlayer: true,
         });
         const mat = new THREE.MeshStandardMaterial({
@@ -233,9 +279,14 @@ const LayerStackScene: React.FC<LayerStackSceneProps> = ({
         heightMm,
         thicknessMm: layer.thicknessMm,
         shape,
-        glassType: layer.glassType,
+        glassType: isCurved ? 'CURVED' : layer.glassType,
         cornerRadiusMm,
-        edgeType: 'POLISHED',
+        customShapePreset,
+        drillHoles,
+        bendRadiusMm,
+        arcAngleDeg,
+        radialOffsetM: isCurved && viewMode !== 'exploded' ? pos.zCenterM : 0,
+        edgeType: edgeType || 'POLISHED',
       });
       const mat = new THREE.MeshPhysicalMaterial({
         color: new THREE.Color(optical.color),
@@ -278,7 +329,15 @@ const LayerStackScene: React.FC<LayerStackSceneProps> = ({
     widthMm,
     heightMm,
     shape,
+    glassType,
+    isCurved,
     cornerRadiusMm,
+    customShapePreset,
+    drillHoles,
+    bendRadiusMm,
+    arcAngleDeg,
+    edgeType,
+    viewMode,
     clipPlanes,
     selectedLayerSequence,
     hoveredSeq,
@@ -294,13 +353,14 @@ const LayerStackScene: React.FC<LayerStackSceneProps> = ({
     };
   }, [items]);
 
-  // Smooth Z-axis explosion interpolation
+  // Smooth Z-axis explosion interpolation without React re-render snapping
   useFrame((_, delta) => {
     const alpha = 1 - Math.exp(-10 * Math.min(delta, 0.05));
     items.forEach((item, idx) => {
       const grp = groupRefs.current[idx];
       if (!grp) return;
-      grp.position.z = THREE.MathUtils.lerp(grp.position.z, item.pos.zCenterM, alpha);
+      const targetZ = isCurved && viewMode !== 'exploded' ? 0 : item.pos.zCenterM;
+      grp.position.z = THREE.MathUtils.lerp(grp.position.z, targetZ, alpha);
     });
   });
 
@@ -310,7 +370,7 @@ const LayerStackScene: React.FC<LayerStackSceneProps> = ({
   return (
     <group>
       {items.map((item, idx) => {
-        const { layer, zCenterM } = item.pos;
+        const { layer } = item.pos;
         const calloutX = viewMode === 'cross-section' ? 0.08 : wM / 2 + 0.08;
         const calloutY =
           hM / 2 - (idx + 0.5) * (hM / Math.max(items.length, 1));
@@ -321,7 +381,6 @@ const LayerStackScene: React.FC<LayerStackSceneProps> = ({
             ref={(el) => {
               groupRefs.current[idx] = el;
             }}
-            position={[0, 0, zCenterM]}
             onClick={(e) => {
               e.stopPropagation();
               onSelectLayer?.(layer);
@@ -407,7 +466,13 @@ export const StructuralViewer = forwardRef<StructuralViewerHandle, StructuralVie
       widthMm = 900,
       heightMm = 1200,
       shape = 'RECTANGULAR',
+      glassType,
       cornerRadiusMm = 0,
+      customShapePreset,
+      drillHoles,
+      bendRadiusMm,
+      arcAngleDeg,
+      edgeType,
       viewMode,
       explosionFactor = 1.0,
       unit = 'mm',
@@ -475,7 +540,13 @@ export const StructuralViewer = forwardRef<StructuralViewerHandle, StructuralVie
             widthMm={widthMm}
             heightMm={heightMm}
             shape={shape}
+            glassType={glassType}
             cornerRadiusMm={cornerRadiusMm}
+            customShapePreset={customShapePreset}
+            drillHoles={drillHoles}
+            bendRadiusMm={bendRadiusMm}
+            arcAngleDeg={arcAngleDeg}
+            edgeType={edgeType}
             viewMode={viewMode}
             explosionFactor={explosionFactor}
             unit={unit}

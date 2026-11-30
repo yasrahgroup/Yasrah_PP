@@ -39,6 +39,7 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1",
+    "jsdom": "^31.0.1",
     "turbo": "^2.4.0"
   }
 }

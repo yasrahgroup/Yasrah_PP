@@ -1,16 +1,22 @@
 import React, { useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  ArrowUpRight,
   Box,
   Camera,
+  Copy,
   Download,
   FolderOpen,
   Layers,
+  Lock,
   RotateCw,
   Ruler,
   Save,
   Sliders,
 } from 'lucide-react';
+import { useAuth } from '../../../platform/authentication/auth-context';
+import { hasModulePermission } from '../../../platform/authorization/permissions';
 import { glass3dApi } from '../api';
 import { Glass3DViewer, type Glass3DViewerHandle } from '../components/Glass3DViewer';
 import { buildDefaultLayersForConfig } from '../engine/glassGeometry';
@@ -78,10 +84,19 @@ const SURFACE_TREATMENTS: Array<{ value: SurfaceTreatment; label: string }> = [
 ];
 
 export const DesignStudio: React.FC = () => {
+  const navigate = useNavigate();
+  const { user } = useAuth();
   const queryClient = useQueryClient();
   const viewerRef = useRef<Glass3DViewerHandle>(null);
 
+  const canCreate = hasModulePermission(user?.role, 'glass3d:create', user?.username);
+  const canEdit = hasModulePermission(user?.role, 'glass3d:edit', user?.username);
+  const canExport = hasModulePermission(user?.role, 'glass3d:export', user?.username);
+  const canManageTemplates =
+    hasModulePermission(user?.role, 'glass3d:manage-templates', user?.username) || canCreate;
+
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingStatus, setEditingStatus] = useState<'DRAFT' | 'APPROVED' | 'ARCHIVED'>('DRAFT');
   const [name, setName] = useState('Architectural Curtain Wall Lite');
   const [code, setCode] = useState(`DES-${Date.now().toString().slice(-5)}`);
   const [glassType, setGlassType] = useState<GlassType>('DOUBLE_GLAZED');
@@ -189,7 +204,7 @@ export const DesignStudio: React.FC = () => {
   );
 
   const buildConfigurationPayload = (isTemplate: boolean): Partial<Glass3dConfiguration> => {
-    const customProps: Glass3dCustomProperties = {
+    const customProps: Glass3dCustomProperties & { glassThicknessMm?: number } = {
       bendRadiusMm: glassType === 'CURVED' ? bendRadiusMm : undefined,
       arcAngleDeg: glassType === 'CURVED' ? arcAngleDeg : undefined,
       customShapePreset: shape === 'CUSTOM' ? customShapePreset : undefined,
@@ -198,6 +213,7 @@ export const DesignStudio: React.FC = () => {
       spacerMaterial,
       gasFill,
       unit,
+      glassThicknessMm: metrics.glassThicknessMm,
     };
 
     return {
@@ -238,13 +254,14 @@ export const DesignStudio: React.FC = () => {
   const saveMutation = useMutation({
     mutationFn: async (isTemplate: boolean) => {
       const payload = buildConfigurationPayload(isTemplate);
-      if (editingId && !isTemplate) {
+      if (editingId && !isTemplate && editingStatus !== 'APPROVED') {
         return glass3dApi.updateConfiguration(editingId, payload);
       }
       return glass3dApi.createConfiguration(payload);
     },
     onSuccess: (saved, isTemplate) => {
       setEditingId(saved.id);
+      setEditingStatus(saved.status);
       setCode(saved.code);
       queryClient.invalidateQueries({ queryKey: ['glass3d-configurations'] });
       setStatusBanner({
@@ -264,14 +281,74 @@ export const DesignStudio: React.FC = () => {
     },
   });
 
+  const cloneMutation = useMutation({
+    mutationFn: async () => {
+      if (!editingId) throw new Error('Select a saved design to clone.');
+      return glass3dApi.cloneConfiguration(editingId);
+    },
+    onSuccess: (cloned) => {
+      handleLoadConfiguration(cloned);
+      queryClient.invalidateQueries({ queryKey: ['glass3d-configurations'] });
+      setStatusBanner({
+        type: 'success',
+        message: `Cloned approved design into editable draft "${cloned.code}".`,
+      });
+    },
+    onError: (err: unknown) => {
+      const msg =
+        (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail ||
+        (err as Error)?.message ||
+        'Failed to clone design.';
+      setStatusBanner({ type: 'error', message: msg });
+    },
+  });
+
   const handleLoadConfiguration = (cfg: Glass3dConfiguration) => {
     setEditingId(cfg.id);
+    setEditingStatus(cfg.status);
     setName(cfg.name);
     setCode(cfg.code);
     if (cfg.glassType) setGlassType(cfg.glassType as GlassType);
     if (cfg.widthMm) setWidthMm(Number(cfg.widthMm));
     if (cfg.heightMm) setHeightMm(Number(cfg.heightMm));
-    if (cfg.thicknessMm) setThicknessMm(Number(cfg.thicknessMm));
+
+    let parsedProps: (Glass3dCustomProperties & { glassThicknessMm?: number }) | null = null;
+    if (cfg.customProperties) {
+      try {
+        parsedProps = JSON.parse(cfg.customProperties) as Glass3dCustomProperties & {
+          glassThicknessMm?: number;
+        };
+      } catch {
+        parsedProps = null;
+      }
+    }
+
+    // Derive glass-only thickness sum so saving & reloading multi-layer assemblies is 100% idempotent
+    const persistedGlassSum =
+      cfg.layers && cfg.layers.length > 0
+        ? cfg.layers
+            .filter((l) => l.layerType === 'GLASS')
+            .reduce((sum, l) => sum + Number(l.thicknessMm || 0), 0)
+        : 0;
+    if (persistedGlassSum > 0) {
+      setThicknessMm(Number(persistedGlassSum.toFixed(2)));
+    } else if (parsedProps?.glassThicknessMm && parsedProps.glassThicknessMm > 0) {
+      setThicknessMm(Number(parsedProps.glassThicknessMm));
+    } else if (cfg.thicknessMm) {
+      const total = Number(cfg.thicknessMm);
+      const spacer = Number(cfg.spacerThicknessMm || 12);
+      const il = Number(parsedProps?.interlayerThicknessMm || 1.52);
+      if (cfg.glassType === 'DOUBLE_GLAZED' || cfg.glassType === 'IGU') {
+        setThicknessMm(Math.max(6, Number((total - spacer).toFixed(2))));
+      } else if (cfg.glassType === 'TRIPLE_GLAZED') {
+        setThicknessMm(Math.max(9, Number((total - 2 * spacer).toFixed(2))));
+      } else if (cfg.glassType === 'LAMINATED') {
+        setThicknessMm(Math.max(6, Number((total - il).toFixed(2))));
+      } else {
+        setThicknessMm(total);
+      }
+    }
+
     if (cfg.shape) setShape(cfg.shape);
     setCornerRadiusMm(Number(cfg.cornerRadiusMm || 0));
     if (cfg.edgeType) setEdgeType(cfg.edgeType as EdgeType);
@@ -281,20 +358,21 @@ export const DesignStudio: React.FC = () => {
     if (cfg.interlayerType) setInterlayerType(cfg.interlayerType as InterlayerType);
     if (cfg.spacerThicknessMm) setSpacerThicknessMm(Number(cfg.spacerThicknessMm));
 
-    if (cfg.customProperties) {
-      try {
-        const parsed = JSON.parse(cfg.customProperties) as Glass3dCustomProperties;
-        if (parsed.bendRadiusMm) setBendRadiusMm(parsed.bendRadiusMm);
-        if (parsed.arcAngleDeg) setArcAngleDeg(parsed.arcAngleDeg);
-        if (parsed.customShapePreset) setCustomShapePreset(parsed.customShapePreset);
-        if (parsed.interlayerThicknessMm) setInterlayerThicknessMm(parsed.interlayerThicknessMm);
-        if (parsed.spacerMaterial) setSpacerMaterial(parsed.spacerMaterial);
-        if (parsed.gasFill) setGasFill(parsed.gasFill);
-        if (parsed.unit) setUnit(parsed.unit);
-        setIncludeHardwareHoles(Boolean(parsed.drillHoles && parsed.drillHoles.length > 0));
-      } catch {
-        // Ignore non-JSON customProperties
+    if (parsedProps) {
+      if (parsedProps.bendRadiusMm) setBendRadiusMm(parsedProps.bendRadiusMm);
+      if (parsedProps.arcAngleDeg) setArcAngleDeg(parsedProps.arcAngleDeg);
+      if (parsedProps.customShapePreset) setCustomShapePreset(parsedProps.customShapePreset);
+      if (parsedProps.interlayerThicknessMm) {
+        setInterlayerThicknessMm(parsedProps.interlayerThicknessMm);
       }
+      if (parsedProps.spacerMaterial) setSpacerMaterial(parsedProps.spacerMaterial);
+      if (parsedProps.gasFill) setGasFill(parsedProps.gasFill);
+      if (parsedProps.unit) setUnit(parsedProps.unit);
+      setIncludeHardwareHoles(
+        Boolean(parsedProps.drillHoles && parsedProps.drillHoles.length > 0)
+      );
+    } else {
+      setIncludeHardwareHoles(false);
     }
     setStatusBanner({ type: 'success', message: `Loaded design "${cfg.name}"` });
   };
@@ -304,12 +382,36 @@ export const DesignStudio: React.FC = () => {
       if (!viewerRef.current) return;
       const blob = await viewerRef.current.exportGlb();
       downloadBlobFile(blob, `${code || 'glass-design'}.glb`);
-      setStatusBanner({ type: 'success', message: `Exported binary 3D model ${code}.glb` });
+      setStatusBanner({ type: 'success', message: `Exported client 3D model ${code}.glb` });
     } catch (err) {
       setStatusBanner({
         type: 'error',
         message: err instanceof Error ? err.message : 'Failed to export GLB',
       });
+    }
+  };
+
+  const handleExportBackendGlb = async () => {
+    try {
+      if (!editingId) {
+        setStatusBanner({
+          type: 'error',
+          message: 'Save the design first to generate the server-side parametric GLB export.',
+        });
+        return;
+      }
+      const blob = await glass3dApi.exportConfigurationAsGlb(editingId);
+      downloadBlobFile(blob, `${code || editingId}-server.glb`);
+      setStatusBanner({
+        type: 'success',
+        message: `Downloaded backend parametric GLB (${code}-server.glb)`,
+      });
+    } catch (err) {
+      const msg =
+        (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail ||
+        (err as Error)?.message ||
+        'Failed to download backend GLB';
+      setStatusBanner({ type: 'error', message: msg });
     }
   };
 
@@ -329,6 +431,7 @@ export const DesignStudio: React.FC = () => {
 
   const isMultiLayerIGU =
     glassType === 'DOUBLE_GLAZED' || glassType === 'TRIPLE_GLAZED' || glassType === 'IGU';
+  const isApproved = editingStatus === 'APPROVED';
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col">
@@ -361,42 +464,102 @@ export const DesignStudio: React.FC = () => {
             ))}
           </select>
 
-          <button
-            type="button"
-            onClick={handleExportPng}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50"
-          >
-            <Camera className="w-3.5 h-3.5" /> PNG
-          </button>
+          {canExport && (
+            <>
+              <button
+                type="button"
+                onClick={handleExportPng}
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50"
+              >
+                <Camera className="w-3.5 h-3.5" /> PNG
+              </button>
 
-          <button
-            type="button"
-            onClick={handleExportGlb}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50"
-          >
-            <Download className="w-3.5 h-3.5" /> Export GLB
-          </button>
+              <button
+                type="button"
+                onClick={handleExportGlb}
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50"
+              >
+                <Download className="w-3.5 h-3.5" /> Client GLB
+              </button>
 
-          <button
-            type="button"
-            disabled={saveMutation.isPending}
-            onClick={() => saveMutation.mutate(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-slate-100 border border-slate-300 rounded-lg hover:bg-slate-200 disabled:opacity-50"
-          >
-            <FolderOpen className="w-3.5 h-3.5" /> Save Template
-          </button>
+              {editingId && (
+                <button
+                  type="button"
+                  onClick={handleExportBackendGlb}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50"
+                >
+                  <Download className="w-3.5 h-3.5" /> Server GLB
+                </button>
+              )}
+            </>
+          )}
 
-          <button
-            type="button"
-            disabled={saveMutation.isPending}
-            onClick={() => saveMutation.mutate(false)}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-blue-600 rounded-lg hover:bg-blue-700 disabled:opacity-50"
-          >
-            <Save className="w-3.5 h-3.5" />{' '}
-            {saveMutation.isPending ? 'Saving...' : editingId ? 'Update Design' : 'Save Design'}
-          </button>
+          {editingId && (
+            <>
+              <button
+                type="button"
+                onClick={() => navigate(`/glass3d/configurator?configId=${editingId}`)}
+                className="inline-flex items-center gap-1 px-3 py-2 text-xs font-medium text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-lg hover:bg-indigo-100"
+              >
+                Configure &amp; Approve <ArrowUpRight className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate(`/glass3d/structural?configId=${editingId}`)}
+                className="inline-flex items-center gap-1 px-3 py-2 text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg hover:bg-emerald-100"
+              >
+                Inspect Stack <ArrowUpRight className="w-3.5 h-3.5" />
+              </button>
+            </>
+          )}
+
+          {canManageTemplates && (
+            <button
+              type="button"
+              disabled={saveMutation.isPending}
+              onClick={() => saveMutation.mutate(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-slate-100 border border-slate-300 rounded-lg hover:bg-slate-200 disabled:opacity-50"
+            >
+              <FolderOpen className="w-3.5 h-3.5" /> Save Template
+            </button>
+          )}
+
+          {isApproved ? (
+            canCreate && (
+              <button
+                type="button"
+                disabled={cloneMutation.isPending}
+                onClick={() => cloneMutation.mutate()}
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 disabled:opacity-50"
+              >
+                <Copy className="w-3.5 h-3.5" /> Clone Draft Revision
+              </button>
+            )
+          ) : (
+            ((editingId && canEdit) || (!editingId && canCreate)) && (
+              <button
+                type="button"
+                disabled={saveMutation.isPending}
+                onClick={() => saveMutation.mutate(false)}
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-blue-600 rounded-lg hover:bg-blue-700 disabled:opacity-50"
+              >
+                <Save className="w-3.5 h-3.5" />{' '}
+                {saveMutation.isPending ? 'Saving...' : editingId ? 'Update Design' : 'Save Design'}
+              </button>
+            )
+          )}
         </div>
       </header>
+
+      {isApproved && (
+        <div className="px-6 py-2 text-xs font-medium bg-amber-50 text-amber-900 border-b border-amber-200 flex items-center gap-2">
+          <Lock className="w-3.5 h-3.5 shrink-0" />
+          <span>
+            Loaded design is <strong>APPROVED</strong> and immutable. Click{' '}
+            <strong>Clone Draft Revision</strong> to create an editable revision.
+          </span>
+        </div>
+      )}
 
       {statusBanner && (
         <div
@@ -851,40 +1014,69 @@ export const DesignStudio: React.FC = () => {
             <h2 className="text-sm font-semibold text-slate-900">Engineering Stack &amp; Optics</h2>
           </div>
 
-          {/* Physical Metrics Grid */}
-          <div className="grid grid-cols-2 gap-2 text-xs">
-            <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
-              <div className="text-[10px] uppercase text-slate-500">Total Thickness</div>
-              <div className="text-sm font-bold text-slate-900 mt-0.5">
-                {formatDimension(metrics.totalThicknessMm, unit)}
+          {/* Exact Geometric & Nominal Mass Section */}
+          <div>
+            <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-600 mb-1.5">
+              Exact Geometry &amp; Nominal Mass
+            </div>
+            <div className="grid grid-cols-2 gap-2 text-xs">
+              <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
+                <div className="text-[10px] uppercase text-slate-500">Total Thickness</div>
+                <div className="text-sm font-bold text-slate-900 mt-0.5">
+                  {formatDimension(metrics.totalThicknessMm, unit)}
+                </div>
+              </div>
+              <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
+                <div className="text-[10px] uppercase text-slate-500">Net Surface Area</div>
+                <div className="text-sm font-bold text-slate-900 mt-0.5">
+                  {metrics.areaM2.toFixed(3)} m²
+                </div>
+              </div>
+              <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
+                <div className="text-[10px] uppercase text-slate-500">Nominal Mass</div>
+                <div className="text-sm font-bold text-slate-900 mt-0.5">{metrics.weightKg} kg</div>
+              </div>
+              <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
+                <div className="text-[10px] uppercase text-slate-500">Perimeter</div>
+                <div className="text-sm font-bold text-slate-900 mt-0.5">
+                  {metrics.perimeterM.toFixed(2)} m
+                </div>
               </div>
             </div>
-            <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
-              <div className="text-[10px] uppercase text-slate-500">Surface Area</div>
-              <div className="text-sm font-bold text-slate-900 mt-0.5">
-                {metrics.areaM2.toFixed(3)} m²
+          </div>
+
+          {/* Preliminary Analytical Estimates (Non-Certified) */}
+          <div>
+            <div className="text-[11px] font-semibold uppercase tracking-wide text-amber-800 mb-1.5">
+              Preliminary Analytical Estimates (Non-Certified)
+            </div>
+            <div className="grid grid-cols-2 gap-2 text-xs">
+              <div className="p-2.5 rounded-lg bg-amber-50/50 border border-amber-200">
+                <div className="text-[10px] uppercase text-slate-500">Est. U-Value (1D)</div>
+                <div className="text-sm font-bold text-blue-700 mt-0.5">
+                  ~{metrics.uValueWm2K} W/m²K
+                </div>
+              </div>
+              <div className="p-2.5 rounded-lg bg-amber-50/50 border border-amber-200">
+                <div className="text-[10px] uppercase text-slate-500">Est. SHGC / g-Value</div>
+                <div className="text-sm font-bold text-slate-900 mt-0.5">~{metrics.shgc}</div>
+              </div>
+              <div className="p-2.5 rounded-lg bg-amber-50/50 border border-amber-200">
+                <div className="text-[10px] uppercase text-slate-500">Est. Visible Light</div>
+                <div className="text-sm font-bold text-emerald-700 mt-0.5">
+                  ~{metrics.visibleTransmittancePct}%
+                </div>
+              </div>
+              <div className="p-2.5 rounded-lg bg-amber-50/50 border border-amber-200">
+                <div className="text-[10px] uppercase text-slate-500">Est. Reflectance</div>
+                <div className="text-sm font-bold text-slate-900 mt-0.5">
+                  ~{metrics.visibleReflectancePct}%
+                </div>
               </div>
             </div>
-            <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
-              <div className="text-[10px] uppercase text-slate-500">Est. Unit Weight</div>
-              <div className="text-sm font-bold text-slate-900 mt-0.5">{metrics.weightKg} kg</div>
-            </div>
-            <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
-              <div className="text-[10px] uppercase text-slate-500">U-Value (EN 673)</div>
-              <div className="text-sm font-bold text-blue-700 mt-0.5">
-                {metrics.uValueWm2K} W/m²K
-              </div>
-            </div>
-            <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
-              <div className="text-[10px] uppercase text-slate-500">SHGC / g-Value</div>
-              <div className="text-sm font-bold text-slate-900 mt-0.5">{metrics.shgc}</div>
-            </div>
-            <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
-              <div className="text-[10px] uppercase text-slate-500">Visible Light (VT)</div>
-              <div className="text-sm font-bold text-emerald-700 mt-0.5">
-                {metrics.visibleTransmittancePct}%
-              </div>
-            </div>
+            <p className="mt-2 p-2 rounded-lg bg-amber-50 border border-amber-200 text-[10px] leading-snug text-amber-900">
+              {metrics.estimateDisclaimer}
+            </p>
           </div>
 
           {/* Layer Breakdown */}
@@ -918,9 +1110,12 @@ export const DesignStudio: React.FC = () => {
           </div>
 
           <div className="text-[11px] text-slate-500 border-t border-slate-100 pt-3 space-y-1">
-            <div>Acoustic Attenuation: Rw ≈ {metrics.acousticRwDb} dB</div>
+            <div>Est. Acoustic Attenuation (Non-Certified): Rw ≈ {metrics.acousticRwDb} dB</div>
             <div>Refractive Index (Soda-Lime): n = {metrics.refractiveIndex}</div>
             <div>Specific Mass: {metrics.weightPerM2Kg} kg/m²</div>
+            {metrics.validDrillHoleCount > 0 && (
+              <div>Valid Hardware Drill Holes: {metrics.validDrillHoleCount}</div>
+            )}
           </div>
         </aside>
       </div>

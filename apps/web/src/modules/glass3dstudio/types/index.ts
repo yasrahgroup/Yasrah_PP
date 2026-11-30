@@ -202,14 +202,33 @@ export interface GlassEngineeringParams {
 }
 
 export interface OpticalThermalMetrics {
+  /** Preliminary non-certified analytical center-of-glass U-value estimate (W/m²K) */
   uValueWm2K: number;
+  /** Preliminary non-certified solar heat gain coefficient estimate (0..1) */
   shgc: number;
+  /** Preliminary non-certified visible light transmittance estimate (%) */
   visibleTransmittancePct: number;
+  /** Preliminary non-certified exterior visible reflectance estimate (%) */
   reflectancePct: number;
+  /** Preliminary non-certified weighted sound reduction index estimate (dB) */
   acousticRwDb: number;
+  /** Exact geometric net glass surface area (m²) */
   areaM2: number;
+  /** Exact geometric outer perimeter (m) */
+  perimeterM: number;
+  /** Sum of glass pane thicknesses (mm), excluding interlayers and cavities */
+  glassThicknessMm: number;
+  /** Total assembled stack thickness (mm) */
   totalThicknessMm: number;
+  /** Nominal multi-layer mass (kg) from exact geometry & nominal material densities */
   weightKg: number;
+  /** Nominal glass + interlayer mass per m² (kg/m²) */
   weightPerM2Kg: number;
+  /** Count of drill holes validated strictly inside the 2D profile boundary */
+  validDrillHoleCount: number;
   refractiveIndex: number;
+  /** Explicit classification distinguishing exact geometry/mass from preliminary estimates */
+  calculationClassification: 'EXACT_GEOMETRY_AND_MASS_WITH_PRELIMINARY_ESTIMATES';
+  /** Explicit non-certified analytical estimate disclaimer */
+  estimateDisclaimer: string;
 }

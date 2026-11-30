@@ -21,38 +21,41 @@ public class Glass3dConfigurationController {
         this.configurationService = configurationService;
     }
 
+    private static final String VIEW_AUTH =
+            "hasAnyRole('PLATFORM_SUPER_ADMIN','COMPANY_OWNER','COMPANY_SUPER_ADMIN','COMPANY_ADMIN','ADMIN','MANAGER','DEPARTMENT_MANAGER','PRODUCTION_MANAGER','SALES_MANAGER','SALES_EXECUTIVE','ESTIMATOR','QUALITY_MANAGER','QC','ASSEMBLY_OPERATOR') or hasAuthority('PERM_GLASS_ENGINEERING.MANAGE') or hasAuthority('PERM_GLASS3D.VIEW')";
+
     @GetMapping
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize(VIEW_AUTH)
     public ResponseEntity<List<Glass3dConfigurationDto>> getAllConfigurations() {
         return ResponseEntity.ok(configurationService.getAllConfigurations());
     }
 
     @GetMapping("/customer/{customerId}")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize(VIEW_AUTH)
     public ResponseEntity<List<Glass3dConfigurationDto>> getConfigurationsByCustomer(@PathVariable UUID customerId) {
         return ResponseEntity.ok(configurationService.getConfigurationsByCustomer(customerId));
     }
 
     @GetMapping("/quotation/{quotationId}")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize(VIEW_AUTH)
     public ResponseEntity<List<Glass3dConfigurationDto>> getConfigurationsByQuotation(@PathVariable UUID quotationId) {
         return ResponseEntity.ok(configurationService.getConfigurationsByQuotation(quotationId));
     }
 
     @GetMapping("/sales-order/{salesOrderId}")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize(VIEW_AUTH)
     public ResponseEntity<List<Glass3dConfigurationDto>> getConfigurationsBySalesOrder(@PathVariable UUID salesOrderId) {
         return ResponseEntity.ok(configurationService.getConfigurationsBySalesOrder(salesOrderId));
     }
 
     @GetMapping("/templates")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize(VIEW_AUTH)
     public ResponseEntity<List<Glass3dConfigurationDto>> getTemplates() {
         return ResponseEntity.ok(configurationService.getTemplates());
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize(VIEW_AUTH)
     public ResponseEntity<Glass3dConfigurationDto> getConfigurationById(@PathVariable UUID id) {
         return ResponseEntity.ok(configurationService.getConfigurationById(id));
     }

@@ -129,8 +129,11 @@ const ParametricGlassAssembly: React.FC<ParametricAssemblyProps> = ({
 
   // Build geometries and materials memoized with strict disposal on change/unmount
   const layerRenderData = useMemo(() => {
+    const isCurved = params.glassType === 'CURVED';
+
     return layout.layers.map((item) => {
       const { layer } = item;
+      const radialOffsetM = isCurved ? item.zCenterM : 0;
 
       if (layer.layerType === 'AIR_GAP' || layer.layerType === 'SPACER') {
         const spacerSpec = getSpacerMaterialSpec(layer.spacerMaterial || params.spacerMaterial);
@@ -139,7 +142,11 @@ const ParametricGlassAssembly: React.FC<ParametricAssemblyProps> = ({
           heightMm: params.heightMm,
           spacerThicknessMm: layer.thicknessMm,
           shape: params.shape,
+          glassType: params.glassType,
           cornerRadiusMm: params.cornerRadiusMm,
+          bendRadiusMm: params.bendRadiusMm,
+          arcAngleDeg: params.arcAngleDeg,
+          radialOffsetM,
           customShapePreset: params.customShapePreset,
         });
         const spacerMat = new THREE.MeshStandardMaterial({
@@ -158,7 +165,11 @@ const ParametricGlassAssembly: React.FC<ParametricAssemblyProps> = ({
           heightMm: params.heightMm,
           spacerThicknessMm: layer.thicknessMm,
           shape: params.shape,
+          glassType: params.glassType,
           cornerRadiusMm: params.cornerRadiusMm,
+          bendRadiusMm: params.bendRadiusMm,
+          arcAngleDeg: params.arcAngleDeg,
+          radialOffsetM,
           customShapePreset: params.customShapePreset,
         });
         const gasMat = new THREE.MeshStandardMaterial({
@@ -176,7 +187,7 @@ const ParametricGlassAssembly: React.FC<ParametricAssemblyProps> = ({
         return {
           key: `${layer.layerSequence}-cavity`,
           kind: 'cavity' as const,
-          zTarget: item.zCenterM,
+          zTarget: isCurved ? 0 : item.zCenterM,
           geometries: [spacerGeom, gasGeom],
           materials: [spacerMat, gasMat],
         };
@@ -193,6 +204,7 @@ const ParametricGlassAssembly: React.FC<ParametricAssemblyProps> = ({
           cornerRadiusMm: params.cornerRadiusMm,
           bendRadiusMm: params.bendRadiusMm,
           arcAngleDeg: params.arcAngleDeg,
+          radialOffsetM,
           customShapePreset: params.customShapePreset,
           drillHoles: params.drillHoles,
           isInterlayer: true,
@@ -211,7 +223,7 @@ const ParametricGlassAssembly: React.FC<ParametricAssemblyProps> = ({
         return {
           key: `${layer.layerSequence}-interlayer`,
           kind: 'single' as const,
-          zTarget: item.zCenterM,
+          zTarget: isCurved ? 0 : item.zCenterM,
           geometries: [geom],
           materials: [mat],
         };
@@ -233,6 +245,7 @@ const ParametricGlassAssembly: React.FC<ParametricAssemblyProps> = ({
         edgeType: params.edgeType,
         bendRadiusMm: params.bendRadiusMm,
         arcAngleDeg: params.arcAngleDeg,
+        radialOffsetM,
         customShapePreset: params.customShapePreset,
         drillHoles: params.drillHoles,
       });
@@ -269,7 +282,7 @@ const ParametricGlassAssembly: React.FC<ParametricAssemblyProps> = ({
       return {
         key: `${layer.layerSequence}-glass`,
         kind: 'glass' as const,
-        zTarget: item.zCenterM,
+        zTarget: isCurved ? 0 : item.zCenterM,
         geometries: [geom, edgeGeom],
         materials: [mat, edgeMat],
       };
@@ -302,9 +315,11 @@ const ParametricGlassAssembly: React.FC<ParametricAssemblyProps> = ({
         <group
           key={item.key}
           ref={(el) => {
+            if (el && !layerRefs.current[idx]) {
+              el.position.z = item.zTarget;
+            }
             layerRefs.current[idx] = el;
           }}
-          position={[0, 0, item.zTarget]}
         >
           {item.kind === 'cavity' ? (
             <>

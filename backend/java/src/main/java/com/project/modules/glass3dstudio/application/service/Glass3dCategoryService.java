@@ -54,7 +54,7 @@ public class Glass3dCategoryService {
         entity.setIcon(dto.getIcon());
         entity.setSortOrder(dto.getSortOrder() != null ? dto.getSortOrder() : 0);
         entity.setActive(true);
-        entity.setCreatedBy(actorId != null ? actorId : dto.getCreatedBy());
+        entity.setCreatedBy(actorId);
 
         Glass3dCategoryEntity saved = categoryRepository.save(entity);
         return toDto(saved);
