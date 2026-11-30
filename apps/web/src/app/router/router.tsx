@@ -5,7 +5,7 @@ import { LoginPage } from '../../platform/authentication/LoginPage';
 import { DashboardPage } from '../../modules/dashboard/pages/DashboardPage';
 import { CrmPage } from '../../modules/crm/pages/CrmPage';
 import { SalesManagementPage } from '../../modules/sales/pages/SalesManagementPage';
-import { SiteSurveyPage } from '../../modules/sales/pages/SiteSurveyPage';
+import { SiteSurveyPage } from '../../modules/sitesurvey/pages/SiteSurveyPage';
 import { EstimationPage } from '../../modules/glass-engineering/pages/EstimationPage';
 import { OrdersPage } from '../../modules/sales/pages/OrdersPage';
 import { JobCardListPage } from '../../modules/production/pages/JobCardListPage';
@@ -137,7 +137,7 @@ const router = createBrowserRouter(
           <Route path="sales" element={<PermissionRouteGuard path="/sales"><SalesManagementPage /></PermissionRouteGuard>} />
           <Route path="quotations" element={<PermissionRouteGuard path="/quotations"><SalesManagementPage /></PermissionRouteGuard>} />
           <Route path="sales-orders" element={<PermissionRouteGuard path="/sales-orders"><SalesManagementPage /></PermissionRouteGuard>} />
-          <Route path="site-surveys" element={<PermissionRouteGuard path="/site-surveys"><SiteSurveyPage /></PermissionRouteGuard>} />
+          <Route path="site-surveys" element={<PermissionRouteGuard path="/site-surveys" featureKey="SITE_SURVEY"><SiteSurveyPage /></PermissionRouteGuard>} />
           <Route path="estimations" element={<PermissionRouteGuard path="/estimations"><EstimationPage /></PermissionRouteGuard>} />
 
           {/* Manufacturing Lifecycle */}

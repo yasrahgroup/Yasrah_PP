@@ -1147,7 +1147,7 @@ export const GlassConfigurator: React.FC = () => {
                 <div className="col-span-2 p-2.5 bg-amber-50/50 rounded-lg border border-amber-200">
                   <div className="text-[10px] text-slate-500">Est. VT / Reflectance / Acoustic Rw</div>
                   <div className="font-bold text-emerald-700">
-                    ~{metrics.visibleTransmittancePct}% / ~{metrics.visibleReflectancePct}% / ~
+                    ~{metrics.visibleTransmittancePct}% / ~{metrics.reflectancePct}% / ~
                     {metrics.acousticRwDb} dB
                   </div>
                 </div>

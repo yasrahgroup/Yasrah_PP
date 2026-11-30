@@ -1070,7 +1070,7 @@ export const DesignStudio: React.FC = () => {
               <div className="p-2.5 rounded-lg bg-amber-50/50 border border-amber-200">
                 <div className="text-[10px] uppercase text-slate-500">Est. Reflectance</div>
                 <div className="text-sm font-bold text-slate-900 mt-0.5">
-                  ~{metrics.visibleReflectancePct}%
+                  ~{metrics.reflectancePct}%
                 </div>
               </div>
             </div>

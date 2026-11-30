@@ -36,6 +36,12 @@ public class ProjectSnagEntity {
     @Column(name = "assigned_team_id", columnDefinition = "uuid")
     private UUID assignedTeamId;
 
+    @Column(name = "assigned_to", length = 120)
+    private String assignedTo;
+
+    @Column(name = "due_date")
+    private java.time.LocalDate dueDate;
+
     @Column(name = "reported_by", length = 120)
     private String reportedBy;
 
@@ -44,6 +50,24 @@ public class ProjectSnagEntity {
 
     @Column(name = "resolved_at")
     private Instant resolvedAt;
+
+    @Column(name = "verified_by", length = 120)
+    private String verifiedBy;
+
+    @Column(name = "verified_at")
+    private Instant verifiedAt;
+
+    @Column(name = "closed_at")
+    private Instant closedAt;
+
+    @Column(name = "customer_signoff_by", length = 140)
+    private String customerSignoffBy;
+
+    @Column(name = "customer_signoff_at")
+    private Instant customerSignoffAt;
+
+    @Column(name = "reopened_count", nullable = false)
+    private Integer reopenedCount = 0;
 
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
@@ -82,12 +106,28 @@ public class ProjectSnagEntity {
     public void setStatus(String status) { this.status = status; }
     public UUID getAssignedTeamId() { return assignedTeamId; }
     public void setAssignedTeamId(UUID assignedTeamId) { this.assignedTeamId = assignedTeamId; }
+    public String getAssignedTo() { return assignedTo; }
+    public void setAssignedTo(String assignedTo) { this.assignedTo = assignedTo; }
+    public java.time.LocalDate getDueDate() { return dueDate; }
+    public void setDueDate(java.time.LocalDate dueDate) { this.dueDate = dueDate; }
     public String getReportedBy() { return reportedBy; }
     public void setReportedBy(String reportedBy) { this.reportedBy = reportedBy; }
     public String getResolutionNotes() { return resolutionNotes; }
     public void setResolutionNotes(String resolutionNotes) { this.resolutionNotes = resolutionNotes; }
     public Instant getResolvedAt() { return resolvedAt; }
     public void setResolvedAt(Instant resolvedAt) { this.resolvedAt = resolvedAt; }
+    public String getVerifiedBy() { return verifiedBy; }
+    public void setVerifiedBy(String verifiedBy) { this.verifiedBy = verifiedBy; }
+    public Instant getVerifiedAt() { return verifiedAt; }
+    public void setVerifiedAt(Instant verifiedAt) { this.verifiedAt = verifiedAt; }
+    public Instant getClosedAt() { return closedAt; }
+    public void setClosedAt(Instant closedAt) { this.closedAt = closedAt; }
+    public String getCustomerSignoffBy() { return customerSignoffBy; }
+    public void setCustomerSignoffBy(String customerSignoffBy) { this.customerSignoffBy = customerSignoffBy; }
+    public Instant getCustomerSignoffAt() { return customerSignoffAt; }
+    public void setCustomerSignoffAt(Instant customerSignoffAt) { this.customerSignoffAt = customerSignoffAt; }
+    public Integer getReopenedCount() { return reopenedCount; }
+    public void setReopenedCount(Integer reopenedCount) { this.reopenedCount = reopenedCount; }
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }

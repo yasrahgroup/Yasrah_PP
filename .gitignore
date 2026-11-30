@@ -27,6 +27,9 @@ pnpm-debug.log*
 # IDE & OS
 .idea/
 .vscode/
+.project
+.classpath
+.settings/
 *.swp
 *.swo
 .DS_Store

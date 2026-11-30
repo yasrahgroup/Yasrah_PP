@@ -156,6 +156,30 @@ export function createMesApi(client: AxiosInstance) {
       get: (id: string) => client.get<ProjectResponse>(`/api/v1/projects/${id}`),
       create: (data: { customer_id: string; name: string; code?: string }) =>
         client.post<ProjectResponse>('/api/v1/projects', data),
+      // Installation & project management (snags, handovers, team members, material consumption)
+      getDetails: (projectId: string) => client.get<any>(`/api/v1/projects/${projectId}/details`),
+      listTasks: (projectId: string) => client.get<any[]>(`/api/v1/projects/${projectId}/tasks`),
+      createTask: (projectId: string, data: any) => client.post<any>(`/api/v1/projects/${projectId}/tasks`, data),
+      updateTask: (taskId: string, data: any) => client.patch<any>(`/api/v1/projects/tasks/${taskId}`, data),
+      listSnags: (projectId: string) => client.get<any[]>(`/api/v1/projects/${projectId}/snags`),
+      createSnag: (projectId: string, data: any) => client.post<any>(`/api/v1/projects/${projectId}/snags`, data),
+      getSnag: (snagId: string) => client.get<any>(`/api/v1/projects/snags/${snagId}`),
+      updateSnag: (snagId: string, data: any) => client.patch<any>(`/api/v1/projects/snags/${snagId}`, data),
+      transitionSnag: (snagId: string, action: string, actor?: string) =>
+        client.post<any>(`/api/v1/projects/snags/${snagId}/transition`, null, { params: { action, actor } }),
+      addSnagPhoto: (snagId: string, data: any) => client.post<any>(`/api/v1/projects/snags/${snagId}/photos`, data),
+      snagSignoff: (snagId: string, data: any) => client.post<any>(`/api/v1/projects/snags/${snagId}/signoff`, data),
+      listTeams: () => client.get<any[]>('/api/v1/projects/teams'),
+      listTeamMembers: (teamId: string) => client.get<any[]>(`/api/v1/projects/teams/${teamId}/members`),
+      listAllTeamMembers: () => client.get<any[]>('/api/v1/projects/team-members'),
+      listHandovers: (projectId: string) => client.get<any[]>(`/api/v1/projects/${projectId}/handovers`),
+      createHandover: (projectId: string, data: any) => client.post<any>(`/api/v1/projects/${projectId}/handovers`, data),
+      getHandover: (checklistId: string) => client.get<any>(`/api/v1/projects/handovers/${checklistId}`),
+      updateHandoverItem: (itemId: string, data: any) => client.patch<any>(`/api/v1/projects/handover-items/${itemId}`, data),
+      handoverSignoff: (checklistId: string, data: any) => client.post<any>(`/api/v1/projects/handovers/${checklistId}/signoff`, data),
+      listMaterialConsumptions: (projectId: string) => client.get<any[]>(`/api/v1/projects/${projectId}/material-consumption`),
+      materialConsumptionSummary: (projectId: string) => client.get<any[]>(`/api/v1/projects/${projectId}/material-consumption/summary`),
+      createMaterialConsumption: (projectId: string, data: any) => client.post<any>(`/api/v1/projects/${projectId}/material-consumption`, data),
     },
     products: {
       list: (search?: string) => client.get<ProductResponse[]>('/api/v1/products', { params: { search } }),
@@ -292,10 +316,10 @@ export function createMesApi(client: AxiosInstance) {
         client.patch<WorkCenterDowntimeResponse>(`/api/v1/work-centers/downtime/${id}/end`, data),
     },
     siteSurveys: {
-      list: () => client.get<any[]>('/api/v1/site-surveys'),
-      get: (id: string) => client.get<any>(`/api/v1/site-surveys/${id}`),
-      create: (data: any) => client.post<any>('/api/v1/site-surveys', data),
-      addOpening: (id: string, data: any) => client.post<any>(`/api/v1/site-surveys/${id}/openings`, data),
+      list: () => client.get<any[]>('/api/v1/surveys'),
+      get: (id: string) => client.get<any>(`/api/v1/surveys/${id}`),
+      create: (data: any) => client.post<any>('/api/v1/surveys', data),
+      addOpening: (id: string, data: any) => client.post<any>(`/api/v1/surveys/${id}/openings`, data),
     },
     dispatchNotes: {
       list: (status?: string) =>

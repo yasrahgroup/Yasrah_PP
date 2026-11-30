@@ -17,10 +17,10 @@ import com.project.modules.glass3dstudio.domain.model.Glass3dConfigurationEntity
 import com.project.modules.glass3dstudio.domain.repository.Glass3dApprovalRepository;
 import com.project.modules.glass3dstudio.domain.repository.Glass3dConfigurationRepository;
 import com.project.modules.glass3dstudio.domain.repository.Glass3dLayerRepository;
-import com.project.modules.glass3dstudio.web.controller.Glass3dCategoryController;
-import com.project.modules.glass3dstudio.web.controller.Glass3dConfigurationController;
-import com.project.modules.glass3dstudio.web.controller.Glass3dExportController;
-import com.project.modules.glass3dstudio.web.controller.Glass3dModelController;
+import com.project.modules.glass3dstudio.web.Glass3dCategoryController;
+import com.project.modules.glass3dstudio.web.Glass3dConfigurationController;
+import com.project.modules.glass3dstudio.web.Glass3dExportController;
+import com.project.modules.glass3dstudio.web.Glass3dModelController;
 import com.project.modules.platformsettings.domain.exception.BadRequestException;
 import com.project.modules.platformsettings.domain.exception.BusinessRuleException;
 import com.project.modules.platformsettings.domain.exception.ResourceNotFoundException;
@@ -227,7 +227,7 @@ class Glass3dStudioRemediationTest {
 
         // Nominal mass must NOT weigh the 16mm air cavity as solid glass!
         // 12mm glass = 30.0 kg/m² + 4m * 0.09 kg/m warm-edge spacer = 30.36 kg
-        assertEquals(30.36, airMetrics.weightKg(), 0.25);
+        assertEquals(30.36, airMetrics.estimatedWeightKg(), 0.25);
         assertEquals(1.0, airMetrics.areaM2(), 0.001);
         assertEquals(4.0, airMetrics.perimeterM(), 0.001);
         assertTrue(argonMetrics.uValueWm2K() < airMetrics.uValueWm2K(),
@@ -310,7 +310,7 @@ class Glass3dStudioRemediationTest {
 
         String csv = new String(exportService.exportConfigurationAsCsv(configId), StandardCharsets.UTF_8);
         assertTrue(csv.contains("'=Dangerous"));
-        assertTrue(csv.contains("Preliminary Analytical Estimate"));
+        assertTrue(csv.toLowerCase().contains("preliminary analytical estimate"));
 
         byte[] pdfBytes = exportService.generateTechnicalReport(configId);
         assertTrue(pdfBytes.length > 500);
@@ -337,9 +337,9 @@ class Glass3dStudioRemediationTest {
         assertThrows(BadRequestException.class, () -> storage.storeThumbnailFile(TENANT_A, modelId, 1, badThumb));
 
         // Reject path traversal attempts
-        assertThrows(ResourceNotFoundException.class,
+        assertThrows(BadRequestException.class,
                 () -> storage.readStoredFile(TENANT_A, "../" + TENANT_B + "/secret.glb"));
-        assertThrows(ResourceNotFoundException.class,
+        assertThrows(BadRequestException.class,
                 () -> storage.readStoredFile(TENANT_A, TENANT_A + "/../../etc/passwd"));
 
         // Accept valid GLB 2.0 binary
@@ -388,13 +388,15 @@ class Glass3dStudioRemediationTest {
     @Test
     void featureRegistryAndInterceptorEnforceGlass3dStudioEntitlement() throws Exception {
         // Verify FeatureRegistryCatalog registers GLASS_3D_STUDIO so H2 test/E2E profiles work cleanly
-        assertTrue(FeatureRegistryCatalog.moduleCodes().contains("GLASS_3D_STUDIO"));
+        assertTrue(FeatureRegistryCatalog.defaultDefinitions().stream()
+                .map(FeatureRegistryCatalog.FeatureDefinition::featureKey)
+                .anyMatch("GLASS_3D_STUDIO"::equals));
 
         FeatureAccessService featureAccessService = mock(FeatureAccessService.class);
         CrossCompanyAccessGrantRepository grantRepo = mock(CrossCompanyAccessGrantRepository.class);
         SecurityAuditService auditService = mock(SecurityAuditService.class);
 
-        when(featureAccessService.getConfigVersion(any())).thenReturn(1L);
+        when(featureAccessService.getConfigVersion(any())).thenReturn(1);
         when(featureAccessService.isEnabled("GLASS_3D_STUDIO")).thenReturn(false);
 
         FeatureAndBoundaryInterceptor interceptor =

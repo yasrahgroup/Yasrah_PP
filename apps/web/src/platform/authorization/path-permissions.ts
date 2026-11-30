@@ -15,7 +15,7 @@ export const PATH_PERMISSIONS: Record<string, ModulePermission> = {
   '/sales': 'sales:read',
   '/quotations': 'sales:read',
   '/sales-orders': 'sales:write',
-  '/site-surveys': 'sales:read',
+  '/site-surveys': 'site-survey:manage',
   '/estimations': 'glass-engineering:manage',
   '/purchasing': 'procurement:manage',
   '/purchase': 'procurement:manage',

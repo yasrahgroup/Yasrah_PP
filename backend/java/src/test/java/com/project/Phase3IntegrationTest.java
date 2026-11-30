@@ -8,10 +8,14 @@ import com.project.modules.inventory.application.service.DispatchService;
 import com.project.modules.inventory.application.service.DispatchService.*;
 import com.project.modules.projects.application.service.ProjectManagementService;
 import com.project.modules.projects.application.service.ProjectManagementService.*;
+import com.project.modules.projects.domain.model.HandoverChecklistEntity;
+import com.project.modules.projects.domain.model.HandoverChecklistItemEntity;
 import com.project.modules.projects.domain.model.InstallationTaskEntity;
 import com.project.modules.projects.domain.model.InstallationTeamEntity;
+import com.project.modules.projects.domain.model.InstallationTeamMemberEntity;
 import com.project.modules.projects.domain.model.ProjectEntity;
 import com.project.modules.projects.domain.model.ProjectSnagEntity;
+import com.project.modules.projects.domain.model.SiteMaterialConsumptionEntity;
 import com.project.modules.projects.infrastructure.repository.ProjectRepository;
 import com.project.modules.reporting.application.service.AnalyticsService;
 import com.project.modules.subscriptionmanagement.application.service.SubscriptionValidationService;
@@ -34,6 +38,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @SpringBootTest(properties = "spring.main.allow-bean-definition-overriding=true")
 @ActiveProfiles("test")
@@ -144,13 +149,16 @@ class Phase3IntegrationTest {
 
         ProjectSnagEntity snag = projectManagementService.createSnag(
                 project.getId(),
-                new CreateSnagRequest("Silicone joint gap", "Level 5 Mullion 3", "HIGH", team.getId(), "QA Inspector")
+                new CreateSnagRequest("Silicone joint gap", "Level 5 Mullion 3", "HIGH", team.getId(), "QA Inspector",
+                        LocalDate.now().plusDays(2), "Site Engineer")
         );
         assertThat(snag.getStatus()).isEqualTo("OPEN");
 
+        projectManagementService.transitionSnag(snag.getId(), "IN_PROGRESS", "QA Inspector");
+
         ProjectSnagEntity resolved = projectManagementService.updateSnag(
                 snag.getId(),
-                new UpdateSnagRequest("RESOLVED", null, "Resealed and inspected")
+                new UpdateSnagRequest("RESOLVED", null, null, null, "Resealed and inspected")
         );
         assertThat(resolved.getStatus()).isEqualTo("RESOLVED");
         assertThat(resolved.getResolvedAt()).isNotNull();
@@ -159,6 +167,132 @@ class Phase3IntegrationTest {
         assertThat(details.taskCount()).isEqualTo(1);
         assertThat(details.completedTaskCount()).isEqualTo(1);
         assertThat(details.openSnagCount()).isZero();
+    }
+
+    @Test
+    void installationCompletion_coversTeamMembersSnagLifecycleHandoversAndMaterialConsumption() {
+        UUID tenantId = UUID.randomUUID();
+        TenantContext.setTenantId(tenantId);
+
+        ProjectEntity project = new ProjectEntity();
+        project.setCustomerId(UUID.randomUUID());
+        project.setName("Business Bay Retrofit");
+        project.setCode("PRJ-BB-02");
+        project = projectRepository.saveAndFlush(project);
+
+        InstallationTeamEntity team = projectManagementService.createTeam(
+                new CreateTeamRequest("TEAM-B", "Install Crew Beta", "Omar", "+971509998877", 4)
+        );
+
+        // Extended team roles
+        InstallationTeamMemberEntity inspector = projectManagementService.createTeamMember(
+                team.getId(),
+                new CreateTeamMemberRequest("Layla QC", "QC_INSPECTOR", "+971501112222", "layla@example.com")
+        );
+        assertThat(inspector.getRole()).isEqualTo("QC_INSPECTOR");
+        assertThat(inspector.isActive()).isTrue();
+
+        assertThatThrownBy(() -> projectManagementService.createTeamMember(
+                team.getId(), new CreateTeamMemberRequest("Bad Role", "CEO", null, null)))
+                .isInstanceOf(IllegalArgumentException.class);
+
+        InstallationTeamMemberEntity deactivated = projectManagementService.updateTeamMember(
+                inspector.getId(), new UpdateTeamMemberRequest(null, null, null, null, false));
+        assertThat(deactivated.isActive()).isFalse();
+        assertThat(projectManagementService.listTeamMembers(team.getId())).hasSize(1);
+
+        // Snag lifecycle with photos, verification and sign-off
+        ProjectSnagEntity snag = projectManagementService.createSnag(
+                project.getId(),
+                new CreateSnagRequest("Cracked lite corner", "Level 2 North", "CRITICAL", team.getId(),
+                        "Site Engineer", LocalDate.now().plusDays(1), "Hassan")
+        );
+        projectManagementService.addSnagPhoto(snag.getId(),
+                new AddSnagPhotoRequest("https://cdn.example.com/snags/before-1.jpg", "Before repair", "BEFORE", "Hassan"));
+
+        assertThatThrownBy(() -> projectManagementService.transitionSnag(snag.getId(), "CLOSED", "Admin"))
+                .isInstanceOf(com.project.modules.platformsettings.domain.exception.BusinessRuleException.class);
+
+        projectManagementService.transitionSnag(snag.getId(), "IN_PROGRESS", "Hassan");
+        projectManagementService.updateSnag(snag.getId(),
+                new UpdateSnagRequest("RESOLVED", null, null, null, "Lite replaced"));
+        projectManagementService.addSnagPhoto(snag.getId(),
+                new AddSnagPhotoRequest("https://cdn.example.com/snags/after-1.jpg", "After repair", "AFTER", "Hassan"));
+
+        SnagDetailView detail = projectManagementService.getSnag(snag.getId());
+        assertThat(detail.photos()).hasSize(2);
+
+        projectManagementService.transitionSnag(snag.getId(), "VERIFIED", "Layla QC");
+        ProjectSnagEntity signedOff = projectManagementService.snagCustomerSignoff(
+                snag.getId(), new SnagSignoffRequest("Client Rep", "Accepted on site"));
+        assertThat(signedOff.getCustomerSignoffBy()).isEqualTo("Client Rep");
+
+        ProjectSnagEntity closed = projectManagementService.transitionSnag(snag.getId(), "CLOSED", "Admin");
+        assertThat(closed.getStatus()).isEqualTo("CLOSED");
+        assertThat(closed.getClosedAt()).isNotNull();
+
+        // Reopen flow
+        ProjectSnagEntity snag2 = projectManagementService.createSnag(
+                project.getId(),
+                new CreateSnagRequest("Handle loose", "Door D-04", "LOW", null, null, null, "Hassan")
+        );
+        projectManagementService.transitionSnag(snag2.getId(), "IN_PROGRESS", "Hassan");
+        projectManagementService.updateSnag(snag2.getId(),
+                new UpdateSnagRequest("RESOLVED", null, null, null, "Tightened"));
+        ProjectSnagEntity reopened = projectManagementService.transitionSnag(snag2.getId(), "REOPENED", "Layla QC");
+        assertThat(reopened.getStatus()).isEqualTo("REOPENED");
+        assertThat(reopened.getReopenedCount()).isEqualTo(1);
+
+        // Handover checklist with seeded items, completion gating and dual sign-off
+        HandoverChecklistEntity handover = projectManagementService.createHandover(
+                project.getId(),
+                new CreateHandoverRequest("Final Handover", LocalDate.now().plusDays(7), null, true)
+        );
+        assertThat(handover.getChecklistNo()).startsWith("HOV-");
+
+        HandoverDetailView handoverView = projectManagementService.getHandover(handover.getId());
+        assertThat(handoverView.totalItems()).isGreaterThanOrEqualTo(10);
+        assertThat(handoverView.requiredPendingItems()).isEqualTo(handoverView.totalItems());
+
+        for (HandoverChecklistItemEntity item : handoverView.items()) {
+            projectManagementService.updateHandoverItem(
+                    item.getId(), new UpdateHandoverItemRequest("COMPLETED", "Site Team", null, null, null, null));
+        }
+
+        HandoverDetailView ready = projectManagementService.getHandover(handover.getId());
+        assertThat(ready.checklist().getStatus()).isEqualTo("READY_FOR_SIGNOFF");
+        assertThat(ready.requiredPendingItems()).isZero();
+
+        projectManagementService.handoverSignoff(handover.getId(),
+                new HandoverSignoffRequest("CUSTOMER", "Ahmed Al-Mansoori"));
+        HandoverChecklistEntity signed = projectManagementService.handoverSignoff(handover.getId(),
+                new HandoverSignoffRequest("PM", "Project Manager"));
+        assertThat(signed.getStatus()).isEqualTo("SIGNED_OFF");
+        assertThat(signed.getCustomerSignoffName()).isEqualTo("Ahmed Al-Mansoori");
+        assertThat(signed.getPmSignoffName()).isEqualTo("Project Manager");
+
+        // Site material consumption correlation
+        SiteMaterialConsumptionEntity consumption = projectManagementService.createMaterialConsumption(
+                project.getId(),
+                new CreateMaterialConsumptionRequest(null, null, "Silicone Sealant", new BigDecimal("4.5"),
+                        "LITRES", LocalDate.now(), "Perimeter seals", "Hassan")
+        );
+        assertThat(consumption.getUnit()).isEqualTo("LITRES");
+
+        projectManagementService.createMaterialConsumption(
+                project.getId(),
+                new CreateMaterialConsumptionRequest(null, null, "Silicone Sealant", new BigDecimal("1.5"),
+                        "litres", LocalDate.now().minusDays(1), null, "Hassan")
+        );
+
+        List<MaterialConsumptionSummary> summaries = projectManagementService.materialConsumptionSummary(project.getId());
+        assertThat(summaries).hasSize(1);
+        assertThat(summaries.get(0).totalQuantity()).isEqualByComparingTo("6.0");
+        assertThat(summaries.get(0).entryCount()).isEqualTo(2);
+        assertThat(summaries.get(0).unit()).isEqualTo("LITRES");
+
+        projectManagementService.deleteMaterialConsumption(consumption.getId());
+        assertThat(projectManagementService.listMaterialConsumptions(project.getId())).hasSize(1);
     }
 
     @Test

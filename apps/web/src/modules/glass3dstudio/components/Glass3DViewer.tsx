@@ -190,6 +190,7 @@ const ParametricGlassAssembly: React.FC<ParametricAssemblyProps> = ({
           zTarget: isCurved ? 0 : item.zCenterM,
           geometries: [spacerGeom, gasGeom],
           materials: [spacerMat, gasMat],
+          label: layer.label || `${layer.layerType} (${layer.thicknessMm}mm)`,
         };
       }
 
@@ -226,6 +227,7 @@ const ParametricGlassAssembly: React.FC<ParametricAssemblyProps> = ({
           zTarget: isCurved ? 0 : item.zCenterM,
           geometries: [geom],
           materials: [mat],
+          label: layer.label || `${layer.interlayerType || 'Interlayer'} (${layer.thicknessMm}mm)`,
         };
       }
 
@@ -285,6 +287,7 @@ const ParametricGlassAssembly: React.FC<ParametricAssemblyProps> = ({
         zTarget: isCurved ? 0 : item.zCenterM,
         geometries: [geom, edgeGeom],
         materials: [mat, edgeMat],
+        label: layer.label || `${layer.glassType || 'Glass'} (${layer.thicknessMm}mm)`,
       };
     });
   }, [layout, params, wireframe, clipPlanes, isSoftwareGl]);
@@ -337,6 +340,16 @@ const ParametricGlassAssembly: React.FC<ParametricAssemblyProps> = ({
           ) : (
             <mesh geometry={item.geometries[0]} material={item.materials[0]} />
           )}
+          <Html
+            position={[0, (params.heightMm * MM_TO_M) / 2 + 0.05, 0]}
+            center
+            distanceFactor={4}
+            zIndexRange={[100, 0]}
+          >
+            <div className="px-2 py-1 rounded bg-slate-900/90 text-white text-[11px] font-medium whitespace-nowrap border border-blue-400/50 shadow-lg pointer-events-none">
+              {item.label}
+            </div>
+          </Html>
         </group>
       ))}
     </group>

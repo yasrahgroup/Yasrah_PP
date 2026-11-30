@@ -88,6 +88,7 @@ export default function RootLayout() {
             <Stack.Screen name="operations/downtime" options={{ title: 'Work Center Downtime' }} />
             <Stack.Screen name="reports" options={{ title: 'Reports & Scan Audit' }} />
             <Stack.Screen name="profile" options={{ title: 'Profile & Sync Diagnostics' }} />
+            <Stack.Screen name="survey" options={{ title: 'Site Survey & Openings' }} />
           </Stack>
         </MobilePermissionProvider>
       </QueryClientProvider>

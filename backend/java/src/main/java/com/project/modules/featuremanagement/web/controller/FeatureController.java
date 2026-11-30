@@ -1,5 +1,6 @@
 package com.project.modules.featuremanagement.web.controller;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.project.modules.featuremanagement.application.dto.FeatureDtos.*;
 import com.project.modules.featuremanagement.application.service.FeatureAccessService;
 import com.project.modules.featuremanagement.application.service.FeatureConfigurationException;
@@ -21,9 +22,11 @@ import java.util.stream.Collectors;
 public class FeatureController {
 
     private final FeatureAccessService featureAccessService;
+    private final ObjectMapper objectMapper;
 
-    public FeatureController(FeatureAccessService featureAccessService) {
+    public FeatureController(FeatureAccessService featureAccessService, ObjectMapper objectMapper) {
         this.featureAccessService = featureAccessService;
+        this.objectMapper = objectMapper;
     }
 
     @GetMapping("/features/enabled")
@@ -90,11 +93,18 @@ public class FeatureController {
             Map<String, Object> body = (Map<String, Object>) requestBody;
             List<FeatureUpdateEntry> features = List.of();
             if (body.containsKey("features")) {
-                @SuppressWarnings("unchecked")
-                Map<String, Boolean> featuresMap = (Map<String, Boolean>) body.get("features");
-                features = featuresMap.entrySet().stream()
-                        .map(e -> new FeatureUpdateEntry(e.getKey(), e.getValue(), "ACTIVE", null, null, null))
-                        .collect(Collectors.toList());
+                Object featuresObj = body.get("features");
+                if (featuresObj instanceof Map) {
+                    @SuppressWarnings("unchecked")
+                    Map<String, Boolean> featuresMap = (Map<String, Boolean>) featuresObj;
+                    features = featuresMap.entrySet().stream()
+                            .map(e -> new FeatureUpdateEntry(e.getKey(), e.getValue(), "ACTIVE", null, null, null))
+                            .collect(Collectors.toList());
+                } else if (featuresObj instanceof List) {
+                    features = ((List<?>) featuresObj).stream()
+                            .map(e -> objectMapper.convertValue(e, FeatureUpdateEntry.class))
+                            .collect(Collectors.toList());
+                }
             }
             Map<String, Object> capabilities = body.containsKey("companyCapabilities")
                 ? (Map<String, Object>) body.get("companyCapabilities")

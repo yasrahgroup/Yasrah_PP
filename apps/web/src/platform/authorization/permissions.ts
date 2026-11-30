@@ -25,7 +25,8 @@ export type ModulePermission =
   | 'glass3d:publish'
   | 'glass3d:export'
   | 'glass3d:manage-templates'
-  | 'glass3d:settings';
+  | 'glass3d:settings'
+  | 'site-survey:manage';
 
 const ALL_COMPANY_PERMISSIONS: ModulePermission[] = [
   'dashboard:view', 'organization:manage', 'crm:manage', 'sales:read', 'sales:write',
@@ -34,6 +35,7 @@ const ALL_COMPANY_PERMISSIONS: ModulePermission[] = [
   'projects:manage', 'quality:inspect', 'finance:read', 'reporting:view',
   'glass3d:view', 'glass3d:create', 'glass3d:edit', 'glass3d:upload', 'glass3d:approve',
   'glass3d:publish', 'glass3d:export', 'glass3d:manage-templates', 'glass3d:settings',
+  'site-survey:manage',
 ];
 
 export const ROLE_PERMISSION_MAP: Record<string, ModulePermission[]> = {
@@ -49,9 +51,9 @@ export const ROLE_PERMISSION_MAP: Record<string, ModulePermission[]> = {
   DEPARTMENT_MANAGER: ALL_COMPANY_PERMISSIONS,
   SUPERVISOR: ['dashboard:view', 'production:execute', 'production:cutting', 'production:grinding', 'production:tempering', 'production:assembly', 'inventory:read', 'quality:inspect'],
   EXECUTIVE: ['dashboard:view', 'crm:manage', 'sales:read', 'sales:write', 'reporting:view', 'glass3d:view', 'glass3d:export'],
-  SALES_MANAGER: ['dashboard:view', 'crm:manage', 'sales:read', 'sales:write', 'reporting:view', 'glass3d:view', 'glass3d:create', 'glass3d:edit', 'glass3d:export'],
-  SALES_EXECUTIVE: ['dashboard:view', 'crm:manage', 'sales:read', 'sales:write', 'glass3d:view', 'glass3d:create', 'glass3d:edit', 'glass3d:export'],
-  ESTIMATOR: ['dashboard:view', 'glass-engineering:manage', 'sales:read', 'glass3d:view', 'glass3d:create', 'glass3d:edit', 'glass3d:export'],
+  SALES_MANAGER: ['dashboard:view', 'crm:manage', 'sales:read', 'sales:write', 'reporting:view', 'glass3d:view', 'glass3d:create', 'glass3d:edit', 'glass3d:export', 'site-survey:manage'],
+  SALES_EXECUTIVE: ['dashboard:view', 'crm:manage', 'sales:read', 'sales:write', 'glass3d:view', 'glass3d:create', 'glass3d:edit', 'glass3d:export', 'site-survey:manage'],
+  ESTIMATOR: ['dashboard:view', 'glass-engineering:manage', 'sales:read', 'glass3d:view', 'glass3d:create', 'glass3d:edit', 'glass3d:export', 'site-survey:manage'],
   PROCUREMENT_MANAGER: ['dashboard:view', 'procurement:manage', 'inventory:read', 'reporting:view'],
   STORE_MANAGER: ['dashboard:view', 'inventory:read', 'inventory:write'],
   PRODUCTION_MANAGER: [

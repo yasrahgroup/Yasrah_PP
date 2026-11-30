@@ -71,7 +71,7 @@ app:
   refresh-token-days: ${REFRESH_TOKEN_DAYS:7}
   plant-timezone: ${PLANT_TIMEZONE:Asia/Dubai}
   frontend-origin: ${FRONTEND_ORIGIN:https://yasrah-glass.com}
-  allowed-origins: ${ALLOWED_ORIGINS:https://yasrah-glass.com,https://www.yasrah-glass.com,https://admin.yasrah-glass.com}
+  allowed-origins: ${ALLOWED_ORIGINS:https://yasrah-glass.com,https://www.yasrah-glass.com,https://admin.yasrah-glass.com,http://localhost:3000,http://localhost:5173}
   qr-base-url: ${QR_BASE_URL:https://yasrah-glass.com/scan}
   qr-token-ttl-hours: ${QR_TOKEN_TTL_HOURS:24}
   expo-push-url: ${EXPO_PUSH_URL:https://exp.host/--/api/v2/push/send}

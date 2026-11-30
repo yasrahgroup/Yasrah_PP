@@ -180,6 +180,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/glass3d/models/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getModelById"];
+        put: operations["updateModel"];
+        post?: never;
+        delete: operations["deleteModel"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/glass3d/configurations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getConfigurationById"];
+        put: operations["updateConfiguration"];
+        post?: never;
+        delete: operations["deleteConfiguration"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/glass3d/categories/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getCategoryById"];
+        put: operations["updateCategory"];
+        post?: never;
+        delete: operations["deleteCategory"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workflows/{id}/actions": {
         parameters: {
             query?: never;
@@ -756,6 +804,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{projectId}/material-consumption": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listMaterialConsumptions"];
+        put?: never;
+        post: operations["createMaterialConsumption"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectId}/handovers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listHandovers_1"];
+        put?: never;
+        post: operations["createHandover_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/teams": {
         parameters: {
             query?: never;
@@ -766,6 +846,102 @@ export interface paths {
         get: operations["listTeams"];
         put?: never;
         post: operations["createTeam"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/teams/{teamId}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listTeamMembers"];
+        put?: never;
+        post: operations["createTeamMember"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/snags/{snagId}/transition": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["transitionSnag"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/snags/{snagId}/signoff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["snagCustomerSignoff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/snags/{snagId}/photos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["addSnagPhoto"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/handovers/{checklistId}/signoff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["handoverSignoff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/handovers/{checklistId}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["addHandoverItem"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2028,6 +2204,118 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/glass3d/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getAllModels"];
+        put?: never;
+        post: operations["createModel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/glass3d/models/{id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["publishModel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/glass3d/models/{id}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["downloadModelFile"];
+        put?: never;
+        post: operations["uploadModelFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/glass3d/configurations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getAllConfigurations"];
+        put?: never;
+        post: operations["createConfiguration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/glass3d/configurations/{id}/clone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["cloneConfiguration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/glass3d/configurations/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["approveConfiguration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/glass3d/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getAllCategories"];
+        put?: never;
+        post: operations["createCategory"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/work-centers/downtime/{id}/end": {
         parameters: {
             query?: never;
@@ -2124,6 +2412,22 @@ export interface paths {
         patch: operations["updateDetails"];
         trace?: never;
     };
+    "/api/v1/projects/team-members/{memberId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["updateTeamMember"];
+        trace?: never;
+    };
     "/api/v1/projects/tasks/{taskId}": {
         parameters: {
             query?: never;
@@ -2147,13 +2451,45 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["getSnag"];
         put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
         patch: operations["updateSnag"];
+        trace?: never;
+    };
+    "/api/v1/projects/handovers/{checklistId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getHandover"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["updateHandover"];
+        trace?: never;
+    };
+    "/api/v1/projects/handover-items/{itemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["updateHandoverItem"];
         trace?: never;
     };
     "/api/v1/procurement/returns/{id}/status": {
@@ -2823,6 +3159,38 @@ export interface paths {
         put?: never;
         post?: never;
         delete: operations["delete_3"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectId}/material-consumption/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["materialConsumptionSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/team-members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listAllTeamMembers"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -3693,6 +4061,198 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/glass3d/models/{id}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getModelVersions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/glass3d/models/product/{productId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getModelsByProduct"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/glass3d/models/category/{categoryId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getModelsByCategory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/glass3d/export/model/{id}/glb": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["exportModelAsGlb"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/glass3d/export/configuration/{id}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["generateTechnicalReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/glass3d/export/configuration/{id}/json": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["exportConfigurationAsJson"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/glass3d/export/configuration/{id}/glb": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["exportConfigurationAsGlb"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/glass3d/export/configuration/{id}/csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["exportConfigurationAsCsv"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/glass3d/configurations/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getTemplates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/glass3d/configurations/sales-order/{salesOrderId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getConfigurationsBySalesOrder"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/glass3d/configurations/quotation/{quotationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getConfigurationsByQuotation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/glass3d/configurations/customer/{customerId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getConfigurationsByCustomer"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/": {
         parameters: {
             query?: never;
@@ -3704,6 +4264,22 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/material-consumption/{consumptionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["deleteMaterialConsumption"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3940,25 +4516,6 @@ export interface components {
             enabled?: boolean;
             reason?: string;
         };
-        FeatureUpdateEntry: {
-            feature_key?: string;
-            enabled?: boolean;
-            availability_status?: string;
-            config?: {
-                [key: string]: Record<string, never>;
-            };
-            /** Format: date-time */
-            effective_from?: string;
-            /** Format: date-time */
-            effective_until?: string;
-        };
-        UpdateCompanyFeaturesRequest: {
-            features?: components["schemas"]["FeatureUpdateEntry"][];
-            company_capabilities?: {
-                [key: string]: Record<string, never>;
-            };
-            reason?: string;
-        };
         EffectiveFeatureItem: {
             feature_key?: string;
             name?: string;
@@ -4080,6 +4637,124 @@ export interface components {
             permissions?: string[];
             /** Format: date-time */
             created_at?: string;
+        };
+        Glass3dModelDto: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            company_id?: string;
+            /** Format: uuid */
+            category_id?: string;
+            /** Format: uuid */
+            product_id?: string;
+            code?: string;
+            name?: string;
+            description?: string;
+            model_file_path?: string;
+            /** Format: int64 */
+            model_file_size?: number;
+            model_format?: string;
+            thumbnail_path?: string;
+            preview_image_path?: string;
+            /** Format: int32 */
+            version?: number;
+            status?: string;
+            is_template?: boolean;
+            metadata?: string;
+            tags?: string[];
+            active?: boolean;
+            /** Format: date-time */
+            created_at?: string;
+            /** Format: date-time */
+            updated_at?: string;
+            /** Format: uuid */
+            created_by?: string;
+            /** Format: date-time */
+            published_at?: string;
+        };
+        Glass3dConfigurationDto: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            company_id?: string;
+            /** Format: uuid */
+            model_id?: string;
+            /** Format: uuid */
+            product_id?: string;
+            /** Format: uuid */
+            quotation_id?: string;
+            /** Format: uuid */
+            sales_order_id?: string;
+            /** Format: uuid */
+            customer_id?: string;
+            code?: string;
+            name?: string;
+            description?: string;
+            glass_type?: string;
+            width_mm?: number;
+            height_mm?: number;
+            thickness_mm?: number;
+            /** Format: int32 */
+            num_layers?: number;
+            color_hex?: string;
+            transparency?: number;
+            shape?: string;
+            corner_radius_mm?: number;
+            edge_type?: string;
+            surface_treatment?: string;
+            interlayer_type?: string;
+            spacer_thickness_mm?: number;
+            custom_properties?: string;
+            is_template?: boolean;
+            status?: string;
+            /** Format: date-time */
+            created_at?: string;
+            /** Format: date-time */
+            updated_at?: string;
+            /** Format: uuid */
+            created_by?: string;
+            /** Format: uuid */
+            approved_by?: string;
+            /** Format: date-time */
+            approved_at?: string;
+            layers?: components["schemas"]["Glass3dLayerDto"][];
+        };
+        Glass3dLayerDto: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            configuration_id?: string;
+            /** Format: int32 */
+            layer_sequence?: number;
+            layer_type?: string;
+            /** Format: uuid */
+            material_id?: string;
+            thickness_mm?: number;
+            glass_type?: string;
+            color_hex?: string;
+            transparency?: number;
+            properties?: string;
+            /** Format: date-time */
+            created_at?: string;
+        };
+        Glass3dCategoryDto: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            company_id?: string;
+            code?: string;
+            name?: string;
+            description?: string;
+            icon?: string;
+            /** Format: int32 */
+            sort_order?: number;
+            active?: boolean;
+            /** Format: date-time */
+            created_at?: string;
+            /** Format: date-time */
+            updated_at?: string;
+            /** Format: uuid */
+            created_by?: string;
         };
         WorkflowActionRequest: {
             action_type?: string;
@@ -4409,6 +5084,10 @@ export interface components {
             /** Format: int32 */
             quantity?: number;
             unit_price: number;
+            /** Format: uuid */
+            glass3d_configuration_id?: string;
+            /** Format: uuid */
+            glass3d_model_id?: string;
         };
         QuotationDetailResponse: {
             quotation?: components["schemas"]["QuotationEntity"];
@@ -4473,6 +5152,10 @@ export interface components {
             quantity?: number;
             unit_price?: number;
             line_total?: number;
+            /** Format: uuid */
+            glass3d_configuration_id?: string;
+            /** Format: uuid */
+            glass3d_model_id?: string;
         };
         AcceptQuotationRequest: {
             customer_po_number?: string;
@@ -4851,6 +5534,9 @@ export interface components {
             severity?: string;
             /** Format: uuid */
             assigned_team_id?: string;
+            assigned_to?: string;
+            /** Format: date */
+            due_date?: string;
             reported_by?: string;
         };
         ProjectSnagEntity: {
@@ -4867,10 +5553,88 @@ export interface components {
             status?: string;
             /** Format: uuid */
             assigned_team_id?: string;
+            assigned_to?: string;
+            /** Format: date */
+            due_date?: string;
             reported_by?: string;
             resolution_notes?: string;
             /** Format: date-time */
             resolved_at?: string;
+            verified_by?: string;
+            /** Format: date-time */
+            verified_at?: string;
+            /** Format: date-time */
+            closed_at?: string;
+            customer_signoff_by?: string;
+            /** Format: date-time */
+            customer_signoff_at?: string;
+            /** Format: int32 */
+            reopened_count?: number;
+            /** Format: date-time */
+            created_at?: string;
+            /** Format: date-time */
+            updated_at?: string;
+        };
+        CreateMaterialConsumptionRequest: {
+            /** Format: uuid */
+            task_id?: string;
+            /** Format: uuid */
+            raw_material_id?: string;
+            material_name?: string;
+            quantity?: number;
+            unit?: string;
+            /** Format: date */
+            consumption_date?: string;
+            notes?: string;
+            recorded_by?: string;
+        };
+        SiteMaterialConsumptionEntity: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            tenant_id?: string;
+            /** Format: uuid */
+            project_id?: string;
+            /** Format: uuid */
+            task_id?: string;
+            /** Format: uuid */
+            raw_material_id?: string;
+            material_name?: string;
+            quantity?: number;
+            unit?: string;
+            /** Format: date */
+            consumption_date?: string;
+            notes?: string;
+            recorded_by?: string;
+            /** Format: date-time */
+            created_at?: string;
+        };
+        CreateHandoverRequest: {
+            title?: string;
+            /** Format: date */
+            handover_date?: string;
+            notes?: string;
+            seed_default_items?: boolean;
+        };
+        HandoverChecklistEntity: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            tenant_id?: string;
+            /** Format: uuid */
+            project_id?: string;
+            checklist_no?: string;
+            title?: string;
+            status?: string;
+            /** Format: date */
+            handover_date?: string;
+            customer_signoff_name?: string;
+            /** Format: date-time */
+            customer_signoff_at?: string;
+            pm_signoff_name?: string;
+            /** Format: date-time */
+            pm_signoff_at?: string;
+            notes?: string;
             /** Format: date-time */
             created_at?: string;
             /** Format: date-time */
@@ -4896,6 +5660,85 @@ export interface components {
             /** Format: int32 */
             member_count?: number;
             active?: boolean;
+            /** Format: date-time */
+            created_at?: string;
+        };
+        CreateTeamMemberRequest: {
+            full_name?: string;
+            role?: string;
+            phone?: string;
+            email?: string;
+        };
+        InstallationTeamMemberEntity: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            tenant_id?: string;
+            /** Format: uuid */
+            team_id?: string;
+            full_name?: string;
+            role?: string;
+            phone?: string;
+            email?: string;
+            active?: boolean;
+            /** Format: date-time */
+            created_at?: string;
+            /** Format: date-time */
+            updated_at?: string;
+        };
+        SnagSignoffRequest: {
+            signoff_by?: string;
+            notes?: string;
+        };
+        AddSnagPhotoRequest: {
+            photo_url?: string;
+            caption?: string;
+            photo_type?: string;
+            uploaded_by?: string;
+        };
+        ProjectSnagPhotoEntity: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            tenant_id?: string;
+            /** Format: uuid */
+            snag_id?: string;
+            photo_url?: string;
+            caption?: string;
+            photo_type?: string;
+            uploaded_by?: string;
+            /** Format: date-time */
+            created_at?: string;
+        };
+        HandoverSignoffRequest: {
+            signoff_type?: string;
+            signoff_name?: string;
+        };
+        CreateHandoverItemRequest: {
+            category?: string;
+            item_name?: string;
+            description?: string;
+            required?: boolean;
+            /** Format: int32 */
+            sort_order?: number;
+        };
+        HandoverChecklistItemEntity: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            tenant_id?: string;
+            /** Format: uuid */
+            checklist_id?: string;
+            category?: string;
+            item_name?: string;
+            description?: string;
+            required?: boolean;
+            status?: string;
+            completed_by?: string;
+            /** Format: date-time */
+            completed_at?: string;
+            /** Format: int32 */
+            sort_order?: number;
             /** Format: date-time */
             created_at?: string;
         };
@@ -6648,6 +7491,13 @@ export interface components {
             /** Format: date-time */
             created_at?: string;
         };
+        UpdateTeamMemberRequest: {
+            full_name?: string;
+            role?: string;
+            phone?: string;
+            email?: string;
+            active?: boolean;
+        };
         UpdateTaskRequest: {
             /** Format: uuid */
             team_id?: string;
@@ -6662,7 +7512,25 @@ export interface components {
             status?: string;
             /** Format: uuid */
             assigned_team_id?: string;
+            assigned_to?: string;
+            /** Format: date */
+            due_date?: string;
             resolution_notes?: string;
+        };
+        UpdateHandoverRequest: {
+            title?: string;
+            status?: string;
+            /** Format: date */
+            handover_date?: string;
+            notes?: string;
+        };
+        UpdateHandoverItemRequest: {
+            status?: string;
+            completed_by?: string;
+            category?: string;
+            item_name?: string;
+            description?: string;
+            required?: boolean;
         };
         GlobalUserView: {
             /** Format: uuid */
@@ -6998,6 +7866,27 @@ export interface components {
             reorder_needed?: boolean;
             stock_entries?: components["schemas"]["RawMaterialStockResponse"][];
         };
+        MaterialConsumptionSummary: {
+            material_name?: string;
+            unit?: string;
+            total_quantity?: number;
+            /** Format: int64 */
+            entry_count?: number;
+        };
+        SnagDetailView: {
+            snag?: components["schemas"]["ProjectSnagEntity"];
+            photos?: components["schemas"]["ProjectSnagPhotoEntity"][];
+        };
+        HandoverDetailView: {
+            checklist?: components["schemas"]["HandoverChecklistEntity"];
+            items?: components["schemas"]["HandoverChecklistItemEntity"][];
+            /** Format: int32 */
+            total_items?: number;
+            /** Format: int32 */
+            completed_items?: number;
+            /** Format: int32 */
+            required_pending_items?: number;
+        };
         GlobalUserPage: {
             items?: components["schemas"]["GlobalUserView"][];
             /** Format: int64 */
@@ -7214,6 +8103,22 @@ export interface components {
             communications?: Record<string, never>[];
             documents?: Record<string, never>[];
         };
+        Glass3dModelVersionDto: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            model_id?: string;
+            /** Format: int32 */
+            version_number?: number;
+            file_path?: string;
+            /** Format: int64 */
+            file_size?: number;
+            change_notes?: string;
+            /** Format: date-time */
+            created_at?: string;
+            /** Format: uuid */
+            created_by?: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -7426,7 +8331,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["UpdateCompanyFeaturesRequest"];
+                "application/json": Record<string, never>;
             };
         };
         responses: {
@@ -7672,6 +8577,210 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["RbacRoleView"];
                 };
+            };
+        };
+    };
+    getModelById: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Glass3dModelDto"];
+                };
+            };
+        };
+    };
+    updateModel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Glass3dModelDto"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Glass3dModelDto"];
+                };
+            };
+        };
+    };
+    deleteModel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getConfigurationById: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Glass3dConfigurationDto"];
+                };
+            };
+        };
+    };
+    updateConfiguration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Glass3dConfigurationDto"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Glass3dConfigurationDto"];
+                };
+            };
+        };
+    };
+    deleteConfiguration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getCategoryById: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Glass3dCategoryDto"];
+                };
+            };
+        };
+    };
+    updateCategory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Glass3dCategoryDto"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Glass3dCategoryDto"];
+                };
+            };
+        };
+    };
+    deleteCategory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -8849,6 +9958,102 @@ export interface operations {
             };
         };
     };
+    listMaterialConsumptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SiteMaterialConsumptionEntity"][];
+                };
+            };
+        };
+    };
+    createMaterialConsumption: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateMaterialConsumptionRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SiteMaterialConsumptionEntity"];
+                };
+            };
+        };
+    };
+    listHandovers_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["HandoverChecklistEntity"][];
+                };
+            };
+        };
+    };
+    createHandover_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateHandoverRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["HandoverChecklistEntity"];
+                };
+            };
+        };
+    };
     listTeams: {
         parameters: {
             query?: never;
@@ -8889,6 +10094,183 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["InstallationTeamEntity"];
+                };
+            };
+        };
+    };
+    listTeamMembers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                teamId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["InstallationTeamMemberEntity"][];
+                };
+            };
+        };
+    };
+    createTeamMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                teamId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateTeamMemberRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["InstallationTeamMemberEntity"];
+                };
+            };
+        };
+    };
+    transitionSnag: {
+        parameters: {
+            query: {
+                action: string;
+                actor?: string;
+            };
+            header?: never;
+            path: {
+                snagId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ProjectSnagEntity"];
+                };
+            };
+        };
+    };
+    snagCustomerSignoff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                snagId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SnagSignoffRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ProjectSnagEntity"];
+                };
+            };
+        };
+    };
+    addSnagPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                snagId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddSnagPhotoRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ProjectSnagPhotoEntity"];
+                };
+            };
+        };
+    };
+    handoverSignoff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                checklistId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HandoverSignoffRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["HandoverChecklistEntity"];
+                };
+            };
+        };
+    };
+    addHandoverItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                checklistId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateHandoverItemRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["HandoverChecklistItemEntity"];
                 };
             };
         };
@@ -11571,6 +12953,261 @@ export interface operations {
             };
         };
     };
+    getAllModels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Glass3dModelDto"][];
+                };
+            };
+        };
+    };
+    createModel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Glass3dModelDto"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Glass3dModelDto"];
+                };
+            };
+        };
+    };
+    publishModel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Glass3dModelDto"];
+                };
+            };
+        };
+    };
+    downloadModelFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    uploadModelFile: {
+        parameters: {
+            query?: {
+                changeNotes?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                    /** Format: binary */
+                    thumbnail?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Glass3dModelDto"];
+                };
+            };
+        };
+    };
+    getAllConfigurations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Glass3dConfigurationDto"][];
+                };
+            };
+        };
+    };
+    createConfiguration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Glass3dConfigurationDto"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Glass3dConfigurationDto"];
+                };
+            };
+        };
+    };
+    cloneConfiguration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Glass3dConfigurationDto"];
+                };
+            };
+        };
+    };
+    approveConfiguration: {
+        parameters: {
+            query?: {
+                notes?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Glass3dConfigurationDto"];
+                };
+            };
+        };
+    };
+    getAllCategories: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Glass3dCategoryDto"][];
+                };
+            };
+        };
+    };
+    createCategory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Glass3dCategoryDto"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Glass3dCategoryDto"];
+                };
+            };
+        };
+    };
     endDowntime: {
         parameters: {
             query?: never;
@@ -11831,6 +13468,32 @@ export interface operations {
             };
         };
     };
+    updateTeamMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memberId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateTeamMemberRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["InstallationTeamMemberEntity"];
+                };
+            };
+        };
+    };
     updateTask: {
         parameters: {
             query?: never;
@@ -11857,6 +13520,28 @@ export interface operations {
             };
         };
     };
+    getSnag: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                snagId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SnagDetailView"];
+                };
+            };
+        };
+    };
     updateSnag: {
         parameters: {
             query?: never;
@@ -11879,6 +13564,80 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ProjectSnagEntity"];
+                };
+            };
+        };
+    };
+    getHandover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                checklistId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["HandoverDetailView"];
+                };
+            };
+        };
+    };
+    updateHandover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                checklistId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateHandoverRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["HandoverChecklistEntity"];
+                };
+            };
+        };
+    };
+    updateHandoverItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateHandoverItemRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["HandoverChecklistItemEntity"];
                 };
             };
         };
@@ -12900,6 +14659,48 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    materialConsumptionSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MaterialConsumptionSummary"][];
+                };
+            };
+        };
+    };
+    listAllTeamMembers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["InstallationTeamMemberEntity"][];
+                };
             };
         };
     };
@@ -14135,6 +15936,268 @@ export interface operations {
             };
         };
     };
+    getModelVersions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Glass3dModelVersionDto"][];
+                };
+            };
+        };
+    };
+    getModelsByProduct: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                productId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Glass3dModelDto"][];
+                };
+            };
+        };
+    };
+    getModelsByCategory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                categoryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Glass3dModelDto"][];
+                };
+            };
+        };
+    };
+    exportModelAsGlb: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    generateTechnicalReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    exportConfigurationAsJson: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    exportConfigurationAsGlb: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    exportConfigurationAsCsv: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    getTemplates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Glass3dConfigurationDto"][];
+                };
+            };
+        };
+    };
+    getConfigurationsBySalesOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                salesOrderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Glass3dConfigurationDto"][];
+                };
+            };
+        };
+    };
+    getConfigurationsByQuotation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                quotationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Glass3dConfigurationDto"][];
+                };
+            };
+        };
+    };
+    getConfigurationsByCustomer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Glass3dConfigurationDto"][];
+                };
+            };
+        };
+    };
     root: {
         parameters: {
             query?: never;
@@ -14154,6 +16217,26 @@ export interface operations {
                         [key: string]: Record<string, never>;
                     };
                 };
+            };
+        };
+    };
+    deleteMaterialConsumption: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                consumptionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
