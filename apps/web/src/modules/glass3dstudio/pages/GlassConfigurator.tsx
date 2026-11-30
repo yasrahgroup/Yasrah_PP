@@ -1,316 +1,940 @@
-import { useState } from 'react';
-import type { Glass3dConfiguration } from '../types';
+import React, { useMemo, useRef, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  CheckCircle2,
+  Copy,
+  Download,
+  FileSpreadsheet,
+  FileText,
+  Image as ImageIcon,
+  Lock,
+  Save,
+} from 'lucide-react';
+import { customersApi, productsApi, salesApi } from '@/shared/api/endpoints';
+import { glass3dApi } from '../api';
+import { Glass3DViewer, type Glass3DViewerHandle } from '../components/Glass3DViewer';
+import { buildDefaultLayersForConfig } from '../engine/glassGeometry';
+import { calculateOpticalThermalMetrics } from '../engine/glassOptics';
+import { downloadBlobFile } from '../engine/glbExporter';
+import type {
+  EdgeType,
+  GasFillType,
+  Glass3dConfiguration,
+  GlassShape,
+  GlassType,
+  InterlayerType,
+  MeasurementUnit,
+  SpacerMaterial,
+  SurfaceTreatment,
+  ViewerMode,
+} from '../types';
 
-export default function GlassConfigurator() {
-  const [configuration, setConfiguration] = useState<Partial<Glass3dConfiguration>>({
-    name: 'Custom Configuration',
-    glassType: 'DOUBLE_GLAZED',
-    widthMm: 1200,
-    heightMm: 1500,
-    thicknessMm: 24,
-    numLayers: 2,
-    status: 'DRAFT',
-  });
+export const GlassConfigurator: React.FC = () => {
+  const queryClient = useQueryClient();
+  const viewerRef = useRef<Glass3DViewerHandle>(null);
+
+  const [selectedConfigId, setSelectedConfigId] = useState<string | null>(null);
+  const [configStatus, setConfigStatus] = useState<'DRAFT' | 'APPROVED' | 'ARCHIVED'>('DRAFT');
+  const [code, setCode] = useState(`CFG-${Date.now().toString().slice(-5)}`);
+  const [name, setName] = useState('Commercial Double-Glazed Facade Panel');
+  const [description, setDescription] = useState('');
+  const [glassType, setGlassType] = useState<GlassType>('DOUBLE_GLAZED');
+  const [widthMm, setWidthMm] = useState(1200);
+  const [heightMm, setHeightMm] = useState(1800);
+  const [thicknessMm, setThicknessMm] = useState(12);
+  const [shape, setShape] = useState<GlassShape>('RECTANGULAR');
+  const [cornerRadiusMm, setCornerRadiusMm] = useState(0);
+  const [edgeType, setEdgeType] = useState<EdgeType>('POLISHED');
+  const [surfaceTreatment, setSurfaceTreatment] = useState<SurfaceTreatment>('NONE');
+  const [interlayerType, setInterlayerType] = useState<InterlayerType>('PVB');
+  const [spacerThicknessMm, setSpacerThicknessMm] = useState(12);
+  const [spacerMaterial, setSpacerMaterial] = useState<SpacerMaterial>('ALUMINUM');
+  const [gasFill, setGasFill] = useState<GasFillType>('ARGON');
+  const [colorHex, setColorHex] = useState('#cce7f2');
+  const [transparency, setTransparency] = useState(0.86);
+  const [unit, setUnit] = useState<MeasurementUnit>('mm');
+  const [viewMode, setViewMode] = useState<ViewerMode>('assembled');
+
+  // ERP Associations (wired to real ERP APIs)
+  const [productId, setProductId] = useState('');
+  const [quotationId, setQuotationId] = useState('');
+  const [customerId, setCustomerId] = useState('');
 
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
+  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(
+    null
+  );
 
-  const validateConfiguration = () => {
+  // Fetch saved configurations and live ERP reference lists
+  const { data: configurations = [] } = useQuery({
+    queryKey: ['glass3d-configurations'],
+    queryFn: () => glass3dApi.getConfigurations(),
+    retry: false,
+  });
+
+  const { data: products = [] } = useQuery({
+    queryKey: ['erp-products-picker'],
+    queryFn: () => productsApi.list(),
+    retry: false,
+  });
+
+  const { data: customers = [] } = useQuery({
+    queryKey: ['erp-customers-picker'],
+    queryFn: () => customersApi.list(),
+    retry: false,
+  });
+
+  const { data: quotations = [] } = useQuery({
+    queryKey: ['erp-quotations-picker'],
+    queryFn: () => salesApi.listQuotations(),
+    retry: false,
+  });
+
+  const isApproved = configStatus === 'APPROVED';
+
+  const engineeringParams = useMemo(
+    () => ({
+      widthMm,
+      heightMm,
+      thicknessMm,
+      glassType,
+      shape,
+      cornerRadiusMm,
+      edgeType,
+      surfaceTreatment,
+      interlayerType,
+      spacerThicknessMm,
+      spacerMaterial,
+      gasFill,
+      colorHex,
+      transparency,
+    }),
+    [
+      widthMm,
+      heightMm,
+      thicknessMm,
+      glassType,
+      shape,
+      cornerRadiusMm,
+      edgeType,
+      surfaceTreatment,
+      interlayerType,
+      spacerThicknessMm,
+      spacerMaterial,
+      gasFill,
+      colorHex,
+      transparency,
+    ]
+  );
+
+  const resolvedLayers = useMemo(
+    () => buildDefaultLayersForConfig(engineeringParams),
+    [engineeringParams]
+  );
+
+  const metrics = useMemo(
+    () => calculateOpticalThermalMetrics(engineeringParams, resolvedLayers),
+    [engineeringParams, resolvedLayers]
+  );
+
+  const validate = (): boolean => {
     const errors: string[] = [];
-    
-    if (!configuration.widthMm || configuration.widthMm < 100) {
-      errors.push('Width must be at least 100mm');
+    if (!name.trim()) errors.push('Configuration name is required.');
+    if (!code.trim()) errors.push('Configuration code is required.');
+    if (widthMm < 150 || widthMm > 6000) errors.push('Width must be between 150 mm and 6000 mm.');
+    if (heightMm < 150 || heightMm > 6000) errors.push('Height must be between 150 mm and 6000 mm.');
+    if (thicknessMm < 3 || thicknessMm > 60) errors.push('Thickness must be between 3 mm and 60 mm.');
+    if (cornerRadiusMm < 0 || cornerRadiusMm > Math.min(widthMm, heightMm) / 2) {
+      errors.push('Corner radius cannot exceed half the smallest dimension.');
     }
-    if (!configuration.heightMm || configuration.heightMm < 100) {
-      errors.push('Height must be at least 100mm');
-    }
-    if (!configuration.thicknessMm || configuration.thicknessMm < 3) {
-      errors.push('Thickness must be at least 3mm');
-    }
-    if (configuration.widthMm && configuration.widthMm > 6000) {
-      errors.push('Width cannot exceed 6000mm');
-    }
-    if (configuration.heightMm && configuration.heightMm > 6000) {
-      errors.push('Height cannot exceed 6000mm');
-    }
-
     setValidationErrors(errors);
     return errors.length === 0;
   };
 
-  const handleSave = () => {
-    if (validateConfiguration()) {
-      // Save logic here
-      console.log('Saving configuration:', configuration);
+  const buildPayload = (isTemplate: boolean): Partial<Glass3dConfiguration> => ({
+    code: code.trim(),
+    name: name.trim(),
+    description: description.trim() || undefined,
+    glassType,
+    widthMm,
+    heightMm,
+    thicknessMm: metrics.totalThicknessMm,
+    numLayers: resolvedLayers.length,
+    colorHex,
+    transparency,
+    shape,
+    cornerRadiusMm,
+    edgeType,
+    surfaceTreatment,
+    interlayerType,
+    spacerThicknessMm,
+    productId: productId || undefined,
+    quotationId: quotationId || undefined,
+    customerId: customerId || undefined,
+    isTemplate,
+    customProperties: JSON.stringify({ spacerMaterial, gasFill, unit }),
+    layers: resolvedLayers.map((l) => ({
+      layerSequence: l.layerSequence,
+      layerType: l.layerType,
+      thicknessMm: l.thicknessMm,
+      glassType: l.glassType,
+      colorHex: l.colorHex,
+      transparency: l.transparency,
+      properties: JSON.stringify({
+        label: l.label,
+        spacerMaterial: l.spacerMaterial,
+        gasFill: l.gasFill,
+        interlayerType: l.interlayerType,
+      }),
+    })),
+  });
+
+  const saveMutation = useMutation({
+    mutationFn: async (isTemplate: boolean) => {
+      const payload = buildPayload(isTemplate);
+      if (selectedConfigId && !isTemplate && !isApproved) {
+        return glass3dApi.updateConfiguration(selectedConfigId, payload);
+      }
+      return glass3dApi.createConfiguration(payload);
+    },
+    onSuccess: (saved, isTemplate) => {
+      setSelectedConfigId(saved.id);
+      setConfigStatus(saved.status);
+      setCode(saved.code);
+      queryClient.invalidateQueries({ queryKey: ['glass3d-configurations'] });
+      setFeedback({
+        type: 'success',
+        message: isTemplate
+          ? `Template "${saved.name}" saved.`
+          : `Configuration "${saved.name}" (${saved.code}) saved to database.`,
+      });
+    },
+    onError: (err: unknown) => {
+      const detail =
+        (err as { response?: { data?: { detail?: string; message?: string } } })?.response?.data
+          ?.detail ||
+        (err as Error)?.message ||
+        'Failed to save configuration.';
+      setFeedback({ type: 'error', message: detail });
+    },
+  });
+
+  const approveMutation = useMutation({
+    mutationFn: async () => {
+      let id = selectedConfigId;
+      if (!id) {
+        const created = await glass3dApi.createConfiguration(buildPayload(false));
+        id = created.id;
+      }
+      return glass3dApi.approveConfiguration(id, 'Approved from Glass 3D Configurator');
+    },
+    onSuccess: (approved) => {
+      setSelectedConfigId(approved.id);
+      setConfigStatus(approved.status);
+      queryClient.invalidateQueries({ queryKey: ['glass3d-configurations'] });
+      setFeedback({
+        type: 'success',
+        message: `Configuration "${approved.code}" is now APPROVED and locked as immutable.`,
+      });
+    },
+    onError: (err: unknown) => {
+      const detail =
+        (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail ||
+        (err as Error)?.message ||
+        'Approval failed.';
+      setFeedback({ type: 'error', message: detail });
+    },
+  });
+
+  const cloneMutation = useMutation({
+    mutationFn: async () => {
+      if (!selectedConfigId) throw new Error('Select a saved configuration to clone.');
+      return glass3dApi.cloneConfiguration(selectedConfigId);
+    },
+    onSuccess: (cloned) => {
+      loadConfiguration(cloned);
+      queryClient.invalidateQueries({ queryKey: ['glass3d-configurations'] });
+      setFeedback({
+        type: 'success',
+        message: `Created editable draft revision "${cloned.code}".`,
+      });
+    },
+    onError: (err: unknown) => {
+      setFeedback({
+        type: 'error',
+        message: err instanceof Error ? err.message : 'Failed to clone configuration.',
+      });
+    },
+  });
+
+  const loadConfiguration = (cfg: Glass3dConfiguration) => {
+    setSelectedConfigId(cfg.id);
+    setConfigStatus(cfg.status);
+    setCode(cfg.code);
+    setName(cfg.name);
+    setDescription(cfg.description || '');
+    if (cfg.glassType) setGlassType(cfg.glassType as GlassType);
+    if (cfg.widthMm) setWidthMm(Number(cfg.widthMm));
+    if (cfg.heightMm) setHeightMm(Number(cfg.heightMm));
+    if (cfg.thicknessMm) setThicknessMm(Number(cfg.thicknessMm));
+    if (cfg.shape) setShape(cfg.shape);
+    setCornerRadiusMm(Number(cfg.cornerRadiusMm || 0));
+    if (cfg.edgeType) setEdgeType(cfg.edgeType as EdgeType);
+    if (cfg.surfaceTreatment) setSurfaceTreatment(cfg.surfaceTreatment as SurfaceTreatment);
+    if (cfg.interlayerType) setInterlayerType(cfg.interlayerType as InterlayerType);
+    if (cfg.spacerThicknessMm) setSpacerThicknessMm(Number(cfg.spacerThicknessMm));
+    if (cfg.colorHex) setColorHex(cfg.colorHex);
+    if (cfg.transparency != null) setTransparency(Number(cfg.transparency));
+    setProductId(cfg.productId || '');
+    setQuotationId(cfg.quotationId || '');
+    setCustomerId(cfg.customerId || '');
+  };
+
+  const handleSave = (isTemplate = false) => {
+    if (!validate()) return;
+    saveMutation.mutate(isTemplate);
+  };
+
+  const handleExportPdf = async () => {
+    try {
+      let id = selectedConfigId;
+      if (!id) {
+        if (!validate()) return;
+        const created = await glass3dApi.createConfiguration(buildPayload(false));
+        setSelectedConfigId(created.id);
+        id = created.id;
+      }
+      const blob = await glass3dApi.generateTechnicalReport(id);
+      downloadBlobFile(blob, `glass3d-report-${code || id}.pdf`);
+      setFeedback({ type: 'success', message: 'Downloaded engineering specification PDF report.' });
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        message: err instanceof Error ? err.message : 'Failed to generate PDF report.',
+      });
     }
   };
 
+  const handleExportGlb = async () => {
+    try {
+      if (viewerRef.current) {
+        const blob = await viewerRef.current.exportGlb();
+        downloadBlobFile(blob, `${code || 'glass-config'}.glb`);
+        setFeedback({ type: 'success', message: `Exported binary GLB (${code}.glb).` });
+        return;
+      }
+      if (selectedConfigId) {
+        const blob = await glass3dApi.exportConfigurationAsGlb(selectedConfigId);
+        downloadBlobFile(blob, `${code || selectedConfigId}.glb`);
+      }
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        message: err instanceof Error ? err.message : 'Failed to export GLB.',
+      });
+    }
+  };
+
+  const handleExportJson = async () => {
+    try {
+      if (selectedConfigId) {
+        const blob = await glass3dApi.exportConfigurationAsJson(selectedConfigId);
+        downloadBlobFile(blob, `${code || selectedConfigId}.json`);
+      } else {
+        const jsonBlob = new Blob([JSON.stringify(buildPayload(false), null, 2)], {
+          type: 'application/json',
+        });
+        downloadBlobFile(jsonBlob, `${code || 'glass-config'}.json`);
+      }
+      setFeedback({ type: 'success', message: 'Exported JSON configuration specification.' });
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        message: err instanceof Error ? err.message : 'Failed to export JSON.',
+      });
+    }
+  };
+
+  const handleExportCsv = async () => {
+    try {
+      if (selectedConfigId) {
+        const blob = await glass3dApi.exportConfigurationAsCsv(selectedConfigId);
+        downloadBlobFile(blob, `${code || selectedConfigId}.csv`);
+      } else {
+        const header = 'Code,Name,GlassType,Shape,WidthMm,HeightMm,TotalThicknessMm,AreaM2,WeightKg,UValue';
+        const row = [
+          code,
+          `"${name.replace(/"/g, '""')}"`,
+          glassType,
+          shape,
+          widthMm,
+          heightMm,
+          metrics.totalThicknessMm,
+          metrics.areaM2,
+          metrics.weightKg,
+          metrics.uValueWm2K,
+        ].join(',');
+        downloadBlobFile(new Blob([`${header}\n${row}\n`], { type: 'text/csv' }), `${code}.csv`);
+      }
+      setFeedback({ type: 'success', message: 'Exported CSV specification table.' });
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        message: err instanceof Error ? err.message : 'Failed to export CSV.',
+      });
+    }
+  };
+
+  const handleExportPng = () => {
+    const dataUrl = viewerRef.current?.captureSnapshot();
+    if (!dataUrl) {
+      setFeedback({ type: 'error', message: 'Could not capture 3D viewport image.' });
+      return;
+    }
+    const link = document.createElement('a');
+    link.href = dataUrl;
+    link.download = `${code || 'glass-config'}-preview.png`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setFeedback({ type: 'success', message: 'Exported PNG preview image.' });
+  };
+
   return (
-    <div className="flex h-screen">
-      {/* Left Panel - Configuration Parameters */}
-      <div className="w-96 border-r bg-gray-50 p-4 overflow-y-auto">
-        <h2 className="text-lg font-semibold mb-4">Configuration Parameters</h2>
-        
-        <div className="space-y-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Configuration Name</label>
-            <input
-              type="text"
-              value={configuration.name || ''}
-              onChange={(e) => setConfiguration({ ...configuration, name: e.target.value })}
-              className="w-full px-3 py-2 border rounded-lg"
-            />
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Glass Type</label>
-            <select
-              value={configuration.glassType}
-              onChange={(e) => setConfiguration({ ...configuration, glassType: e.target.value })}
-              className="w-full px-3 py-2 border rounded-lg"
+    <div className="min-h-screen bg-slate-50 p-4 lg:p-6">
+      {/* Header */}
+      <div className="bg-white rounded-xl border border-slate-200 p-4 mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div className="flex items-center gap-2">
+            <h1 className="text-xl font-bold text-slate-900">Glass Engineering Configurator</h1>
+            <span
+              className={`px-2 py-0.5 rounded text-xs font-semibold ${
+                isApproved
+                  ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+                  : 'bg-blue-100 text-blue-800 border border-blue-200'
+              }`}
             >
-              <option value="CLEAR_FLOAT">Clear Float</option>
-              <option value="TOUGHENED">Toughened</option>
-              <option value="TEMPERED">Tempered</option>
-              <option value="LAMINATED">Laminated</option>
-              <option value="DOUBLE_GLAZED">Double Glazed</option>
-              <option value="TRIPLE_GLAZED">Triple Glazed</option>
-              <option value="IGU">Insulated Glass Unit</option>
-              <option value="FROSTED">Frosted</option>
-              <option value="TINTED">Tinted</option>
-              <option value="LOW_E">Low-E</option>
-            </select>
+              {configStatus}
+            </span>
           </div>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Configure dimensions, glazing stack, ERP associations, approvals, and engineering exports
+          </p>
+        </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Width (mm)</label>
-              <input
-                type="number"
-                value={configuration.widthMm || ''}
-                onChange={(e) => setConfiguration({ ...configuration, widthMm: Number(e.target.value) })}
-                className="w-full px-3 py-2 border rounded-lg"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Height (mm)</label>
-              <input
-                type="number"
-                value={configuration.heightMm || ''}
-                onChange={(e) => setConfiguration({ ...configuration, heightMm: Number(e.target.value) })}
-                className="w-full px-3 py-2 border rounded-lg"
-              />
-            </div>
-          </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            aria-label="Select saved configuration"
+            value={selectedConfigId || ''}
+            onChange={(e) => {
+              const found = configurations.find((c) => c.id === e.target.value);
+              if (found) loadConfiguration(found);
+            }}
+            className="text-xs border border-slate-300 rounded-lg px-2.5 py-2 bg-white text-slate-700"
+          >
+            <option value="">Saved Configurations ({configurations.length})</option>
+            {configurations.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.code} — {c.name} [{c.status}]
+              </option>
+            ))}
+          </select>
 
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Thickness (mm)</label>
-            <input
-              type="number"
-              step="0.5"
-              value={configuration.thicknessMm || ''}
-              onChange={(e) => setConfiguration({ ...configuration, thicknessMm: Number(e.target.value) })}
-              className="w-full px-3 py-2 border rounded-lg"
-            />
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Number of Layers</label>
-            <input
-              type="number"
-              min="1"
-              max="5"
-              value={configuration.numLayers || 1}
-              onChange={(e) => setConfiguration({ ...configuration, numLayers: Number(e.target.value) })}
-              className="w-full px-3 py-2 border rounded-lg"
-            />
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Color</label>
-            <input
-              type="color"
-              value={configuration.colorHex || '#FFFFFF'}
-              onChange={(e) => setConfiguration({ ...configuration, colorHex: e.target.value })}
-              className="w-full h-10 border rounded cursor-pointer"
-            />
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Transparency: {Math.round((configuration.transparency || 0.9) * 100)}%</label>
-            <input
-              type="range"
-              min="0"
-              max="1"
-              step="0.01"
-              value={configuration.transparency || 0.9}
-              onChange={(e) => setConfiguration({ ...configuration, transparency: Number(e.target.value) })}
-              className="w-full"
-            />
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Shape</label>
-            <select
-              value={configuration.shape || 'RECTANGULAR'}
-              onChange={(e) => setConfiguration({ ...configuration, shape: e.target.value as any })}
-              className="w-full px-3 py-2 border rounded-lg"
+          {isApproved ? (
+            <button
+              type="button"
+              disabled={cloneMutation.isPending}
+              onClick={() => cloneMutation.mutate()}
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-white bg-indigo-600 rounded-lg hover:bg-indigo-700"
             >
-              <option value="RECTANGULAR">Rectangular</option>
-              <option value="CIRCULAR">Circular</option>
-              <option value="OVAL">Oval</option>
-              <option value="CUSTOM">Custom</option>
-            </select>
-          </div>
-
-          {validationErrors.length > 0 && (
-            <div className="bg-red-50 border border-red-200 rounded-lg p-3">
-              <p className="font-medium text-red-700 mb-2">Validation Errors:</p>
-              <ul className="text-sm text-red-600 list-disc list-inside">
-                {validationErrors.map((error, index) => (
-                  <li key={index}>{error}</li>
-                ))}
-              </ul>
-            </div>
+              <Copy className="w-3.5 h-3.5" /> Clone as Editable Revision
+            </button>
+          ) : (
+            <>
+              <button
+                type="button"
+                disabled={saveMutation.isPending}
+                onClick={() => handleSave(false)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-blue-600 rounded-lg hover:bg-blue-700 disabled:opacity-50"
+              >
+                <Save className="w-3.5 h-3.5" />{' '}
+                {saveMutation.isPending ? 'Saving...' : selectedConfigId ? 'Update' : 'Save'}
+              </button>
+              <button
+                type="button"
+                disabled={approveMutation.isPending}
+                onClick={() => {
+                  if (validate()) approveMutation.mutate();
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-white bg-emerald-600 rounded-lg hover:bg-emerald-700 disabled:opacity-50"
+              >
+                <CheckCircle2 className="w-3.5 h-3.5" /> Approve &amp; Lock
+              </button>
+            </>
           )}
-
-          <button
-            onClick={handleSave}
-            className="w-full bg-blue-600 text-white py-2 rounded-lg hover:bg-blue-700 transition"
-          >
-            Save Configuration
-          </button>
-          <button
-            onClick={() => setConfiguration({ ...configuration, isTemplate: true })}
-            className="w-full bg-gray-200 text-gray-700 py-2 rounded-lg hover:bg-gray-300 transition"
-          >
-            Save as Template
-          </button>
         </div>
       </div>
 
-      {/* Center Panel - 3D Preview */}
-      <div className="flex-1 bg-gray-900 relative">
-        <div className="absolute inset-0 flex items-center justify-center text-white">
-          <div className="text-center">
-            <div className="text-6xl mb-4">⚙️</div>
-            <p className="text-xl">Glass Configurator</p>
-            <p className="text-gray-400 mt-2">Configure custom glass specifications</p>
-            
-            <div className="mt-6 p-6 bg-gray-800 rounded-lg">
-              <h3 className="font-semibold mb-4 text-left">Configuration Summary</h3>
-              <div className="grid grid-cols-2 gap-4 text-left text-sm">
-                <div>
-                  <span className="text-gray-400">Name:</span>
-                  <p className="font-medium">{configuration.name}</p>
-                </div>
-                <div>
-                  <span className="text-gray-400">Type:</span>
-                  <p className="font-medium">{configuration.glassType}</p>
-                </div>
-                <div>
-                  <span className="text-gray-400">Dimensions:</span>
-                  <p className="font-medium">{configuration.widthMm} x {configuration.heightMm} mm</p>
-                </div>
-                <div>
-                  <span className="text-gray-400">Thickness:</span>
-                  <p className="font-medium">{configuration.thicknessMm} mm</p>
-                </div>
-                <div>
-                  <span className="text-gray-400">Layers:</span>
-                  <p className="font-medium">{configuration.numLayers}</p>
-                </div>
-                <div>
-                  <span className="text-gray-400">Shape:</span>
-                  <p className="font-medium">{configuration.shape}</p>
-                </div>
+      {isApproved && (
+        <div className="mb-4 px-4 py-2.5 rounded-lg bg-amber-50 border border-amber-300 text-amber-900 text-xs flex items-center gap-2">
+          <Lock className="w-4 h-4 shrink-0" />
+          <span>
+            This configuration is <strong>APPROVED</strong> and immutable for production traceability.
+            Click <strong>Clone as Editable Revision</strong> to create a new draft version.
+          </span>
+        </div>
+      )}
+
+      {validationErrors.length > 0 && (
+        <div className="mb-4 px-4 py-3 rounded-lg bg-red-50 border border-red-200 text-red-900 text-xs space-y-1">
+          {validationErrors.map((err) => (
+            <div key={err}>• {err}</div>
+          ))}
+        </div>
+      )}
+
+      {feedback && (
+        <div
+          className={`mb-4 px-4 py-2.5 rounded-lg text-xs font-medium flex items-center justify-between border ${
+            feedback.type === 'success'
+              ? 'bg-emerald-50 text-emerald-900 border-emerald-200'
+              : 'bg-red-50 text-red-900 border-red-200'
+          }`}
+        >
+          <span>{feedback.message}</span>
+          <button type="button" onClick={() => setFeedback(null)} className="underline">
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {/* 3-Column Layout */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        {/* Left: Configuration Form */}
+        <div className="lg:col-span-4 bg-white rounded-xl border border-slate-200 p-4 space-y-4">
+          <h2 className="text-sm font-semibold text-slate-900 border-b border-slate-100 pb-2">
+            Specification &amp; ERP Associations
+          </h2>
+
+          <fieldset disabled={isApproved} className="space-y-3 disabled:opacity-70">
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">Code</label>
+                <input
+                  type="text"
+                  value={code}
+                  onChange={(e) => setCode(e.target.value)}
+                  className="w-full px-2.5 py-1.5 text-sm font-mono border border-slate-300 rounded-lg"
+                />
               </div>
-              
-              <div className="mt-4 pt-4 border-t border-gray-700">
-                <div className="flex justify-between text-sm">
-                  <span className="text-gray-400">Area:</span>
-                  <span className="font-medium">
-                    {((configuration.widthMm || 0) * (configuration.heightMm || 0) / 1000000).toFixed(2)} m²
-                  </span>
-                </div>
-                <div className="flex justify-between text-sm mt-2">
-                  <span className="text-gray-400">Status:</span>
-                  <span className="font-medium">{configuration.status}</span>
-                </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">Unit</label>
+                <select
+                  value={unit}
+                  onChange={(e) => setUnit(e.target.value as MeasurementUnit)}
+                  className="w-full px-2.5 py-1.5 text-sm border border-slate-300 rounded-lg"
+                >
+                  <option value="mm">mm</option>
+                  <option value="cm">cm</option>
+                  <option value="in">in</option>
+                  <option value="m">m</option>
+                </select>
               </div>
             </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1">Name</label>
+              <input
+                type="text"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                className="w-full px-2.5 py-1.5 text-sm border border-slate-300 rounded-lg"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1">Notes / Scope</label>
+              <textarea
+                rows={2}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="Engineering tolerance notes, heat-soak requirements..."
+                className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">Glass Type</label>
+                <select
+                  value={glassType}
+                  onChange={(e) => setGlassType(e.target.value as GlassType)}
+                  className="w-full px-2 py-1.5 text-sm border border-slate-300 rounded-lg"
+                >
+                  <option value="TEMPERED">Tempered</option>
+                  <option value="LAMINATED">Laminated</option>
+                  <option value="DOUBLE_GLAZED">Double Glazed</option>
+                  <option value="TRIPLE_GLAZED">Triple Glazed</option>
+                  <option value="LOW_E">Low-E</option>
+                  <option value="REFLECTIVE">Reflective</option>
+                  <option value="TINTED">Tinted</option>
+                  <option value="FROSTED">Frosted</option>
+                  <option value="CURVED">Curved</option>
+                  <option value="CLEAR_FLOAT">Clear Float</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">Shape</label>
+                <select
+                  value={shape}
+                  onChange={(e) => setShape(e.target.value as GlassShape)}
+                  className="w-full px-2 py-1.5 text-sm border border-slate-300 rounded-lg"
+                >
+                  <option value="RECTANGULAR">Rectangular</option>
+                  <option value="CIRCULAR">Circular</option>
+                  <option value="OVAL">Oval</option>
+                  <option value="CUSTOM">Custom Profile</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2">
+              <div>
+                <label className="block text-[11px] font-medium text-slate-700 mb-1">W (mm)</label>
+                <input
+                  type="number"
+                  min={150}
+                  max={6000}
+                  value={widthMm}
+                  onChange={(e) => setWidthMm(Number(e.target.value) || 150)}
+                  className="w-full px-2 py-1.5 text-sm border border-slate-300 rounded-lg"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-medium text-slate-700 mb-1">H (mm)</label>
+                <input
+                  type="number"
+                  min={150}
+                  max={6000}
+                  value={heightMm}
+                  onChange={(e) => setHeightMm(Number(e.target.value) || 150)}
+                  className="w-full px-2 py-1.5 text-sm border border-slate-300 rounded-lg"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-medium text-slate-700 mb-1">T (mm)</label>
+                <input
+                  type="number"
+                  min={3}
+                  max={60}
+                  step={0.5}
+                  value={thicknessMm}
+                  onChange={(e) => setThicknessMm(Number(e.target.value) || 4)}
+                  className="w-full px-2 py-1.5 text-sm border border-slate-300 rounded-lg"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2">
+              <div>
+                <label className="block text-[11px] font-medium text-slate-700 mb-1">Corner R</label>
+                <input
+                  type="number"
+                  min={0}
+                  max={300}
+                  value={cornerRadiusMm}
+                  onChange={(e) => setCornerRadiusMm(Math.max(0, Number(e.target.value) || 0))}
+                  className="w-full px-2 py-1.5 text-sm border border-slate-300 rounded-lg"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-medium text-slate-700 mb-1">Edge</label>
+                <select
+                  value={edgeType}
+                  onChange={(e) => setEdgeType(e.target.value as EdgeType)}
+                  className="w-full px-2 py-1.5 text-sm border border-slate-300 rounded-lg"
+                >
+                  <option value="FLAT">Flat</option>
+                  <option value="POLISHED">Polished</option>
+                  <option value="BEVELED">Beveled</option>
+                  <option value="PENCIL">Pencil</option>
+                  <option value="OGEE">Ogee</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-[11px] font-medium text-slate-700 mb-1">Surface</label>
+                <select
+                  value={surfaceTreatment}
+                  onChange={(e) => setSurfaceTreatment(e.target.value as SurfaceTreatment)}
+                  className="w-full px-2 py-1.5 text-sm border border-slate-300 rounded-lg"
+                >
+                  <option value="NONE">Clear</option>
+                  <option value="FROSTED">Frosted</option>
+                  <option value="ETCHED">Etched</option>
+                  <option value="SILK_SCREEN">Silk Screen</option>
+                  <option value="DIGITAL_PRINT">Digital Print</option>
+                </select>
+              </div>
+            </div>
+
+            {(glassType === 'DOUBLE_GLAZED' ||
+              glassType === 'TRIPLE_GLAZED' ||
+              glassType === 'IGU') && (
+              <div className="grid grid-cols-3 gap-2">
+                <div>
+                  <label className="block text-[11px] font-medium text-slate-700 mb-1">
+                    Spacer (mm)
+                  </label>
+                  <select
+                    value={spacerThicknessMm}
+                    onChange={(e) => setSpacerThicknessMm(Number(e.target.value))}
+                    className="w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg"
+                  >
+                    <option value={6}>6 mm</option>
+                    <option value={9}>9 mm</option>
+                    <option value={12}>12 mm</option>
+                    <option value={16}>16 mm</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-medium text-slate-700 mb-1">
+                    Spacer Mat
+                  </label>
+                  <select
+                    value={spacerMaterial}
+                    onChange={(e) => setSpacerMaterial(e.target.value as SpacerMaterial)}
+                    className="w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg"
+                  >
+                    <option value="ALUMINUM">Aluminum</option>
+                    <option value="WARM_EDGE">Warm Edge</option>
+                    <option value="STAINLESS_STEEL">Stainless</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-medium text-slate-700 mb-1">Gas</label>
+                  <select
+                    value={gasFill}
+                    onChange={(e) => setGasFill(e.target.value as GasFillType)}
+                    className="w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg"
+                  >
+                    <option value="ARGON">Argon</option>
+                    <option value="AIR">Air</option>
+                    <option value="KRYPTON">Krypton</option>
+                  </select>
+                </div>
+              </div>
+            )}
+
+            {glassType === 'LAMINATED' && (
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  Interlayer Material
+                </label>
+                <select
+                  value={interlayerType}
+                  onChange={(e) => setInterlayerType(e.target.value as InterlayerType)}
+                  className="w-full px-2.5 py-1.5 text-sm border border-slate-300 rounded-lg"
+                >
+                  <option value="PVB">PVB</option>
+                  <option value="SGP">SentryGlas (SGP)</option>
+                  <option value="EVA">EVA</option>
+                  <option value="ACOUSTIC_PVB">Acoustic PVB</option>
+                </select>
+              </div>
+            )}
+
+            {/* Real ERP Association Pickers */}
+            <div className="pt-2 border-t border-slate-100 space-y-2">
+              <div className="text-xs font-semibold text-slate-800">ERP Record Links</div>
+              <div>
+                <label className="block text-[11px] text-slate-600 mb-0.5">ERP Product</label>
+                <select
+                  value={productId}
+                  onChange={(e) => setProductId(e.target.value)}
+                  className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"
+                >
+                  <option value="">-- Unlinked ({products.length} products available) --</option>
+                  {products.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.code} — {p.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-[11px] text-slate-600 mb-0.5">Customer</label>
+                <select
+                  value={customerId}
+                  onChange={(e) => setCustomerId(e.target.value)}
+                  className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"
+                >
+                  <option value="">-- Unlinked ({customers.length} customers available) --</option>
+                  {customers.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.code ? `${c.code} — ` : ''}
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-[11px] text-slate-600 mb-0.5">Sales Quotation</label>
+                <select
+                  value={quotationId}
+                  onChange={(e) => setQuotationId(e.target.value)}
+                  className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"
+                >
+                  <option value="">-- Unlinked ({quotations.length} quotations available) --</option>
+                  {quotations.map((q: { id: string; quotation_no?: string; quotationNo?: string; customer_name?: string; status?: string }) => (
+                    <option key={q.id} value={q.id}>
+                      {q.quotation_no || q.quotationNo || q.id} — {q.customer_name || q.status || 'Quotation'}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          </fieldset>
+        </div>
+
+        {/* Center: Live 3D Engineering Preview */}
+        <div className="lg:col-span-5 flex flex-col gap-3">
+          <div className="bg-white rounded-xl border border-slate-200 px-3 py-2 flex items-center justify-between">
+            <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-lg">
+              {(['assembled', 'exploded', 'cross-section'] as ViewerMode[]).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setViewMode(m)}
+                  className={`px-2.5 py-1 rounded text-xs font-medium capitalize ${
+                    viewMode === m ? 'bg-blue-600 text-white' : 'text-slate-700 hover:bg-slate-200'
+                  }`}
+                >
+                  {m}
+                </button>
+              ))}
+            </div>
+            <div className="flex items-center gap-2 text-xs">
+              <input
+                type="color"
+                aria-label="Glass color tint"
+                value={colorHex}
+                onChange={(e) => !isApproved && setColorHex(e.target.value)}
+                disabled={isApproved}
+                className="w-6 h-6 rounded border border-slate-300"
+              />
+              <input
+                type="range"
+                aria-label="Transparency"
+                min={0.25}
+                max={0.95}
+                step={0.01}
+                value={transparency}
+                disabled={isApproved}
+                onChange={(e) => setTransparency(Number(e.target.value))}
+                className="w-20"
+              />
+            </div>
+          </div>
+
+          <div className="flex-1 min-h-[460px]">
+            <Glass3DViewer
+              ref={viewerRef}
+              {...engineeringParams}
+              layers={resolvedLayers}
+              viewMode={viewMode}
+              unit={unit}
+              showDimensions
+            />
           </div>
         </div>
-      </div>
 
-      {/* Right Panel - Associated Records */}
-      <div className="w-72 border-l bg-gray-50 p-4 overflow-y-auto">
-        <h2 className="text-lg font-semibold mb-4">Associated Records</h2>
-        
-        <div className="space-y-4">
-          <div className="bg-white border rounded-lg p-4">
-            <h3 className="font-medium mb-2">Link to ERP Records</h3>
-            <div className="space-y-3">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Product</label>
-                <select className="w-full px-3 py-2 border rounded-lg text-sm">
-                  <option>Select Product...</option>
-                  <option>PROD-001 - Standard Clear Glass</option>
-                  <option>PROD-002 - Low-E Double Glazed</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Quotation</label>
-                <select className="w-full px-3 py-2 border rounded-lg text-sm">
-                  <option>Select Quotation...</option>
-                  <option>QT-2024-001</option>
-                  <option>QT-2024-002</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Customer</label>
-                <select className="w-full px-3 py-2 border rounded-lg text-sm">
-                  <option>Select Customer...</option>
-                  <option>ABC Construction</option>
-                  <option>XYZ Architects</option>
-                </select>
+        {/* Right: Engineering Calculations & Export Actions */}
+        <div className="lg:col-span-3 bg-white rounded-xl border border-slate-200 p-4 space-y-4">
+          <h2 className="text-sm font-semibold text-slate-900 border-b border-slate-100 pb-2">
+            Engineering Summary &amp; Exports
+          </h2>
+
+          <div className="grid grid-cols-2 gap-2 text-xs">
+            <div className="p-2.5 bg-slate-50 rounded-lg border border-slate-200">
+              <div className="text-[10px] text-slate-500">Area</div>
+              <div className="font-bold text-slate-900">{metrics.areaM2.toFixed(3)} m²</div>
+            </div>
+            <div className="p-2.5 bg-slate-50 rounded-lg border border-slate-200">
+              <div className="text-[10px] text-slate-500">Weight</div>
+              <div className="font-bold text-slate-900">{metrics.weightKg} kg</div>
+            </div>
+            <div className="p-2.5 bg-slate-50 rounded-lg border border-slate-200">
+              <div className="text-[10px] text-slate-500">Total Stack</div>
+              <div className="font-bold text-slate-900">{metrics.totalThicknessMm} mm</div>
+            </div>
+            <div className="p-2.5 bg-slate-50 rounded-lg border border-slate-200">
+              <div className="text-[10px] text-slate-500">U-Value</div>
+              <div className="font-bold text-blue-700">{metrics.uValueWm2K} W/m²K</div>
+            </div>
+            <div className="p-2.5 bg-slate-50 rounded-lg border border-slate-200">
+              <div className="text-[10px] text-slate-500">SHGC</div>
+              <div className="font-bold text-slate-900">{metrics.shgc}</div>
+            </div>
+            <div className="p-2.5 bg-slate-50 rounded-lg border border-slate-200">
+              <div className="text-[10px] text-slate-500">VT / Rw</div>
+              <div className="font-bold text-emerald-700">
+                {metrics.visibleTransmittancePct}% / {metrics.acousticRwDb} dB
               </div>
             </div>
           </div>
 
-          <div className="bg-white border rounded-lg p-4">
-            <h3 className="font-medium mb-2">Actions</h3>
-            <div className="space-y-2">
-              <button className="w-full text-left px-3 py-2 rounded hover:bg-gray-100 text-sm">
-                📄 Generate PDF Report
+          <div className="space-y-2 pt-2 border-t border-slate-100">
+            <div className="text-xs font-semibold text-slate-800">Deliverables &amp; Exports</div>
+            <button
+              type="button"
+              onClick={handleExportPdf}
+              className="w-full flex items-center justify-center gap-2 px-3 py-2 text-xs font-semibold text-white bg-slate-900 rounded-lg hover:bg-slate-800"
+            >
+              <FileText className="w-3.5 h-3.5" /> Generate PDF Technical Report
+            </button>
+            <button
+              type="button"
+              onClick={handleExportGlb}
+              className="w-full flex items-center justify-center gap-2 px-3 py-2 text-xs font-semibold text-white bg-blue-600 rounded-lg hover:bg-blue-700"
+            >
+              <Download className="w-3.5 h-3.5" /> Export 3D Model (.GLB)
+            </button>
+            <button
+              type="button"
+              onClick={handleExportPng}
+              className="w-full flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50"
+            >
+              <ImageIcon className="w-3.5 h-3.5" /> Export Preview Image (.PNG)
+            </button>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={handleExportJson}
+                className="flex items-center justify-center gap-1.5 px-2.5 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50"
+              >
+                <FileText className="w-3.5 h-3.5" /> JSON
               </button>
-              <button className="w-full text-justify px-3 py-2 rounded hover:bg-gray-100 text-sm">
-                📦 Export 3D Model (GLB)
-              </button>
-              <button className="w-full text-left px-3 py-2 rounded hover:bg-gray-100 text-sm">
-                🖼️ Export Preview Image
-              </button>
-              <button className="w-full text-left px-3 py-2 rounded hover:bg-gray-100 text-sm">
-                📋 Copy Configuration
-              </button>
-              <button className="w-full text-left px-3 py-2 rounded hover:bg-gray-100 text-sm">
-                📊 Export as JSON
-              </button>
-              <button className="w-full text-left px-3 py-2 rounded hover:bg-gray-100 text-sm">
-                📈 Export as CSV
+              <button
+                type="button"
+                onClick={handleExportCsv}
+                className="flex items-center justify-center gap-1.5 px-2.5 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50"
+              >
+                <FileSpreadsheet className="w-3.5 h-3.5" /> CSV
               </button>
             </div>
-          </div>
-
-          <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-            <h3 className="font-medium text-blue-700 mb-2">💡 Tips</h3>
-            <ul className="text-sm text-blue-600 space-y-1">
-              <li>• Validated configurations can be used in quotations</li>
-              <li>• Save as template for reuse</li>
-              <li>• Link to products for automatic pricing</li>
-            </ul>
+            <button
+              type="button"
+              disabled={saveMutation.isPending}
+              onClick={() => handleSave(true)}
+              className="w-full flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium text-slate-700 bg-slate-100 rounded-lg hover:bg-slate-200"
+            >
+              <Copy className="w-3.5 h-3.5" /> Save as Reusable Template
+            </button>
           </div>
         </div>
       </div>
     </div>
   );
-}
+};
+
+export default GlassConfigurator;

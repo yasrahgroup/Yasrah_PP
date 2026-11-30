@@ -56,6 +56,15 @@ export const PATH_PERMISSIONS: Record<string, ModulePermission> = {
   // Quality & Maintenance
   '/maintenance': 'production:execute',
 
+  // Glass 3D Studio
+  '/glass3d/catalogue': 'glass3d:view',
+  '/glass3d/design-studio': 'glass3d:create',
+  '/glass3d/structural': 'glass3d:view',
+  '/glass3d/configurator': 'glass3d:create',
+  '/glass3d/library': 'glass3d:view',
+  '/glass3d/realtime': 'glass3d:view',
+  '/glass3d/structural-realtime': 'glass3d:view',
+
   // Insights & Administration
   '/reports': 'reporting:view',
   '/production-reports': 'reporting:view',

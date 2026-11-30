@@ -1,206 +1,262 @@
-import { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Box } from 'lucide-react';
+import { Box, ExternalLink, Layers, RotateCw, Search } from 'lucide-react';
 import { glass3dApi } from '../api';
-import Glass3DViewer from '../components/Glass3DViewer';
-import LiveStatsPanel from '../components/LiveStatsPanel';
-import type { Glass3dModel } from '../types';
+import { Glass3DViewer } from '../components/Glass3DViewer';
+import type { Glass3dCategory, Glass3dModel, GlassShape, GlassType } from '../types';
 
-interface ModelDimensions {
-  width: number;
-  height: number;
-  thickness: number;
-}
+function parseModelParametricHints(model: Glass3dModel | null): {
+  glassType: GlassType;
+  widthMm: number;
+  heightMm: number;
+  thicknessMm: number;
+  shape: GlassShape;
+  colorHex: string;
+} {
+  const defaults = {
+    glassType: 'TEMPERED' as GlassType,
+    widthMm: 1200,
+    heightMm: 1600,
+    thicknessMm: 10,
+    shape: 'RECTANGULAR' as GlassShape,
+    colorHex: '#d4eef7',
+  };
+  if (!model) return defaults;
 
-function parseModelDimensions(model: Glass3dModel | null): ModelDimensions {
-  const fallback: ModelDimensions = { width: 1, height: 1, thickness: 0.006 };
-  if (!model?.metadata) return fallback;
-  try {
-    const meta = JSON.parse(model.metadata) as Record<string, unknown>;
-    const num = (v: unknown): number | null => {
-      const n = typeof v === 'string' ? Number(v) : typeof v === 'number' ? v : NaN;
-      return Number.isFinite(n) && n > 0 ? n : null;
-    };
-    const widthMm = num(meta.widthMm ?? meta.width_mm ?? meta.width);
-    const heightMm = num(meta.heightMm ?? meta.height_mm ?? meta.height);
-    const thicknessMm = num(meta.thicknessMm ?? meta.thickness_mm ?? meta.thickness);
-    // Values >= 10 are assumed to be millimetres and converted to metres
-    const toMeters = (v: number | null, fallbackM: number) =>
-      v == null ? fallbackM : v >= 10 ? v / 1000 : v;
-    return {
-      width: toMeters(widthMm, fallback.width),
-      height: toMeters(heightMm, fallback.height),
-      thickness: toMeters(thicknessMm, fallback.thickness),
-    };
-  } catch {
-    return fallback;
+  if (model.metadata) {
+    try {
+      const parsed = JSON.parse(model.metadata) as Record<string, unknown>;
+      return {
+        glassType: (parsed.glassType as GlassType) || defaults.glassType,
+        widthMm: Number(parsed.widthMm) || defaults.widthMm,
+        heightMm: Number(parsed.heightMm) || defaults.heightMm,
+        thicknessMm: Number(parsed.thicknessMm) || defaults.thicknessMm,
+        shape: (parsed.shape as GlassShape) || defaults.shape,
+        colorHex: (parsed.colorHex as string) || defaults.colorHex,
+      };
+    } catch {
+      // Fall through to keyword inference
+    }
   }
+
+  const label = `${model.name} ${model.code} ${(model.tags || []).join(' ')}`.toUpperCase();
+  if (label.includes('TRIPLE')) return { ...defaults, glassType: 'TRIPLE_GLAZED', thicknessMm: 12 };
+  if (label.includes('DOUBLE') || label.includes('IGU'))
+    return { ...defaults, glassType: 'DOUBLE_GLAZED', thicknessMm: 12 };
+  if (label.includes('LAMINAT')) return { ...defaults, glassType: 'LAMINATED', thicknessMm: 11.5 };
+  if (label.includes('CURV')) return { ...defaults, glassType: 'CURVED', thicknessMm: 10 };
+  if (label.includes('FROST')) return { ...defaults, glassType: 'FROSTED', colorHex: '#edf4f7' };
+  if (label.includes('REFLECT'))
+    return { ...defaults, glassType: 'REFLECTIVE', colorHex: '#7da0b8' };
+  if (label.includes('LOW')) return { ...defaults, glassType: 'LOW_E', colorHex: '#c7e3ee' };
+  return defaults;
 }
 
-export default function ProductCatalogue() {
-  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
-  const [selectedModel, setSelectedModel] = useState<Glass3dModel | null>(null);
+export const ProductCatalogue: React.FC = () => {
+  const navigate = useNavigate();
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string>('');
+  const [selectedModelId, setSelectedModelId] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [autoRotate, setAutoRotate] = useState(false);
+  const [activeModelBlob, setActiveModelBlob] = useState<Blob | null>(null);
 
-  const { data: categories } = useQuery({
+  const { data: categories = [] } = useQuery<Glass3dCategory[]>({
     queryKey: ['glass3d-categories'],
-    queryFn: glass3dApi.getCategories,
+    queryFn: () => glass3dApi.getCategories(),
+    retry: false,
   });
 
-  const { data: models } = useQuery({
-    queryKey: ['glass3d-models', selectedCategory],
-    queryFn: () => selectedCategory
-      ? glass3dApi.getModelsByCategory(selectedCategory)
-      : glass3dApi.getModels(),
+  const { data: models = [], isLoading } = useQuery<Glass3dModel[]>({
+    queryKey: ['glass3d-catalogue-models', selectedCategoryId],
+    queryFn: () =>
+      selectedCategoryId
+        ? glass3dApi.getModelsByCategory(selectedCategoryId)
+        : glass3dApi.getModels(),
+    retry: false,
   });
 
-  const dimensions = parseModelDimensions(selectedModel);
-  const thumbnailUrl = selectedModel?.thumbnailPath || selectedModel?.previewImagePath;
+  const filteredModels = models.filter((m) => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      m.name.toLowerCase().includes(q) ||
+      m.code.toLowerCase().includes(q) ||
+      (m.description || '').toLowerCase().includes(q)
+    );
+  });
+
+  const selectedModel =
+    filteredModels.find((m) => m.id === selectedModelId) || filteredModels[0] || null;
+
+  // Load real uploaded GLB binary if the selected catalogue model has one
+  useEffect(() => {
+    let active = true;
+    setActiveModelBlob(null);
+    if (!selectedModel?.id || !selectedModel.modelFilePath) return;
+
+    glass3dApi
+      .fetchModelFileBlob(selectedModel.id)
+      .then((blob) => {
+        if (active && blob && blob.size > 12) {
+          setActiveModelBlob(blob);
+        }
+      })
+      .catch(() => {
+        if (active) setActiveModelBlob(null);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [selectedModel?.id, selectedModel?.modelFilePath, selectedModel?.version]);
+
+  const hints = parseModelParametricHints(selectedModel);
 
   return (
-    <div className="flex h-[calc(100vh-8rem)]">
-      {/* Left Panel - Categories */}
-      <div className="w-64 border-r border-gray-200 bg-gray-50 p-4 overflow-y-auto flex-shrink-0">
-        <h2 className="text-lg font-semibold mb-4 text-gray-900">Categories</h2>
-        <div className="space-y-2">
-          <button
-            onClick={() => setSelectedCategory(null)}
-            className={`w-full text-left px-3 py-2 rounded-lg text-sm ${
-              !selectedCategory ? 'bg-blue-100 text-blue-700 font-medium' : 'text-gray-700 hover:bg-gray-100'
-            }`}
+    <div className="min-h-screen bg-slate-50 p-4 lg:p-6">
+      <div className="bg-white rounded-xl border border-slate-200 p-4 mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-bold text-slate-900">Glass 3D Product Catalogue</h1>
+          <p className="text-xs text-slate-500">
+            Browse published architectural glass models and inspect interactive 3D assemblies
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search products..."
+              className="pl-8 pr-3 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"
+            />
+          </div>
+          <select
+            value={selectedCategoryId}
+            onChange={(e) => setSelectedCategoryId(e.target.value)}
+            className="px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"
           >
-            All Products
-          </button>
-          {categories?.map((category) => (
-            <button
-              key={category.id}
-              onClick={() => setSelectedCategory(category.id)}
-              className={`w-full text-left px-3 py-2 rounded-lg text-sm ${
-                selectedCategory === category.id ? 'bg-blue-100 text-blue-700 font-medium' : 'text-gray-700 hover:bg-gray-100'
-              }`}
-            >
-              {category.name}
-            </button>
-          ))}
+            <option value="">All Categories</option>
+            {categories.map((cat) => (
+              <option key={cat.id} value={cat.id}>
+                {cat.name}
+              </option>
+            ))}
+          </select>
         </div>
       </div>
 
-      {/* Center Panel - 3D Viewport */}
-      <div className="flex-1 flex flex-col min-w-0">
-        <LiveStatsPanel />
-        <div className="flex-1 relative bg-gray-900">
-          {selectedModel ? (
-            <>
-              <div className="absolute top-3 left-3 z-10 max-w-md">
-                <div className="bg-gray-900/80 backdrop-blur rounded-lg px-3 py-2 border border-gray-700">
-                  <p className="text-sm font-semibold text-white">{selectedModel.name}</p>
-                  <p className="text-xs text-gray-400">
-                    {dimensions.width.toFixed(2)}m × {dimensions.height.toFixed(2)}m × {(dimensions.thickness * 1000).toFixed(1)}mm
-                  </p>
-                </div>
-              </div>
-              <Glass3DViewer
-                width={dimensions.width}
-                height={dimensions.height}
-                thickness={dimensions.thickness}
-                showGrid
-                showMeasurements
-                autoRotate={false}
-              />
-            </>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        {/* Left: Catalogue List */}
+        <aside className="lg:col-span-4 bg-white rounded-xl border border-slate-200 p-4 space-y-2 max-h-[calc(100vh-170px)] overflow-y-auto">
+          <div className="text-xs font-semibold text-slate-700 pb-2 border-b border-slate-100">
+            Catalogue Items ({filteredModels.length})
+          </div>
+          {isLoading ? (
+            <div className="text-xs text-slate-500 py-8 text-center">Loading catalogue...</div>
+          ) : filteredModels.length === 0 ? (
+            <div className="text-xs text-slate-500 py-8 text-center">
+              No glass models match your filter. Upload models in the 3D Model Library.
+            </div>
           ) : (
-            <div className="absolute inset-0 flex items-center justify-center text-gray-400">
-              <div className="text-center">
-                <Box className="w-16 h-16 mx-auto mb-4 text-gray-600" />
-                <p className="text-lg font-medium">3D Glass Product Viewer</p>
-                <p className="text-sm mt-1">Select a product from the catalogue to view it in 3D</p>
-              </div>
-            </div>
+            filteredModels.map((model) => (
+              <button
+                key={model.id}
+                type="button"
+                onClick={() => setSelectedModelId(model.id)}
+                className={`w-full text-left p-3 rounded-lg border transition-colors ${
+                  selectedModel?.id === model.id
+                    ? 'border-blue-500 bg-blue-50'
+                    : 'border-slate-200 bg-white hover:bg-slate-50'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-sm font-semibold text-slate-900 truncate">
+                    {model.name}
+                  </span>
+                  <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
+                    {model.modelFilePath ? model.modelFormat || 'GLB' : 'PARAM'}
+                  </span>
+                </div>
+                <p className="text-xs text-slate-500 mt-1 line-clamp-2">
+                  {model.description || model.code}
+                </p>
+              </button>
+            ))
           )}
-        </div>
+        </aside>
 
-        {/* Bottom Panel - Model List */}
-        <div className="h-48 border-t border-gray-200 bg-white p-4 overflow-y-auto flex-shrink-0">
-          <h3 className="font-semibold mb-3 text-gray-900">Available Models ({models?.length ?? 0})</h3>
-          <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-3">
-            {models?.map((model) => {
-              const thumb = model.thumbnailPath || model.previewImagePath;
-              return (
-                <button
-                  key={model.id}
-                  onClick={() => setSelectedModel(model)}
-                  className={`text-left border rounded-lg p-2 hover:border-blue-500 transition-colors ${
-                    selectedModel?.id === model.id ? 'border-blue-500 bg-blue-50' : 'border-gray-200'
-                  }`}
-                >
-                  <div className="aspect-square bg-gray-100 rounded mb-2 flex items-center justify-center overflow-hidden">
-                    {thumb ? (
-                      <img src={thumb} alt={model.name} className="w-full h-full object-cover" />
-                    ) : (
-                      <Box className="w-8 h-8 text-gray-400" />
-                    )}
-                  </div>
-                  <p className="text-xs font-medium text-gray-900 truncate">{model.name}</p>
-                  <p className="text-[10px] text-gray-500">{model.status}</p>
-                </button>
-              );
-            })}
-            {models && models.length === 0 && (
-              <p className="col-span-full text-sm text-gray-500 py-6 text-center">No models in this category.</p>
-            )}
-          </div>
-        </div>
-      </div>
+        {/* Right: Interactive 3D Showcase */}
+        <section className="lg:col-span-8 bg-white rounded-xl border border-slate-200 overflow-hidden flex flex-col">
+          <div className="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Box className="w-4 h-4 text-blue-600" />
+              <div>
+                <h2 className="text-sm font-semibold text-slate-900">
+                  {selectedModel ? selectedModel.name : 'Architectural Glass Showcase'}
+                </h2>
+                <p className="text-[11px] text-slate-500">
+                  {activeModelBlob
+                    ? `Uploaded ${selectedModel?.modelFormat || 'GLB'} Asset (${(
+                        activeModelBlob.size / 1024
+                      ).toFixed(1)} KB)`
+                    : `Parametric ${hints.glassType.replace(/_/g, ' ')} • ${hints.widthMm} × ${
+                        hints.heightMm
+                      } × ${hints.thicknessMm} mm`}
+                </p>
+              </div>
+            </div>
 
-      {/* Right Panel - Specifications */}
-      <div className="w-80 border-l border-gray-200 bg-gray-50 p-4 overflow-y-auto flex-shrink-0">
-        <h2 className="text-lg font-semibold mb-4 text-gray-900">Specifications</h2>
-        {selectedModel ? (
-          <div className="space-y-4">
-            <div>
-              <label className="text-xs font-medium text-gray-500 uppercase tracking-wide">Name</label>
-              <p className="font-semibold text-gray-900 mt-0.5">{selectedModel.name}</p>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setAutoRotate((r) => !r)}
+                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium border ${
+                  autoRotate
+                    ? 'bg-blue-600 text-white border-blue-600'
+                    : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                }`}
+              >
+                <RotateCw className="w-3.5 h-3.5" /> 360°
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate('/glass3d/structural')}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white text-slate-700 border border-slate-300 hover:bg-slate-50"
+              >
+                <Layers className="w-3.5 h-3.5" /> Inspect Structure
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate('/glass3d/configurator')}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700"
+              >
+                <ExternalLink className="w-3.5 h-3.5" /> Configure Product
+              </button>
             </div>
-            <div>
-              <label className="text-xs font-medium text-gray-500 uppercase tracking-wide">Code</label>
-              <p className="text-sm text-gray-800 mt-0.5">{selectedModel.code}</p>
-            </div>
-            <div>
-              <label className="text-xs font-medium text-gray-500 uppercase tracking-wide">Status</label>
-              <p className="inline-block mt-0.5 px-2 py-1 rounded text-xs bg-green-100 text-green-700">
-                {selectedModel.status}
-              </p>
-            </div>
-            <div>
-              <label className="text-xs font-medium text-gray-500 uppercase tracking-wide">Version</label>
-              <p className="text-sm text-gray-800 mt-0.5">v{selectedModel.version}</p>
-            </div>
-            <div>
-              <label className="text-xs font-medium text-gray-500 uppercase tracking-wide">Format</label>
-              <p className="text-sm text-gray-800 mt-0.5">{selectedModel.modelFormat}</p>
-            </div>
-            <div>
-              <label className="text-xs font-medium text-gray-500 uppercase tracking-wide">Dimensions</label>
-              <p className="text-sm text-gray-800 mt-0.5">
-                {dimensions.width.toFixed(3)} × {dimensions.height.toFixed(3)} × {(dimensions.thickness * 1000).toFixed(1)} mm
-              </p>
-            </div>
-            {selectedModel.description && (
-              <div>
-                <label className="text-xs font-medium text-gray-500 uppercase tracking-wide">Description</label>
-                <p className="text-sm text-gray-700 mt-0.5">{selectedModel.description}</p>
-              </div>
-            )}
-            {thumbnailUrl && (
-              <div>
-                <label className="text-xs font-medium text-gray-500 uppercase tracking-wide">Preview</label>
-                <img src={thumbnailUrl} alt={selectedModel.name} className="mt-1 w-full rounded-lg border border-gray-200" />
-              </div>
-            )}
           </div>
-        ) : (
-          <p className="text-gray-500 text-sm">Select a model to view specifications</p>
-        )}
+
+          <div className="flex-1 min-h-[480px]">
+            <Glass3DViewer
+              modelBlob={activeModelBlob}
+              glassType={hints.glassType}
+              widthMm={hints.widthMm}
+              heightMm={hints.heightMm}
+              thicknessMm={hints.thicknessMm}
+              shape={hints.shape}
+              colorHex={hints.colorHex}
+              autoRotate={autoRotate}
+              showDimensions={!activeModelBlob}
+              className="rounded-none border-0"
+            />
+          </div>
+        </section>
       </div>
     </div>
   );
-}
+};
+
+export default ProductCatalogue;

@@ -18,6 +18,7 @@ public interface Glass3dConfigurationRepository extends JpaRepository<Glass3dCon
     List<Glass3dConfigurationEntity> findByCompanyIdAndProductId(UUID companyId, UUID productId);
     List<Glass3dConfigurationEntity> findByCompanyIdAndStatus(UUID companyId, String status);
     List<Glass3dConfigurationEntity> findByCompanyIdAndIsTemplateTrue(UUID companyId);
+    Optional<Glass3dConfigurationEntity> findByIdAndCompanyId(UUID id, UUID companyId);
     Optional<Glass3dConfigurationEntity> findByCompanyIdAndCode(UUID companyId, String code);
     boolean existsByCompanyIdAndCode(UUID companyId, String code);
 }

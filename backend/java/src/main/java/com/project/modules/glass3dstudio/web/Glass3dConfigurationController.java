@@ -2,9 +2,10 @@ package com.project.modules.glass3dstudio.web;
 
 import com.project.modules.glass3dstudio.application.dto.Glass3dConfigurationDto;
 import com.project.modules.glass3dstudio.application.service.Glass3dConfigurationService;
-import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.tags.Tag;
+import com.project.modules.security.api.UserPrincipal;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -12,8 +13,8 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/glass3d/configurations")
-@Tag(name = "Glass 3D Studio - Configurations", description = "Glass 3D Configuration Management")
 public class Glass3dConfigurationController {
+
     private final Glass3dConfigurationService configurationService;
 
     public Glass3dConfigurationController(Glass3dConfigurationService configurationService) {
@@ -21,65 +22,83 @@ public class Glass3dConfigurationController {
     }
 
     @GetMapping
-    @Operation(summary = "Get all configurations")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<List<Glass3dConfigurationDto>> getAllConfigurations() {
         return ResponseEntity.ok(configurationService.getAllConfigurations());
     }
 
     @GetMapping("/customer/{customerId}")
-    @Operation(summary = "Get configurations by customer")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<List<Glass3dConfigurationDto>> getConfigurationsByCustomer(@PathVariable UUID customerId) {
         return ResponseEntity.ok(configurationService.getConfigurationsByCustomer(customerId));
     }
 
     @GetMapping("/quotation/{quotationId}")
-    @Operation(summary = "Get configurations by quotation")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<List<Glass3dConfigurationDto>> getConfigurationsByQuotation(@PathVariable UUID quotationId) {
         return ResponseEntity.ok(configurationService.getConfigurationsByQuotation(quotationId));
     }
 
     @GetMapping("/sales-order/{salesOrderId}")
-    @Operation(summary = "Get configurations by sales order")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<List<Glass3dConfigurationDto>> getConfigurationsBySalesOrder(@PathVariable UUID salesOrderId) {
         return ResponseEntity.ok(configurationService.getConfigurationsBySalesOrder(salesOrderId));
     }
 
     @GetMapping("/templates")
-    @Operation(summary = "Get template configurations")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<List<Glass3dConfigurationDto>> getTemplates() {
         return ResponseEntity.ok(configurationService.getTemplates());
     }
 
     @GetMapping("/{id}")
-    @Operation(summary = "Get configuration by ID")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<Glass3dConfigurationDto> getConfigurationById(@PathVariable UUID id) {
         return ResponseEntity.ok(configurationService.getConfigurationById(id));
     }
 
     @PostMapping
-    @Operation(summary = "Create new configuration")
-    public ResponseEntity<Glass3dConfigurationDto> createConfiguration(@RequestBody Glass3dConfigurationDto dto) {
-        return ResponseEntity.ok(configurationService.createConfiguration(dto));
+    @PreAuthorize("hasAnyRole('PLATFORM_SUPER_ADMIN','COMPANY_OWNER','COMPANY_SUPER_ADMIN','COMPANY_ADMIN','ADMIN','MANAGER','DEPARTMENT_MANAGER','PRODUCTION_MANAGER','ESTIMATOR','SALES_MANAGER','SALES_EXECUTIVE') or hasAuthority('PERM_GLASS_ENGINEERING.MANAGE')")
+    public ResponseEntity<Glass3dConfigurationDto> createConfiguration(
+            @RequestBody Glass3dConfigurationDto dto,
+            @AuthenticationPrincipal UserPrincipal principal
+    ) {
+        UUID actorId = principal != null ? principal.getId() : null;
+        return ResponseEntity.ok(configurationService.createConfiguration(dto, actorId));
     }
 
     @PutMapping("/{id}")
-    @Operation(summary = "Update configuration")
+    @PreAuthorize("hasAnyRole('PLATFORM_SUPER_ADMIN','COMPANY_OWNER','COMPANY_SUPER_ADMIN','COMPANY_ADMIN','ADMIN','MANAGER','DEPARTMENT_MANAGER','PRODUCTION_MANAGER','ESTIMATOR','SALES_MANAGER','SALES_EXECUTIVE') or hasAuthority('PERM_GLASS_ENGINEERING.MANAGE')")
     public ResponseEntity<Glass3dConfigurationDto> updateConfiguration(
             @PathVariable UUID id,
-            @RequestBody Glass3dConfigurationDto dto) {
+            @RequestBody Glass3dConfigurationDto dto
+    ) {
         return ResponseEntity.ok(configurationService.updateConfiguration(id, dto));
     }
 
     @PostMapping("/{id}/approve")
-    @Operation(summary = "Approve configuration")
+    @PreAuthorize("hasAnyRole('PLATFORM_SUPER_ADMIN','COMPANY_OWNER','COMPANY_SUPER_ADMIN','COMPANY_ADMIN','ADMIN','MANAGER','PRODUCTION_MANAGER','QUALITY_MANAGER') or hasAuthority('PERM_GLASS_ENGINEERING.MANAGE')")
     public ResponseEntity<Glass3dConfigurationDto> approveConfiguration(
             @PathVariable UUID id,
-            @RequestParam UUID approvedBy) {
-        return ResponseEntity.ok(configurationService.approveConfiguration(id, approvedBy));
+            @RequestParam(required = false) String notes,
+            @AuthenticationPrincipal UserPrincipal principal
+    ) {
+        UUID approverId = principal != null ? principal.getId() : null;
+        return ResponseEntity.ok(configurationService.approveConfiguration(id, approverId, notes));
+    }
+
+    @PostMapping("/{id}/clone")
+    @PreAuthorize("hasAnyRole('PLATFORM_SUPER_ADMIN','COMPANY_OWNER','COMPANY_SUPER_ADMIN','COMPANY_ADMIN','ADMIN','MANAGER','DEPARTMENT_MANAGER','PRODUCTION_MANAGER','ESTIMATOR','SALES_MANAGER','SALES_EXECUTIVE') or hasAuthority('PERM_GLASS_ENGINEERING.MANAGE')")
+    public ResponseEntity<Glass3dConfigurationDto> cloneConfiguration(
+            @PathVariable UUID id,
+            @AuthenticationPrincipal UserPrincipal principal
+    ) {
+        UUID actorId = principal != null ? principal.getId() : null;
+        return ResponseEntity.ok(configurationService.cloneConfiguration(id, actorId));
     }
 
     @DeleteMapping("/{id}")
-    @Operation(summary = "Delete configuration")
+    @PreAuthorize("hasAnyRole('PLATFORM_SUPER_ADMIN','COMPANY_OWNER','COMPANY_SUPER_ADMIN','COMPANY_ADMIN','ADMIN','MANAGER') or hasAuthority('PERM_GLASS_ENGINEERING.MANAGE')")
     public ResponseEntity<Void> deleteConfiguration(@PathVariable UUID id) {
         configurationService.deleteConfiguration(id);
         return ResponseEntity.noContent().build();

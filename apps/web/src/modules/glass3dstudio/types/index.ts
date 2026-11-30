@@ -12,6 +12,18 @@ export interface Glass3dCategory {
   createdBy?: string;
 }
 
+export interface Glass3dModelVersion {
+  id: string;
+  modelId: string;
+  versionNumber: number;
+  filePath: string;
+  fileSize?: number;
+  checksum?: string;
+  changeNotes?: string;
+  createdAt: string;
+  createdBy?: string;
+}
+
 export interface Glass3dModel {
   id: string;
   companyId: string;
@@ -35,20 +47,73 @@ export interface Glass3dModel {
   updatedAt: string;
   createdBy?: string;
   publishedAt?: string;
+  checksum?: string;
 }
 
+export type LayerType =
+  | 'GLASS'
+  | 'INTERLAYER'
+  | 'AIR_GAP'
+  | 'SPACER'
+  | 'COATING'
+  | 'DESICCANT';
+
 export interface Glass3dLayer {
-  id: string;
-  configurationId: string;
+  id?: string;
+  configurationId?: string;
   layerSequence: number;
-  layerType: string;
+  layerType: LayerType | string;
   materialId?: string;
-  thicknessMm?: number;
+  thicknessMm: number;
   glassType?: string;
   colorHex?: string;
   transparency?: number;
   properties?: string;
-  createdAt: string;
+  label?: string;
+  spacerMaterial?: SpacerMaterial;
+  gasFill?: GasFillType;
+  interlayerType?: InterlayerType;
+  createdAt?: string;
+}
+
+export interface GlassDrillHole {
+  /** Horizontal offset from center in mm */
+  xMm: number;
+  /** Vertical offset from center in mm */
+  yMm: number;
+  /** Hole diameter in mm */
+  diameterMm: number;
+}
+
+export type CustomShapePreset =
+  | 'ARCH_TOP'
+  | 'TRAPEZOID'
+  | 'NOTCHED_SHOWER'
+  | 'L_CUTOUT'
+  | 'OCTAGON';
+
+export type MeasurementUnit = 'mm' | 'cm' | 'in' | 'm';
+
+export type InterlayerType = 'PVB' | 'SGP' | 'EVA' | 'ACOUSTIC_PVB' | 'NONE';
+
+export type SpacerMaterial = 'ALUMINUM' | 'WARM_EDGE' | 'STAINLESS_STEEL';
+
+export type GasFillType = 'AIR' | 'ARGON' | 'KRYPTON';
+
+export type ViewerMode = 'assembled' | 'exploded' | 'cross-section';
+
+export type CameraPreset = 'isometric' | 'front' | 'side' | 'top' | 'edge';
+
+export interface Glass3dCustomProperties {
+  bendRadiusMm?: number;
+  arcAngleDeg?: number;
+  customShapePreset?: CustomShapePreset;
+  drillHoles?: GlassDrillHole[];
+  interlayerThicknessMm?: number;
+  spacerMaterial?: SpacerMaterial;
+  gasFill?: GasFillType;
+  lowECoatingSurface?: 'NONE' | 'SURFACE_2' | 'SURFACE_3';
+  unit?: MeasurementUnit;
 }
 
 export interface Glass3dConfiguration {
@@ -69,7 +134,7 @@ export interface Glass3dConfiguration {
   numLayers?: number;
   colorHex?: string;
   transparency?: number;
-  shape?: 'RECTANGULAR' | 'CIRCULAR' | 'OVAL' | 'CUSTOM';
+  shape?: GlassShape;
   cornerRadiusMm?: number;
   edgeType?: string;
   surfaceTreatment?: string;
@@ -86,7 +151,7 @@ export interface Glass3dConfiguration {
   layers?: Glass3dLayer[];
 }
 
-export type GlassType = 
+export type GlassType =
   | 'TOUGHENED'
   | 'TEMPERED'
   | 'LAMINATED'
@@ -106,4 +171,45 @@ export type GlassShape = 'RECTANGULAR' | 'CIRCULAR' | 'OVAL' | 'CUSTOM';
 
 export type EdgeType = 'FLAT' | 'BEVELED' | 'POLISHED' | 'PENCIL' | 'OGEE';
 
-export type SurfaceTreatment = 'NONE' | 'FROSTED' | 'ETCHED' | 'SILK_SCREEN' | 'DIGITAL_PRINT';
+export type SurfaceTreatment =
+  | 'NONE'
+  | 'FROSTED'
+  | 'ETCHED'
+  | 'SILK_SCREEN'
+  | 'DIGITAL_PRINT';
+
+export interface GlassEngineeringParams {
+  widthMm: number;
+  heightMm: number;
+  thicknessMm: number;
+  glassType: GlassType | string;
+  shape: GlassShape;
+  cornerRadiusMm?: number;
+  edgeType?: EdgeType | string;
+  surfaceTreatment?: SurfaceTreatment | string;
+  colorHex?: string;
+  transparency?: number;
+  interlayerType?: InterlayerType | string;
+  interlayerThicknessMm?: number;
+  spacerThicknessMm?: number;
+  spacerMaterial?: SpacerMaterial;
+  gasFill?: GasFillType;
+  bendRadiusMm?: number;
+  arcAngleDeg?: number;
+  customShapePreset?: CustomShapePreset;
+  drillHoles?: GlassDrillHole[];
+  layers?: Glass3dLayer[];
+}
+
+export interface OpticalThermalMetrics {
+  uValueWm2K: number;
+  shgc: number;
+  visibleTransmittancePct: number;
+  reflectancePct: number;
+  acousticRwDb: number;
+  areaM2: number;
+  totalThicknessMm: number;
+  weightKg: number;
+  weightPerM2Kg: number;
+  refractiveIndex: number;
+}

@@ -52,6 +52,7 @@ public class FeatureAndBoundaryInterceptor implements HandlerInterceptor {
         ROUTE_FEATURE_MAP.put("/api/v1/inventory", "INVENTORY.STOCK_MANAGEMENT");
         ROUTE_FEATURE_MAP.put("/api/v1/reports", "REPORTS.PRODUCTION_DASHBOARD");
         ROUTE_FEATURE_MAP.put("/api/v1/finance", "FINANCE.CUSTOMER_INVOICE");
+        ROUTE_FEATURE_MAP.put("/api/glass3d", "GLASS_3D_STUDIO");
     }
 
     private final FeatureAccessService featureAccessService;
@@ -77,7 +78,7 @@ public class FeatureAndBoundaryInterceptor implements HandlerInterceptor {
             return true;
         }
         String path = request.getRequestURI();
-        if (path == null || !path.startsWith("/api/v1/")) {
+        if (path == null || (!path.startsWith("/api/v1/") && !path.startsWith("/api/glass3d/"))) {
             return true;
         }
         if (path.startsWith("/api/v1/auth/") || path.startsWith("/api/v1/features/")) {
@@ -178,7 +179,7 @@ public class FeatureAndBoundaryInterceptor implements HandlerInterceptor {
 
         @Override
         public void addInterceptors(InterceptorRegistry registry) {
-            registry.addInterceptor(interceptor).addPathPatterns("/api/v1/**");
+            registry.addInterceptor(interceptor).addPathPatterns("/api/v1/**", "/api/glass3d/**");
         }
     }
 }

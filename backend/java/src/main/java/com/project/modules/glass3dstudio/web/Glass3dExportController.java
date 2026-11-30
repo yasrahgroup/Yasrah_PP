@@ -1,20 +1,18 @@
 package com.project.modules.glass3dstudio.web;
 
 import com.project.modules.glass3dstudio.application.service.Glass3dExportService;
-import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
-import java.io.IOException;
 import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/glass3d/export")
-@Tag(name = "Glass 3D Studio - Export", description = "Glass 3D Export and Documentation")
 public class Glass3dExportController {
+
     private final Glass3dExportService exportService;
 
     public Glass3dExportController(Glass3dExportService exportService) {
@@ -22,42 +20,52 @@ public class Glass3dExportController {
     }
 
     @GetMapping("/configuration/{id}/json")
-    @Operation(summary = "Export configuration as JSON")
-    public ResponseEntity<byte[]> exportConfigurationAsJson(@PathVariable UUID id) throws IOException {
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<byte[]> exportConfigurationAsJson(@PathVariable UUID id) {
         byte[] data = exportService.exportConfigurationAsJson(id);
         return ResponseEntity.ok()
-                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=glass3d-config-" + id + ".json")
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"glass3d-config-" + id + ".json\"")
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(data);
     }
 
     @GetMapping("/configuration/{id}/csv")
-    @Operation(summary = "Export configuration as CSV")
-    public ResponseEntity<byte[]> exportConfigurationAsCsv(@PathVariable UUID id) throws IOException {
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<byte[]> exportConfigurationAsCsv(@PathVariable UUID id) {
         byte[] data = exportService.exportConfigurationAsCsv(id);
         return ResponseEntity.ok()
-                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=glass3d-config-" + id + ".csv")
-                .contentType(MediaType.TEXT_PLAIN)
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"glass3d-config-" + id + ".csv\"")
+                .contentType(MediaType.parseMediaType("text/csv; charset=UTF-8"))
+                .body(data);
+    }
+
+    @GetMapping("/configuration/{id}/glb")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<byte[]> exportConfigurationAsGlb(@PathVariable UUID id) {
+        byte[] data = exportService.exportConfigurationAsGlb(id);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"glass3d-config-" + id + ".glb\"")
+                .contentType(MediaType.parseMediaType("model/gltf-binary"))
                 .body(data);
     }
 
     @GetMapping("/model/{id}/glb")
-    @Operation(summary = "Export model as GLB")
-    public ResponseEntity<byte[]> exportModelAsGlb(@PathVariable UUID id) throws IOException {
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<byte[]> exportModelAsGlb(@PathVariable UUID id) {
         byte[] data = exportService.exportModelAsGlb(id);
         return ResponseEntity.ok()
-                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=glass3d-model-" + id + ".glb")
-                .contentType(MediaType.APPLICATION_OCTET_STREAM)
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"glass3d-model-" + id + ".glb\"")
+                .contentType(MediaType.parseMediaType("model/gltf-binary"))
                 .body(data);
     }
 
     @GetMapping("/configuration/{id}/report")
-    @Operation(summary = "Generate technical report")
-    public ResponseEntity<byte[]> generateTechnicalReport(@PathVariable UUID id) throws IOException {
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<byte[]> generateTechnicalReport(@PathVariable UUID id) {
         byte[] data = exportService.generateTechnicalReport(id);
         return ResponseEntity.ok()
-                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=glass3d-report-" + id + ".txt")
-                .contentType(MediaType.TEXT_PLAIN)
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"glass3d-report-" + id + ".pdf\"")
+                .contentType(MediaType.APPLICATION_PDF)
                 .body(data);
     }
 }
