@@ -22,7 +22,7 @@ public class Glass3dConfigurationController {
     }
 
     private static final String VIEW_AUTH =
-            "hasAnyRole('PLATFORM_SUPER_ADMIN','COMPANY_OWNER','COMPANY_SUPER_ADMIN','COMPANY_ADMIN','ADMIN','MANAGER','DEPARTMENT_MANAGER','PRODUCTION_MANAGER','SALES_MANAGER','SALES_EXECUTIVE','ESTIMATOR','QUALITY_MANAGER','QC','ASSEMBLY_OPERATOR') or hasAuthority('PERM_GLASS_ENGINEERING.MANAGE') or hasAuthority('PERM_GLASS3D.VIEW')";
+            "@authz.hasPermission(authentication, 'GLASS3D.VIEW')";
 
     @GetMapping
     @PreAuthorize(VIEW_AUTH)
@@ -61,7 +61,7 @@ public class Glass3dConfigurationController {
     }
 
     @PostMapping
-    @PreAuthorize("hasAnyRole('PLATFORM_SUPER_ADMIN','COMPANY_OWNER','COMPANY_SUPER_ADMIN','COMPANY_ADMIN','ADMIN','MANAGER','DEPARTMENT_MANAGER','PRODUCTION_MANAGER','ESTIMATOR','SALES_MANAGER','SALES_EXECUTIVE') or hasAuthority('PERM_GLASS_ENGINEERING.MANAGE')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'GLASS3D.MANAGE') or @authz.hasPermission(authentication, 'SALES.QUOTATION.CREATE')")
     public ResponseEntity<Glass3dConfigurationDto> createConfiguration(
             @RequestBody Glass3dConfigurationDto dto,
             @AuthenticationPrincipal UserPrincipal principal
@@ -71,7 +71,7 @@ public class Glass3dConfigurationController {
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAnyRole('PLATFORM_SUPER_ADMIN','COMPANY_OWNER','COMPANY_SUPER_ADMIN','COMPANY_ADMIN','ADMIN','MANAGER','DEPARTMENT_MANAGER','PRODUCTION_MANAGER','ESTIMATOR','SALES_MANAGER','SALES_EXECUTIVE') or hasAuthority('PERM_GLASS_ENGINEERING.MANAGE')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'GLASS3D.MANAGE')")
     public ResponseEntity<Glass3dConfigurationDto> updateConfiguration(
             @PathVariable UUID id,
             @RequestBody Glass3dConfigurationDto dto
@@ -80,7 +80,7 @@ public class Glass3dConfigurationController {
     }
 
     @PostMapping("/{id}/approve")
-    @PreAuthorize("hasAnyRole('PLATFORM_SUPER_ADMIN','COMPANY_OWNER','COMPANY_SUPER_ADMIN','COMPANY_ADMIN','ADMIN','MANAGER','PRODUCTION_MANAGER','QUALITY_MANAGER') or hasAuthority('PERM_GLASS_ENGINEERING.MANAGE')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'GLASS3D.MANAGE')")
     public ResponseEntity<Glass3dConfigurationDto> approveConfiguration(
             @PathVariable UUID id,
             @RequestParam(required = false) String notes,
@@ -91,7 +91,7 @@ public class Glass3dConfigurationController {
     }
 
     @PostMapping("/{id}/clone")
-    @PreAuthorize("hasAnyRole('PLATFORM_SUPER_ADMIN','COMPANY_OWNER','COMPANY_SUPER_ADMIN','COMPANY_ADMIN','ADMIN','MANAGER','DEPARTMENT_MANAGER','PRODUCTION_MANAGER','ESTIMATOR','SALES_MANAGER','SALES_EXECUTIVE') or hasAuthority('PERM_GLASS_ENGINEERING.MANAGE')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'GLASS3D.MANAGE') or @authz.hasPermission(authentication, 'SALES.QUOTATION.CREATE')")
     public ResponseEntity<Glass3dConfigurationDto> cloneConfiguration(
             @PathVariable UUID id,
             @AuthenticationPrincipal UserPrincipal principal
@@ -101,7 +101,7 @@ public class Glass3dConfigurationController {
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAnyRole('PLATFORM_SUPER_ADMIN','COMPANY_OWNER','COMPANY_SUPER_ADMIN','COMPANY_ADMIN','ADMIN','MANAGER') or hasAuthority('PERM_GLASS_ENGINEERING.MANAGE')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'GLASS3D.MANAGE')")
     public ResponseEntity<Void> deleteConfiguration(@PathVariable UUID id) {
         configurationService.deleteConfiguration(id);
         return ResponseEntity.noContent().build();

@@ -1,4 +1,3 @@
-export * from './pages/ProductionWorkflowPage';
 export * from './pages/JobCardListPage';
 export * from './pages/JobCardPage';
 export * from './pages/ScanPage';

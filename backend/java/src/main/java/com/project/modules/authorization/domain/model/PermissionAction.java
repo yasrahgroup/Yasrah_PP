@@ -7,11 +7,16 @@ public enum PermissionAction {
     VIEW,
     CREATE,
     EDIT,
+    UPDATE,
     DELETE,
     APPROVE,
     REJECT,
+    EXECUTE,
+    COMPLETE,
+    CANCEL,
     EXPORT,
     PRINT,
     ASSIGN,
-    CONFIGURE
+    CONFIGURE,
+    MANAGE
 }

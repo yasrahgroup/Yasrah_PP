@@ -349,6 +349,8 @@ export function computeGlassAreaM2(params: {
   customShapePreset?: string;
   drillHoles?: Array<Pick<GlassDrillHole, 'diameterMm'> & Partial<Pick<GlassDrillHole, 'xMm' | 'yMm'>>>;
   curved?: boolean;
+  bendRadiusMm?: number;
+  arcAngleDeg?: number;
 }): number {
   const wM = Math.max(0.05, params.widthMm / 1000);
   const hM = Math.max(0.05, params.heightMm / 1000);
@@ -389,6 +391,22 @@ export function computeGlassAreaM2(params: {
       default:
         break;
     }
+  }
+
+  // Width is the straight projected span of the curved panel. Its developed width
+  // follows the cylinder and determines area and nominal mass.
+  if (params.curved) {
+    const angleDeg = params.arcAngleDeg ?? 32;
+    if (!Number.isFinite(angleDeg) || angleDeg < 10 || angleDeg > 150) {
+      throw new RangeError('Curved glass arc angle must be between 10 and 150 degrees.');
+    }
+    const angleRad = (angleDeg * Math.PI) / 180;
+    const bendRadiusM = (params.bendRadiusMm ?? 1600) / 1000;
+    if (!Number.isFinite(bendRadiusM) || bendRadiusM <= 0) {
+      throw new RangeError('Curved glass bend radius must be a finite positive value.');
+    }
+    const midRadiusM = Math.max(bendRadiusM, wM / angleRad);
+    area *= (midRadiusM * angleRad) / wM;
   }
 
   if (!params.curved && params.drillHoles && params.drillHoles.length > 0) {
@@ -528,6 +546,18 @@ export function calculateOpticalThermalMetrics(
     (params.glassType || '').toUpperCase() === 'CURVED' ||
     (typeof params.arcAngleDeg === 'number' && params.arcAngleDeg >= 10);
 
+  if (isCurved) {
+    const radiusMm = params.bendRadiusMm ?? 1600;
+    const maxLayerThicknessMm = Math.max(...resolvedLayers.map((layer) => layer.thicknessMm));
+    if (!Number.isFinite(radiusMm) || radiusMm <= maxLayerThicknessMm / 2) {
+      throw new RangeError('Curved glass bend radius must exceed half of every layer thickness.');
+    }
+    const angleDeg = params.arcAngleDeg ?? 32;
+    if (!Number.isFinite(angleDeg) || angleDeg < 10 || angleDeg > 150) {
+      throw new RangeError('Curved glass arc angle must be between 10 and 150 degrees.');
+    }
+  }
+
   const wM = Math.max(0.05, params.widthMm / 1000);
   const hM = Math.max(0.05, params.heightMm / 1000);
   const cornerRadiusM = Math.max(0, (params.cornerRadiusMm ?? 0) / 1000);
@@ -560,6 +590,8 @@ export function calculateOpticalThermalMetrics(
     customShapePreset: params.customShapePreset,
     drillHoles: params.drillHoles,
     curved: isCurved,
+    bendRadiusMm: params.bendRadiusMm,
+    arcAngleDeg: params.arcAngleDeg,
   });
 
   const perimeterM = computeGlassPerimeterM({

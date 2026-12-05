@@ -20,6 +20,7 @@ import {
   isNavItemActive,
 } from '../../platform/navigation/navigation';
 import { useFeatures } from '../../platform/features/FeatureContext';
+import { usePermissions } from '../../platform/authorization/PermissionContext';
 
 export interface SidebarProps {
   user: { full_name: string; role: string; tenant_id?: string | null; username?: string | null } | null;
@@ -48,6 +49,7 @@ export function Sidebar({
   const navigate = useNavigate();
   const searchInputRef = useRef<HTMLInputElement>(null);
   const { features: enabledFeatures } = useFeatures();
+  const { checkModulePermission } = usePermissions();
 
   // Responsive collapse state: compact icon rail on tablet (<1024px), expanded on desktop (>=1024px)
   const [collapsed, setCollapsed] = useState<boolean>(() =>
@@ -175,8 +177,8 @@ export function Sidebar({
   }, [summary]);
 
   const filteredCategories = useMemo(
-    () => filterNavigationCategories(NAVIGATION_CATEGORIES, searchQuery, user?.role, enabledFeatures, user?.username),
-    [searchQuery, user?.role, user?.username, enabledFeatures]
+    () => filterNavigationCategories(NAVIGATION_CATEGORIES, searchQuery, user?.role, enabledFeatures, user?.username, checkModulePermission),
+    [searchQuery, user?.role, user?.username, enabledFeatures, checkModulePermission]
   );
 
   const isSearching = searchQuery.trim().length > 0;

@@ -23,7 +23,7 @@ public class ScanController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER','OPERATOR','QC','PACKING')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PRODUCTION.EXECUTE')")
     public ScanResponse submitScan(
             @Valid @RequestBody ScanRequest request,
             @AuthenticationPrincipal UserPrincipal user
@@ -32,7 +32,7 @@ public class ScanController {
     }
 
     @GetMapping("/lookup/{qrToken}")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER','OPERATOR','QC','PACKING')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PRODUCTION.EXECUTE') or @authz.hasPermission(authentication, 'PRODUCTION.ORDER.VIEW')")
     public ScanLookupResponse lookupQr(
             @PathVariable String qrToken,
             @RequestParam(name = "station_code", required = false) String stationCode
@@ -41,7 +41,7 @@ public class ScanController {
     }
 
     @GetMapping("/audit")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER','AUDITOR','QC','PACKING','OPERATOR')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PRODUCTION.EXECUTE') or @authz.hasPermission(authentication, 'AUDIT.VIEW')")
     public List<ScanEventResponse> audit(
             @RequestParam(name = "job_card_no", required = false) String jobCardNo,
             @RequestParam(name = "station_code", required = false) String stationCode,

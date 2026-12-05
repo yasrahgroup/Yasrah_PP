@@ -22,11 +22,18 @@ jobs:
           cache: maven
       - name: Run Architecture, Tenant Isolation, Unit & Integration Tests
         run: ./mvnw test -B
+      - name: Upload generated GLB fixtures for independent validation
+        uses: actions/upload-artifact@v4
+        with:
+          name: glass3d-glb-fixtures
+          path: backend/java/target/glb-validation/*.glb
+          if-no-files-found: error
       - name: Package Executable JAR
         run: ./mvnw package -DskipTests -B
 
   monorepo-validation:
     name: Monorepo Boundaries, Shared Packages, Web & Mobile
+    needs: backend-java-test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -43,6 +50,13 @@ jobs:
           else
             pnpm install --no-frozen-lockfile
           fi
+      - name: Download generated GLB fixtures
+        uses: actions/download-artifact@v4
+        with:
+          name: glass3d-glb-fixtures
+          path: backend/java/target/glb-validation
+      - name: Independently validate generated GLB fixtures
+        run: pnpm run validate:glb
       - name: Audit repository boundaries and module ownership
         run: pnpm run audit:boundaries
       - name: Build shared packages and regenerate OpenAPI client

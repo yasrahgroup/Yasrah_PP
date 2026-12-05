@@ -34,6 +34,19 @@ export interface StackLayoutResult {
 }
 
 /**
+ * Nominal thickness input contract: sum of glass and interlayer layers, excluding
+ * insulating cavities. Total assembled thickness is derived from the resolved stack.
+ */
+export function computeSolidStackThicknessMm(layers: Glass3dLayer[]): number {
+  return Number(
+    layers
+      .filter((layer) => layer.layerType === 'GLASS' || layer.layerType === 'INTERLAYER')
+      .reduce((sum, layer) => sum + layer.thicknessMm, 0)
+      .toFixed(2)
+  );
+}
+
+/**
  * Build an accurate engineering layer stack for a glass product configuration.
  * Ensures Laminated, Double Glazed / IGU, and Triple Glazed products have physically
  * distinct glass lites, PVB/SGP/EVA interlayers, and perimeter spacer / gas cavities.
@@ -42,25 +55,39 @@ export function buildDefaultLayersForConfig(params: GlassEngineeringParams): Gla
   if (params.layers && params.layers.length > 0) {
     return [...params.layers]
       .sort((a, b) => a.layerSequence - b.layerSequence)
-      .map((l, idx) => ({
-        ...l,
-        layerSequence: idx + 1,
-        thicknessMm: Math.max(0.1, Number(l.thicknessMm) || 6),
-      }));
+      .map((l, idx) => {
+        const thicknessMm = Number(l.thicknessMm);
+        if (!Number.isFinite(thicknessMm) || thicknessMm <= 0) {
+          throw new RangeError(`Layer ${idx + 1} thickness must be a finite positive value.`);
+        }
+        return { ...l, layerSequence: idx + 1, thicknessMm };
+      });
   }
 
   const glassType = (params.glassType || 'CLEAR_FLOAT').toUpperCase();
-  const baseThick = Math.max(2, Number(params.thicknessMm) || 10);
+  const baseThick = Number(params.thicknessMm);
+  if (!Number.isFinite(baseThick) || baseThick <= 0) {
+    throw new RangeError('Solid stack thickness must be a finite positive value in millimeters.');
+  }
   const interlayerType = (params.interlayerType || 'PVB') as InterlayerType;
-  const interlayerThick = Math.max(0.38, Number(params.interlayerThicknessMm) || 1.52);
-  const spacerThick = Math.max(6, Number(params.spacerThicknessMm) || 12);
+  const interlayerThick = params.interlayerThicknessMm ?? 1.52;
+  const spacerThick = params.spacerThicknessMm ?? 12;
+  if (!Number.isFinite(interlayerThick) || interlayerThick <= 0) {
+    throw new RangeError('Interlayer thickness must be a finite positive value in millimeters.');
+  }
+  if (!Number.isFinite(spacerThick) || spacerThick <= 0) {
+    throw new RangeError('Cavity thickness must be a finite positive value in millimeters.');
+  }
   const spacerMaterial = (params.spacerMaterial || 'ALUMINUM') as SpacerMaterial;
   const gasFill = (params.gasFill || 'ARGON') as GasFillType;
   const colorHex = params.colorHex || '#d8edf5';
   const transparency = params.transparency ?? 0.88;
 
   if (glassType === 'LAMINATED') {
-    const paneThickness = Math.max(3, Number(((baseThick - interlayerThick) / 2).toFixed(2)));
+    const paneThickness = Number(((baseThick - interlayerThick) / 2).toFixed(2));
+    if (paneThickness <= 0) {
+      throw new RangeError('Laminated solid stack must be thicker than its interlayer.');
+    }
     return [
       {
         layerSequence: 1,
@@ -93,7 +120,7 @@ export function buildDefaultLayersForConfig(params: GlassEngineeringParams): Gla
   }
 
   if (glassType === 'DOUBLE_GLAZED' || glassType === 'IGU') {
-    const paneThickness = Math.max(4, Math.min(12, Math.round((baseThick / 2) * 10) / 10));
+    const paneThickness = Number((baseThick / 2).toFixed(2));
     return [
       {
         layerSequence: 1,
@@ -127,7 +154,7 @@ export function buildDefaultLayersForConfig(params: GlassEngineeringParams): Gla
   }
 
   if (glassType === 'TRIPLE_GLAZED') {
-    const paneThickness = Math.max(4, Math.min(10, Math.round((baseThick / 3) * 10) / 10));
+    const paneThickness = Number((baseThick / 3).toFixed(2));
     return [
       {
         layerSequence: 1,
@@ -203,10 +230,10 @@ export function computeLayerStackLayout(
   explosionFactor = 1.0
 ): StackLayoutResult {
   const ordered = [...layers].sort((a, b) => a.layerSequence - b.layerSequence);
-  const totalAssembledThicknessMm = ordered.reduce(
-    (sum, l) => sum + Math.max(0.1, l.thicknessMm || 0),
-    0
-  );
+  if (ordered.some((layer) => !Number.isFinite(layer.thicknessMm) || layer.thicknessMm <= 0)) {
+    throw new RangeError('Every layer thickness must be a finite positive value in millimeters.');
+  }
+  const totalAssembledThicknessMm = ordered.reduce((sum, l) => sum + l.thicknessMm, 0);
 
   // Gap between layers in meters when exploded
   const clampedExplosion = Math.max(0, Math.min(2, explosionFactor));
@@ -218,7 +245,7 @@ export function computeLayerStackLayout(
 
   let cursorZ = -totalDisplayDepthM / 2;
   const positioned: PositionedLayer[] = ordered.map((layer, index) => {
-    const thicknessM = Math.max(0.0005, (layer.thicknessMm || 1) * MM_TO_M);
+    const thicknessM = layer.thicknessMm * MM_TO_M;
     const zMinM = cursorZ;
     const zCenterM = cursorZ + thicknessM / 2;
     const zMaxM = cursorZ + thicknessM;
@@ -547,18 +574,28 @@ export function buildCurvedGlassGeometry(options: {
   /** Optional concentric radial offset in meters for multi-layer curved stacks (zero pinching/overlap) */
   radialOffsetM?: number;
 }): THREE.BufferGeometry {
-  const w = Math.max(0.05, options.widthM);
-  const h = Math.max(0.05, options.heightM);
-  const t = Math.max(0.001, options.thicknessM);
+  const w = options.widthM;
+  const h = options.heightM;
+  const t = options.thicknessM;
+  if (![w, h, t].every(Number.isFinite) || w <= 0 || h <= 0 || t <= 0) {
+    throw new RangeError('Curved pane dimensions and thickness must be finite positive values.');
+  }
   const segs = Math.max(16, Math.min(96, options.radialSegments ?? 48));
   const radialOffset = options.radialOffsetM ?? 0;
 
   // Derive consistent base radius & central angle
   let arcAngleRad: number;
   let baseMidRadius: number;
-  if (options.arcAngleDeg && options.arcAngleDeg > 5) {
-    arcAngleRad = THREE.MathUtils.degToRad(Math.min(165, Math.max(10, options.arcAngleDeg)));
-    baseMidRadius = Math.max(options.bendRadiusM ?? 0, w / arcAngleRad);
+  if (typeof options.arcAngleDeg === 'number') {
+    if (!Number.isFinite(options.arcAngleDeg) || options.arcAngleDeg < 10 || options.arcAngleDeg > 150) {
+      throw new RangeError('Curved glass arc angle must be between 10 and 150 degrees.');
+    }
+    arcAngleRad = THREE.MathUtils.degToRad(options.arcAngleDeg);
+    const requestedRadius = options.bendRadiusM ?? 0;
+    if (!Number.isFinite(requestedRadius) || requestedRadius <= t / 2) {
+      throw new RangeError('Curved glass bend radius must exceed half the glass thickness.');
+    }
+    baseMidRadius = Math.max(requestedRadius, w / arcAngleRad);
   } else {
     baseMidRadius = Math.max(w * 0.6, options.bendRadiusM ?? Math.max(w * 1.15, 0.8));
     arcAngleRad = Math.min(Math.PI * 0.92, w / baseMidRadius);
@@ -753,7 +790,11 @@ export function buildSpacerFrameGeometry(options: {
 
   if (isCurved) {
     // Build a true concentric curved perimeter spacer frame (top, bottom, left, right curved bars)
-    const arcRad = THREE.MathUtils.degToRad(Math.min(165, Math.max(10, options.arcAngleDeg ?? 32)));
+    const arcDeg = options.arcAngleDeg ?? 32;
+    if (!Number.isFinite(arcDeg) || arcDeg < 10 || arcDeg > 150) {
+      throw new RangeError('Curved glass arc angle must be between 10 and 150 degrees.');
+    }
+    const arcRad = THREE.MathUtils.degToRad(arcDeg);
     const baseMidRadius = Math.max(
       options.bendRadiusMm ? options.bendRadiusMm * MM_TO_M : 0,
       widthM / arcRad
@@ -893,7 +934,10 @@ export function buildGasCavityGeometry(options: {
   if (isCurved) {
     const innerW = Math.max(0.05, widthM - totalInsetM * 2);
     const innerH = Math.max(0.05, heightM - totalInsetM * 2);
-    const fullArc = Math.min(165, Math.max(10, options.arcAngleDeg ?? 32));
+    const fullArc = options.arcAngleDeg ?? 32;
+    if (!Number.isFinite(fullArc) || fullArc < 10 || fullArc > 150) {
+      throw new RangeError('Curved glass arc angle must be between 10 and 150 degrees.');
+    }
     return buildCurvedGlassGeometry({
       widthM: innerW,
       heightM: innerH,

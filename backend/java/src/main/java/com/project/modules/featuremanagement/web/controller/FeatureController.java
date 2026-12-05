@@ -40,7 +40,7 @@ public class FeatureController {
     }
 
     @GetMapping("/company/features")
-    @PreAuthorize("hasAnyRole('COMPANY_SUPER_ADMIN','COMPANY_ADMIN','ADMIN','MANAGER')")
+    @PreAuthorize("isAuthenticated()")
     public EffectiveFeatureSetResponse getCompanyEffectiveFeatures() {
         return featureAccessService.getEffectiveFeaturesForTenant(TenantContext.currentOrDefault());
     }
@@ -58,7 +58,7 @@ public class FeatureController {
     }
 
     @PutMapping("/platform/features/{featureKey}")
-    @PreAuthorize("@authz.hasPermission(authentication, 'PLATFORM.FEATURE_CONFIGURATION.MANAGE')")
+    @PreAuthorize("hasRole('PLATFORM_SUPER_ADMIN')")
     public Map<String, Boolean> togglePlatformFeature(
             @PathVariable String featureKey,
             @RequestBody ToggleGlobalFeatureRequest request,
@@ -80,7 +80,7 @@ public class FeatureController {
     }
 
     @PutMapping("/platform/companies/{companyId}/features")
-    @PreAuthorize("@authz.hasPermission(authentication, 'PLATFORM.FEATURE_CONFIGURATION.MANAGE')")
+    @PreAuthorize("hasRole('PLATFORM_SUPER_ADMIN')")
     public EffectiveFeatureSetResponse updateCompanyFeatures(
             @PathVariable UUID companyId,
             @RequestBody Object requestBody,
@@ -125,7 +125,7 @@ public class FeatureController {
     }
 
     @PostMapping("/platform/companies/{companyId}/features/demo-preset")
-    @PreAuthorize("@authz.hasPermission(authentication, 'PLATFORM.FEATURE_CONFIGURATION.MANAGE')")
+    @PreAuthorize("hasRole('PLATFORM_SUPER_ADMIN')")
     public EffectiveFeatureSetResponse applyDemoPreset(
             @PathVariable UUID companyId,
             @RequestParam(defaultValue = "FULL_DEMO") String preset,

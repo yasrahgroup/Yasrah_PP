@@ -6,7 +6,7 @@
       "test",
       "-c",
       "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\playwright.config.ts",
-      "--project=security"
+      "--project=api"
     ],
     "configFile": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\playwright.config.ts",
     "rootDir": "D:/AZR/Products/POC/Yasrah/Yasrah_PP/e2e",
@@ -34,7 +34,9 @@
         "id": "api",
         "name": "api",
         "testDir": "D:/AZR/Products/POC/Yasrah/Yasrah_PP/e2e",
-        "testIgnore": [],
+        "testIgnore": [
+          "/(authentication|rbac|tenancy|security)\\/.*\\.api\\.spec\\.ts/"
+        ],
         "testMatch": [
           "/.*\\.api\\.spec\\.ts/"
         ],
@@ -83,10 +85,10 @@
         "metadata": {
           "actualWorkers": 1
         },
-        "name": "security",
+        "name": "api",
         "testDir": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e",
         "snapshotDir": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e",
-        "testIgnore": [],
+        "testIgnore": {},
         "testMatch": {},
         "timeout": 60000,
         "use": {
@@ -97,7 +99,7 @@
         },
         "dependencies": [],
         "ignoreSnapshots": false,
-        "__projectId": "security"
+        "__projectId": "api"
       }
     ],
     "quiet": false,
@@ -140,20 +142,71 @@
   },
   "suites": [
     {
-      "title": "authentication\\auth.api.spec.ts",
-      "file": "authentication/auth.api.spec.ts",
+      "title": "crm\\crm.api.spec.ts",
+      "file": "crm/crm.api.spec.ts",
       "column": 0,
       "line": 0,
       "specs": [],
       "suites": [
         {
-          "title": "Authentication & Session Security (API)",
-          "file": "authentication/auth.api.spec.ts",
+          "title": "CRM & Lead-to-Customer Workflow (API)",
+          "file": "crm/crm.api.spec.ts",
+          "line": 5,
+          "column": 6,
+          "specs": [
+            {
+              "title": "creates lead, updates status, converts to customer, and creates enquiry",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "api",
+                  "projectName": "api",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 2668,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-01T09:37:01.606Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "323567ab7496e07a049d-79ef3ccb1aff610455ed",
+              "file": "crm/crm.api.spec.ts",
+              "line": 6,
+              "column": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "dispatch\\dispatch.api.spec.ts",
+      "file": "dispatch/dispatch.api.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "Dispatch & Logistics (API)",
+          "file": "dispatch/dispatch.api.spec.ts",
           "line": 4,
           "column": 6,
           "specs": [
             {
-              "title": "successful login returns access and refresh tokens and /me profile",
+              "title": "lists dispatch notes and enforces dispatch manager / admin permissions",
               "ok": true,
               "tags": [],
               "tests": [
@@ -161,19 +214,19 @@
                   "timeout": 60000,
                   "annotations": [],
                   "expectedStatus": "passed",
-                  "projectId": "security",
-                  "projectName": "security",
+                  "projectId": "api",
+                  "projectName": "api",
                   "results": [
                     {
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 1130,
+                      "duration": 1848,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-11-29T09:28:01.695Z",
+                      "startTime": "2026-12-01T09:37:04.508Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -181,81 +234,30 @@
                   "status": "expected"
                 }
               ],
-              "id": "3bb6c543bf4dd113b8e6-b6b4be771bcd36201a4e",
-              "file": "authentication/auth.api.spec.ts",
+              "id": "f77967e853cb31ad51ea-fe099966269198ef077d",
+              "file": "dispatch/dispatch.api.spec.ts",
               "line": 5,
               "column": 3
-            },
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "estimation\\estimation.api.spec.ts",
+      "file": "estimation/estimation.api.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "Estimation & Glass Calculation Oracle (API)",
+          "file": "estimation/estimation.api.spec.ts",
+          "line": 6,
+          "column": 6,
+          "specs": [
             {
-              "title": "rejects invalid password and unknown user with 401",
-              "ok": true,
-              "tags": [],
-              "tests": [
-                {
-                  "timeout": 60000,
-                  "annotations": [],
-                  "expectedStatus": "passed",
-                  "projectId": "security",
-                  "projectName": "security",
-                  "results": [
-                    {
-                      "workerIndex": 0,
-                      "parallelIndex": 0,
-                      "status": "passed",
-                      "duration": 789,
-                      "errors": [],
-                      "stdout": [],
-                      "stderr": [],
-                      "retry": 0,
-                      "startTime": "2026-11-29T09:28:02.907Z",
-                      "annotations": [],
-                      "attachments": []
-                    }
-                  ],
-                  "status": "expected"
-                }
-              ],
-              "id": "3bb6c543bf4dd113b8e6-0caed522899c2d0cb8d4",
-              "file": "authentication/auth.api.spec.ts",
-              "line": 13,
-              "column": 3
-            },
-            {
-              "title": "rejects disabled user account login",
-              "ok": true,
-              "tags": [],
-              "tests": [
-                {
-                  "timeout": 60000,
-                  "annotations": [],
-                  "expectedStatus": "passed",
-                  "projectId": "security",
-                  "projectName": "security",
-                  "results": [
-                    {
-                      "workerIndex": 0,
-                      "parallelIndex": 0,
-                      "status": "passed",
-                      "duration": 758,
-                      "errors": [],
-                      "stdout": [],
-                      "stderr": [],
-                      "retry": 0,
-                      "startTime": "2026-11-29T09:28:03.736Z",
-                      "annotations": [],
-                      "attachments": []
-                    }
-                  ],
-                  "status": "expected"
-                }
-              ],
-              "id": "3bb6c543bf4dd113b8e6-6eb32af68d946ba4ac8b",
-              "file": "authentication/auth.api.spec.ts",
-              "line": 25,
-              "column": 3
-            },
-            {
-              "title": "rejects login for suspended tenant",
+              "title": "validates area m2, sq ft, minimum chargeable area, and rate card endpoints",
               "ok": false,
               "tags": [],
               "tests": [
@@ -263,68 +265,85 @@
                   "timeout": 60000,
                   "annotations": [],
                   "expectedStatus": "passed",
-                  "projectId": "security",
-                  "projectName": "security",
+                  "projectId": "api",
+                  "projectName": "api",
                   "results": [
                     {
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "failed",
-                      "duration": 838,
+                      "duration": 1480,
                       "error": {
-                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoContain\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // indexOf\u001b[22m\n\nExpected value: \u001b[32m200\u001b[39m\nReceived array: \u001b[31m[401, 403]\u001b[39m",
-                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoContain\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // indexOf\u001b[22m\n\nExpected value: \u001b[32m200\u001b[39m\nReceived array: \u001b[31m[401, 403]\u001b[39m\n    at D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\authentication\\auth.api.spec.ts:36:24",
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m200\u001b[39m\nReceived: \u001b[31m403\u001b[39m",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m200\u001b[39m\nReceived: \u001b[31m403\u001b[39m\n    at D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\estimation\\estimation.api.spec.ts:11:35",
                         "location": {
-                          "file": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\authentication\\auth.api.spec.ts",
-                          "column": 24,
-                          "line": 36
+                          "file": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\estimation\\estimation.api.spec.ts",
+                          "column": 35,
+                          "line": 11
                         },
-                        "snippet": " \u001b[90m 34 |\u001b[39m       data\u001b[33m:\u001b[39m { username\u001b[33m:\u001b[39m \u001b[33mE2E_ENV\u001b[39m\u001b[33m.\u001b[39musers\u001b[33m.\u001b[39msuspendedAdmin\u001b[33m,\u001b[39m password\u001b[33m:\u001b[39m \u001b[33mE2E_ENV\u001b[39m\u001b[33m.\u001b[39mdefaultPassword }\u001b[33m,\u001b[39m\n \u001b[90m 35 |\u001b[39m     })\u001b[33m;\u001b[39m\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 36 |\u001b[39m     expect([\u001b[35m401\u001b[39m\u001b[33m,\u001b[39m \u001b[35m403\u001b[39m])\u001b[33m.\u001b[39mtoContain(res\u001b[33m.\u001b[39mstatus())\u001b[33m;\u001b[39m\n \u001b[90m    |\u001b[39m                        \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 37 |\u001b[39m   })\u001b[33m;\u001b[39m\n \u001b[90m 38 |\u001b[39m\n \u001b[90m 39 |\u001b[39m   test(\u001b[32m'refresh token rotation invalidates previous refresh token and reuse revokes active session'\u001b[39m\u001b[33m,\u001b[39m \u001b[36masync\u001b[39m ({"
+                        "snippet": " \u001b[90m  9 |\u001b[39m\n \u001b[90m 10 |\u001b[39m     \u001b[36mconst\u001b[39m rateCardsRes \u001b[33m=\u001b[39m \u001b[36mawait\u001b[39m api\u001b[33m.\u001b[39mget(\u001b[32m'/api/v1/estimations/rate-cards'\u001b[39m\u001b[33m,\u001b[39m estimator\u001b[33m.\u001b[39maccessToken)\u001b[33m;\u001b[39m\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 11 |\u001b[39m     expect(rateCardsRes\u001b[33m.\u001b[39mstatus())\u001b[33m.\u001b[39mtoBe(\u001b[35m200\u001b[39m)\u001b[33m;\u001b[39m\n \u001b[90m    |\u001b[39m                                   \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 12 |\u001b[39m\n \u001b[90m 13 |\u001b[39m     \u001b[36mconst\u001b[39m taxRes \u001b[33m=\u001b[39m \u001b[36mawait\u001b[39m api\u001b[33m.\u001b[39mget(\u001b[32m'/api/v1/estimations/tax-configs'\u001b[39m\u001b[33m,\u001b[39m estimator\u001b[33m.\u001b[39maccessToken)\u001b[33m;\u001b[39m\n \u001b[90m 14 |\u001b[39m     expect(taxRes\u001b[33m.\u001b[39mstatus())\u001b[33m.\u001b[39mtoBe(\u001b[35m200\u001b[39m)\u001b[33m;\u001b[39m"
                       },
                       "errors": [
                         {
                           "location": {
-                            "file": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\authentication\\auth.api.spec.ts",
-                            "column": 24,
-                            "line": 36
+                            "file": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\estimation\\estimation.api.spec.ts",
+                            "column": 35,
+                            "line": 11
                           },
-                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoContain\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // indexOf\u001b[22m\n\nExpected value: \u001b[32m200\u001b[39m\nReceived array: \u001b[31m[401, 403]\u001b[39m\n\n  34 |       data: { username: E2E_ENV.users.suspendedAdmin, password: E2E_ENV.defaultPassword },\n  35 |     });\n> 36 |     expect([401, 403]).toContain(res.status());\n     |                        ^\n  37 |   });\n  38 |\n  39 |   test('refresh token rotation invalidates previous refresh token and reuse revokes active session', async ({\n    at D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\authentication\\auth.api.spec.ts:36:24"
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m200\u001b[39m\nReceived: \u001b[31m403\u001b[39m\n\n   9 |\n  10 |     const rateCardsRes = await api.get('/api/v1/estimations/rate-cards', estimator.accessToken);\n> 11 |     expect(rateCardsRes.status()).toBe(200);\n     |                                   ^\n  12 |\n  13 |     const taxRes = await api.get('/api/v1/estimations/tax-configs', estimator.accessToken);\n  14 |     expect(taxRes.status()).toBe(200);\n    at D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\estimation\\estimation.api.spec.ts:11:35"
                         }
                       ],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-11-29T09:28:04.523Z",
+                      "startTime": "2026-12-01T09:37:06.474Z",
                       "annotations": [],
                       "attachments": [
                         {
                           "name": "error-context",
                           "contentType": "text/markdown",
-                          "path": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\test-results\\authentication-auth.api-Au-17fac--login-for-suspended-tenant-security\\error-context.md"
+                          "path": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\test-results\\estimation-estimation.api--d77dd-rea-and-rate-card-endpoints-api\\error-context.md"
                         },
                         {
                           "name": "trace",
                           "contentType": "application/zip",
-                          "path": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\test-results\\authentication-auth.api-Au-17fac--login-for-suspended-tenant-security\\trace.zip"
+                          "path": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\test-results\\estimation-estimation.api--d77dd-rea-and-rate-card-endpoints-api\\trace.zip"
                         }
                       ],
                       "errorLocation": {
-                        "file": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\authentication\\auth.api.spec.ts",
-                        "column": 24,
-                        "line": 36
+                        "file": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\estimation\\estimation.api.spec.ts",
+                        "column": 35,
+                        "line": 11
                       }
                     }
                   ],
                   "status": "unexpected"
                 }
               ],
-              "id": "3bb6c543bf4dd113b8e6-48d30373bd9777dff012",
-              "file": "authentication/auth.api.spec.ts",
-              "line": 32,
+              "id": "c1b4fe20f519743d7e08-6460b04b73bfec1c8505",
+              "file": "estimation/estimation.api.spec.ts",
+              "line": 7,
               "column": 3
-            },
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "finance\\finance.api.spec.ts",
+      "file": "finance/finance.api.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "Finance & Double-Entry Accounting (API)",
+          "file": "finance/finance.api.spec.ts",
+          "line": 6,
+          "column": 6,
+          "specs": [
             {
-              "title": "refresh token rotation invalidates previous refresh token and reuse revokes active session",
+              "title": "creates invoice, records payment, and verifies balanced general ledger entries",
               "ok": false,
               "tags": [],
               "tests": [
@@ -332,304 +351,64 @@
                   "timeout": 60000,
                   "annotations": [],
                   "expectedStatus": "passed",
-                  "projectId": "security",
-                  "projectName": "security",
+                  "projectId": "api",
+                  "projectName": "api",
                   "results": [
                     {
                       "workerIndex": 1,
                       "parallelIndex": 0,
                       "status": "failed",
-                      "duration": 1086,
+                      "duration": 1945,
                       "error": {
-                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m401\u001b[39m\nReceived: \u001b[31m200\u001b[39m",
-                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m401\u001b[39m\nReceived: \u001b[31m200\u001b[39m\n    at D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\authentication\\auth.api.spec.ts:63:36",
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoContain\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // indexOf\u001b[22m\n\nExpected value: \u001b[32m403\u001b[39m\nReceived array: \u001b[31m[200, 201]\u001b[39m",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoContain\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // indexOf\u001b[22m\n\nExpected value: \u001b[32m403\u001b[39m\nReceived array: \u001b[31m[200, 201]\u001b[39m\n    at D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\finance\\finance.api.spec.ts:27:24",
                         "location": {
-                          "file": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\authentication\\auth.api.spec.ts",
-                          "column": 36,
-                          "line": 63
-                        },
-                        "snippet": " \u001b[90m 61 |\u001b[39m       data\u001b[33m:\u001b[39m { refresh_token\u001b[33m:\u001b[39m rotated\u001b[33m.\u001b[39mrefresh_token }\u001b[33m,\u001b[39m\n \u001b[90m 62 |\u001b[39m     })\u001b[33m;\u001b[39m\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 63 |\u001b[39m     expect(afterReuseRes\u001b[33m.\u001b[39mstatus())\u001b[33m.\u001b[39mtoBe(\u001b[35m401\u001b[39m)\u001b[33m;\u001b[39m\n \u001b[90m    |\u001b[39m                                    \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 64 |\u001b[39m   })\u001b[33m;\u001b[39m\n \u001b[90m 65 |\u001b[39m\n \u001b[90m 66 |\u001b[39m   test(\u001b[32m'logout revokes refresh token and unauthenticated API calls are rejected'\u001b[39m\u001b[33m,\u001b[39m \u001b[36masync\u001b[39m ({ request\u001b[33m,\u001b[39m api }) \u001b[33m=>\u001b[39m {"
-                      },
-                      "errors": [
-                        {
-                          "location": {
-                            "file": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\authentication\\auth.api.spec.ts",
-                            "column": 36,
-                            "line": 63
-                          },
-                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m401\u001b[39m\nReceived: \u001b[31m200\u001b[39m\n\n  61 |       data: { refresh_token: rotated.refresh_token },\n  62 |     });\n> 63 |     expect(afterReuseRes.status()).toBe(401);\n     |                                    ^\n  64 |   });\n  65 |\n  66 |   test('logout revokes refresh token and unauthenticated API calls are rejected', async ({ request, api }) => {\n    at D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\authentication\\auth.api.spec.ts:63:36"
-                        }
-                      ],
-                      "stdout": [],
-                      "stderr": [],
-                      "retry": 0,
-                      "startTime": "2026-11-29T09:28:06.615Z",
-                      "annotations": [],
-                      "attachments": [
-                        {
-                          "name": "error-context",
-                          "contentType": "text/markdown",
-                          "path": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\test-results\\authentication-auth.api-Au-25a49-euse-revokes-active-session-security\\error-context.md"
-                        },
-                        {
-                          "name": "trace",
-                          "contentType": "application/zip",
-                          "path": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\test-results\\authentication-auth.api-Au-25a49-euse-revokes-active-session-security\\trace.zip"
-                        }
-                      ],
-                      "errorLocation": {
-                        "file": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\authentication\\auth.api.spec.ts",
-                        "column": 36,
-                        "line": 63
-                      }
-                    }
-                  ],
-                  "status": "unexpected"
-                }
-              ],
-              "id": "3bb6c543bf4dd113b8e6-1edcc4708c3aa8f12e2a",
-              "file": "authentication/auth.api.spec.ts",
-              "line": 39,
-              "column": 3
-            },
-            {
-              "title": "logout revokes refresh token and unauthenticated API calls are rejected",
-              "ok": true,
-              "tags": [],
-              "tests": [
-                {
-                  "timeout": 60000,
-                  "annotations": [],
-                  "expectedStatus": "passed",
-                  "projectId": "security",
-                  "projectName": "security",
-                  "results": [
-                    {
-                      "workerIndex": 2,
-                      "parallelIndex": 0,
-                      "status": "passed",
-                      "duration": 976,
-                      "errors": [],
-                      "stdout": [],
-                      "stderr": [],
-                      "retry": 0,
-                      "startTime": "2026-11-29T09:28:08.997Z",
-                      "annotations": [],
-                      "attachments": []
-                    }
-                  ],
-                  "status": "expected"
-                }
-              ],
-              "id": "3bb6c543bf4dd113b8e6-3498bf28b4e1468eb2c8",
-              "file": "authentication/auth.api.spec.ts",
-              "line": 66,
-              "column": 3
-            },
-            {
-              "title": "rejects tampered/invalid JWT access token",
-              "ok": true,
-              "tags": [],
-              "tests": [
-                {
-                  "timeout": 60000,
-                  "annotations": [],
-                  "expectedStatus": "passed",
-                  "projectId": "security",
-                  "projectName": "security",
-                  "results": [
-                    {
-                      "workerIndex": 2,
-                      "parallelIndex": 0,
-                      "status": "passed",
-                      "duration": 32,
-                      "errors": [],
-                      "stdout": [],
-                      "stderr": [],
-                      "retry": 0,
-                      "startTime": "2026-11-29T09:28:10.064Z",
-                      "annotations": [],
-                      "attachments": []
-                    }
-                  ],
-                  "status": "expected"
-                }
-              ],
-              "id": "3bb6c543bf4dd113b8e6-a3c86eba27f080275930",
-              "file": "authentication/auth.api.spec.ts",
-              "line": 82,
-              "column": 3
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "title": "rbac\\rbac.api.spec.ts",
-      "file": "rbac/rbac.api.spec.ts",
-      "column": 0,
-      "line": 0,
-      "specs": [],
-      "suites": [
-        {
-          "title": "RBAC Permission Matrix & Privilege Escalation (API)",
-          "file": "rbac/rbac.api.spec.ts",
-          "line": 12,
-          "column": 6,
-          "specs": [
-            {
-              "title": "enforces endpoint-level RBAC across company personas",
-              "ok": false,
-              "tags": [],
-              "tests": [
-                {
-                  "timeout": 60000,
-                  "annotations": [],
-                  "expectedStatus": "passed",
-                  "projectId": "security",
-                  "projectName": "security",
-                  "results": [
-                    {
-                      "workerIndex": 2,
-                      "parallelIndex": 0,
-                      "status": "failed",
-                      "duration": 933,
-                      "error": {
-                        "message": "Error: finance should be allowed GET /api/v1/finance/invoices\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBeLessThan\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m\n\nExpected: < \u001b[32m400\u001b[39m\nReceived:   \u001b[31m403\u001b[39m",
-                        "stack": "Error: finance should be allowed GET /api/v1/finance/invoices\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBeLessThan\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m\n\nExpected: < \u001b[32m400\u001b[39m\nReceived:   \u001b[31m403\u001b[39m\n    at D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\rbac\\rbac.api.spec.ts:48:87",
-                        "location": {
-                          "file": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\rbac\\rbac.api.spec.ts",
-                          "column": 87,
-                          "line": 48
-                        },
-                        "snippet": " \u001b[90m 46 |\u001b[39m       \u001b[36mconst\u001b[39m res \u001b[33m=\u001b[39m c\u001b[33m.\u001b[39mmethod \u001b[33m===\u001b[39m \u001b[32m'GET'\u001b[39m \u001b[33m?\u001b[39m \u001b[36mawait\u001b[39m api\u001b[33m.\u001b[39mget(c\u001b[33m.\u001b[39mpath\u001b[33m,\u001b[39m token) \u001b[33m:\u001b[39m \u001b[36mawait\u001b[39m api\u001b[33m.\u001b[39mpost(c\u001b[33m.\u001b[39mpath\u001b[33m,\u001b[39m token\u001b[33m,\u001b[39m c\u001b[33m.\u001b[39mbody \u001b[33m??\u001b[39m {})\u001b[33m;\u001b[39m\n \u001b[90m 47 |\u001b[39m       \u001b[36mif\u001b[39m (c\u001b[33m.\u001b[39mexpectedAllowed) {\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 48 |\u001b[39m         expect(res\u001b[33m.\u001b[39mstatus()\u001b[33m,\u001b[39m \u001b[32m`${c.roleUser} should be allowed ${c.method} ${c.path}`\u001b[39m)\u001b[33m.\u001b[39mtoBeLessThan(\u001b[35m400\u001b[39m)\u001b[33m;\u001b[39m\n \u001b[90m    |\u001b[39m                                                                                       \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 49 |\u001b[39m       } \u001b[36melse\u001b[39m {\n \u001b[90m 50 |\u001b[39m         expect(res\u001b[33m.\u001b[39mstatus()\u001b[33m,\u001b[39m \u001b[32m`${c.roleUser} should be denied ${c.method} ${c.path}`\u001b[39m)\u001b[33m.\u001b[39mtoBe(\u001b[35m403\u001b[39m)\u001b[33m;\u001b[39m\n \u001b[90m 51 |\u001b[39m       }"
-                      },
-                      "errors": [
-                        {
-                          "location": {
-                            "file": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\rbac\\rbac.api.spec.ts",
-                            "column": 87,
-                            "line": 48
-                          },
-                          "message": "Error: finance should be allowed GET /api/v1/finance/invoices\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBeLessThan\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m\n\nExpected: < \u001b[32m400\u001b[39m\nReceived:   \u001b[31m403\u001b[39m\n\n  46 |       const res = c.method === 'GET' ? await api.get(c.path, token) : await api.post(c.path, token, c.body ?? {});\n  47 |       if (c.expectedAllowed) {\n> 48 |         expect(res.status(), `${c.roleUser} should be allowed ${c.method} ${c.path}`).toBeLessThan(400);\n     |                                                                                       ^\n  49 |       } else {\n  50 |         expect(res.status(), `${c.roleUser} should be denied ${c.method} ${c.path}`).toBe(403);\n  51 |       }\n    at D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\rbac\\rbac.api.spec.ts:48:87"
-                        }
-                      ],
-                      "stdout": [],
-                      "stderr": [],
-                      "retry": 0,
-                      "startTime": "2026-11-29T09:28:10.144Z",
-                      "annotations": [],
-                      "attachments": [
-                        {
-                          "name": "error-context",
-                          "contentType": "text/markdown",
-                          "path": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\test-results\\rbac-rbac.api-RBAC-Permiss-b01db-BAC-across-company-personas-security\\error-context.md"
-                        },
-                        {
-                          "name": "trace",
-                          "contentType": "application/zip",
-                          "path": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\test-results\\rbac-rbac.api-RBAC-Permiss-b01db-BAC-across-company-personas-security\\trace.zip"
-                        }
-                      ],
-                      "errorLocation": {
-                        "file": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\rbac\\rbac.api.spec.ts",
-                        "column": 87,
-                        "line": 48
-                      }
-                    }
-                  ],
-                  "status": "unexpected"
-                }
-              ],
-              "id": "fe26e9db8ed3d61c63b3-0257ab021dcb95f6dd90",
-              "file": "rbac/rbac.api.spec.ts",
-              "line": 13,
-              "column": 3
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "title": "security\\security.api.spec.ts",
-      "file": "security/security.api.spec.ts",
-      "column": 0,
-      "line": 0,
-      "specs": [],
-      "suites": [
-        {
-          "title": "Feature Enablement & Security Revocation (API)",
-          "file": "security/security.api.spec.ts",
-          "line": 4,
-          "column": 6,
-          "specs": [
-            {
-              "title": "disabling a feature for a company immediately denies API access for active sessions",
-              "ok": false,
-              "tags": [],
-              "tests": [
-                {
-                  "timeout": 60000,
-                  "annotations": [],
-                  "expectedStatus": "passed",
-                  "projectId": "security",
-                  "projectName": "security",
-                  "results": [
-                    {
-                      "workerIndex": 3,
-                      "parallelIndex": 0,
-                      "status": "failed",
-                      "duration": 1791,
-                      "error": {
-                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoContain\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // indexOf\u001b[22m\n\nExpected value: \u001b[32m500\u001b[39m\nReceived array: \u001b[31m[200, 422]\u001b[39m",
-                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoContain\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // indexOf\u001b[22m\n\nExpected value: \u001b[32m500\u001b[39m\nReceived array: \u001b[31m[200, 422]\u001b[39m\n    at D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\security\\security.api.spec.ts:20:24",
-                        "location": {
-                          "file": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\security\\security.api.spec.ts",
+                          "file": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\finance\\finance.api.spec.ts",
                           "column": 24,
-                          "line": 20
+                          "line": 27
                         },
-                        "snippet": " \u001b[90m 18 |\u001b[39m       }\n \u001b[90m 19 |\u001b[39m     )\u001b[33m;\u001b[39m\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 20 |\u001b[39m     expect([\u001b[35m200\u001b[39m\u001b[33m,\u001b[39m \u001b[35m422\u001b[39m])\u001b[33m.\u001b[39mtoContain(disableRes\u001b[33m.\u001b[39mstatus())\u001b[33m;\u001b[39m\n \u001b[90m    |\u001b[39m                        \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 21 |\u001b[39m\n \u001b[90m 22 |\u001b[39m     \u001b[36mif\u001b[39m (disableRes\u001b[33m.\u001b[39mstatus() \u001b[33m===\u001b[39m \u001b[35m200\u001b[39m) {\n \u001b[90m 23 |\u001b[39m       \u001b[36mconst\u001b[39m deniedRes \u001b[33m=\u001b[39m \u001b[36mawait\u001b[39m api\u001b[33m.\u001b[39mget(\u001b[32m'/api/v1/crm/leads'\u001b[39m\u001b[33m,\u001b[39m compAAdmin\u001b[33m.\u001b[39maccessToken)\u001b[33m;\u001b[39m"
+                        "snippet": " \u001b[90m 25 |\u001b[39m       ]\u001b[33m,\u001b[39m\n \u001b[90m 26 |\u001b[39m     })\u001b[33m;\u001b[39m\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 27 |\u001b[39m     expect([\u001b[35m200\u001b[39m\u001b[33m,\u001b[39m \u001b[35m201\u001b[39m])\u001b[33m.\u001b[39mtoContain(invRes\u001b[33m.\u001b[39mstatus())\u001b[33m;\u001b[39m\n \u001b[90m    |\u001b[39m                        \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 28 |\u001b[39m     \u001b[36mconst\u001b[39m invoice \u001b[33m=\u001b[39m \u001b[36mawait\u001b[39m invRes\u001b[33m.\u001b[39mjson()\u001b[33m;\u001b[39m\n \u001b[90m 29 |\u001b[39m     \u001b[36mconst\u001b[39m invoiceId \u001b[33m=\u001b[39m invoice\u001b[33m.\u001b[39mid\u001b[33m;\u001b[39m\n \u001b[90m 30 |\u001b[39m     expect(invoiceId)\u001b[33m.\u001b[39mtoBeTruthy()\u001b[33m;\u001b[39m"
                       },
                       "errors": [
                         {
                           "location": {
-                            "file": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\security\\security.api.spec.ts",
+                            "file": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\finance\\finance.api.spec.ts",
                             "column": 24,
-                            "line": 20
+                            "line": 27
                           },
-                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoContain\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // indexOf\u001b[22m\n\nExpected value: \u001b[32m500\u001b[39m\nReceived array: \u001b[31m[200, 422]\u001b[39m\n\n  18 |       }\n  19 |     );\n> 20 |     expect([200, 422]).toContain(disableRes.status());\n     |                        ^\n  21 |\n  22 |     if (disableRes.status() === 200) {\n  23 |       const deniedRes = await api.get('/api/v1/crm/leads', compAAdmin.accessToken);\n    at D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\security\\security.api.spec.ts:20:24"
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoContain\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // indexOf\u001b[22m\n\nExpected value: \u001b[32m403\u001b[39m\nReceived array: \u001b[31m[200, 201]\u001b[39m\n\n  25 |       ],\n  26 |     });\n> 27 |     expect([200, 201]).toContain(invRes.status());\n     |                        ^\n  28 |     const invoice = await invRes.json();\n  29 |     const invoiceId = invoice.id;\n  30 |     expect(invoiceId).toBeTruthy();\n    at D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\finance\\finance.api.spec.ts:27:24"
                         }
                       ],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-11-29T09:28:12.381Z",
+                      "startTime": "2026-12-01T09:37:10.605Z",
                       "annotations": [],
                       "attachments": [
                         {
                           "name": "error-context",
                           "contentType": "text/markdown",
-                          "path": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\test-results\\security-security.api-Feat-fbc2b--access-for-active-sessions-security\\error-context.md"
+                          "path": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\test-results\\finance-finance.api-Financ-a1f91-nced-general-ledger-entries-api\\error-context.md"
                         },
                         {
                           "name": "trace",
                           "contentType": "application/zip",
-                          "path": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\test-results\\security-security.api-Feat-fbc2b--access-for-active-sessions-security\\trace.zip"
+                          "path": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\test-results\\finance-finance.api-Financ-a1f91-nced-general-ledger-entries-api\\trace.zip"
                         }
                       ],
                       "errorLocation": {
-                        "file": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\security\\security.api.spec.ts",
+                        "file": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\finance\\finance.api.spec.ts",
                         "column": 24,
-                        "line": 20
+                        "line": 27
                       }
                     }
                   ],
                   "status": "unexpected"
                 }
               ],
-              "id": "8f5c95796949112a15ed-f41d7ddbf6722fa5756b",
-              "file": "security/security.api.spec.ts",
-              "line": 5,
+              "id": "b91a931527a4b4a27280-1e6aa81756130fd16d11",
+              "file": "finance/finance.api.spec.ts",
+              "line": 7,
               "column": 3
             }
           ]
@@ -637,20 +416,20 @@
       ]
     },
     {
-      "title": "tenancy\\tenancy.api.spec.ts",
-      "file": "tenancy/tenancy.api.spec.ts",
+      "title": "glass3d\\glass3d-studio.api.spec.ts",
+      "file": "glass3d/glass3d-studio.api.spec.ts",
       "column": 0,
       "line": 0,
       "specs": [],
       "suites": [
         {
-          "title": "Multi-Tenant Isolation (Company A vs B vs C)",
-          "file": "tenancy/tenancy.api.spec.ts",
-          "line": 5,
+          "title": "Glass 3D Studio - Full Lifecycle, GLB Export, Tenant Isolation & RBAC (API)",
+          "file": "glass3d/glass3d-studio.api.spec.ts",
+          "line": 18,
           "column": 6,
           "specs": [
             {
-              "title": "prevents cross-tenant read, write, and header/query tenant-id spoofing",
+              "title": "executes Design -> Configure -> Model Upload -> Version -> Publish -> Approve -> Export -> Clone lifecycle",
               "ok": false,
               "tags": [],
               "tests": [
@@ -658,54 +437,54 @@
                   "timeout": 60000,
                   "annotations": [],
                   "expectedStatus": "passed",
-                  "projectId": "security",
-                  "projectName": "security",
+                  "projectId": "api",
+                  "projectName": "api",
                   "results": [
                     {
-                      "workerIndex": 4,
+                      "workerIndex": 2,
                       "parallelIndex": 0,
                       "status": "failed",
-                      "duration": 2741,
+                      "duration": 1919,
                       "error": {
-                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoContain\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // indexOf\u001b[22m\n\nExpected value: \u001b[32m401\u001b[39m\nReceived array: \u001b[31m[403, 404]\u001b[39m",
-                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoContain\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // indexOf\u001b[22m\n\nExpected value: \u001b[32m401\u001b[39m\nReceived array: \u001b[31m[403, 404]\u001b[39m\n    at D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\tenancy\\tenancy.api.spec.ts:32:24",
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m201\u001b[39m\nReceived: \u001b[31m200\u001b[39m",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m201\u001b[39m\nReceived: \u001b[31m200\u001b[39m\n    at D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\glass3d\\glass3d-studio.api.spec.ts:32:29",
                         "location": {
-                          "file": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\tenancy\\tenancy.api.spec.ts",
-                          "column": 24,
+                          "file": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\glass3d\\glass3d-studio.api.spec.ts",
+                          "column": 29,
                           "line": 32
                         },
-                        "snippet": " \u001b[90m 30 |\u001b[39m       \u001b[32m'X-Tenant-Id'\u001b[39m\u001b[33m:\u001b[39m \u001b[33mE2E_ENV\u001b[39m\u001b[33m.\u001b[39mtenants\u001b[33m.\u001b[39mcompanyAId\u001b[33m,\u001b[39m\n \u001b[90m 31 |\u001b[39m     })\u001b[33m;\u001b[39m\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 32 |\u001b[39m     expect([\u001b[35m403\u001b[39m\u001b[33m,\u001b[39m \u001b[35m404\u001b[39m])\u001b[33m.\u001b[39mtoContain(directBRes\u001b[33m.\u001b[39mstatus())\u001b[33m;\u001b[39m\n \u001b[90m    |\u001b[39m                        \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 33 |\u001b[39m\n \u001b[90m 34 |\u001b[39m     \u001b[90m// Company C attempts to spoof X-Tenant-Id on list endpoint -> still only gets Company C data\u001b[39m\n \u001b[90m 35 |\u001b[39m     \u001b[36mconst\u001b[39m spoofCRes \u001b[33m=\u001b[39m \u001b[36mawait\u001b[39m api\u001b[33m.\u001b[39mget(\u001b[32m'/api/v1/customers'\u001b[39m\u001b[33m,\u001b[39m compC\u001b[33m.\u001b[39maccessToken\u001b[33m,\u001b[39m {"
+                        "snippet": " \u001b[90m 30 |\u001b[39m       description\u001b[33m:\u001b[39m \u001b[32m'Architectural facade systems'\u001b[39m\u001b[33m,\u001b[39m\n \u001b[90m 31 |\u001b[39m     })\u001b[33m;\u001b[39m\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 32 |\u001b[39m     expect(catRes\u001b[33m.\u001b[39mstatus())\u001b[33m.\u001b[39mtoBe(\u001b[35m201\u001b[39m)\u001b[33m;\u001b[39m\n \u001b[90m    |\u001b[39m                             \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 33 |\u001b[39m     \u001b[36mconst\u001b[39m category \u001b[33m=\u001b[39m \u001b[36mawait\u001b[39m catRes\u001b[33m.\u001b[39mjson()\u001b[33m;\u001b[39m\n \u001b[90m 34 |\u001b[39m\n \u001b[90m 35 |\u001b[39m     \u001b[90m// 2. Create 3D Model metadata\u001b[39m"
                       },
                       "errors": [
                         {
                           "location": {
-                            "file": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\tenancy\\tenancy.api.spec.ts",
-                            "column": 24,
+                            "file": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\glass3d\\glass3d-studio.api.spec.ts",
+                            "column": 29,
                             "line": 32
                           },
-                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoContain\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // indexOf\u001b[22m\n\nExpected value: \u001b[32m401\u001b[39m\nReceived array: \u001b[31m[403, 404]\u001b[39m\n\n  30 |       'X-Tenant-Id': E2E_ENV.tenants.companyAId,\n  31 |     });\n> 32 |     expect([403, 404]).toContain(directBRes.status());\n     |                        ^\n  33 |\n  34 |     // Company C attempts to spoof X-Tenant-Id on list endpoint -> still only gets Company C data\n  35 |     const spoofCRes = await api.get('/api/v1/customers', compC.accessToken, {\n    at D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\tenancy\\tenancy.api.spec.ts:32:24"
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m201\u001b[39m\nReceived: \u001b[31m200\u001b[39m\n\n  30 |       description: 'Architectural facade systems',\n  31 |     });\n> 32 |     expect(catRes.status()).toBe(201);\n     |                             ^\n  33 |     const category = await catRes.json();\n  34 |\n  35 |     // 2. Create 3D Model metadata\n    at D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\glass3d\\glass3d-studio.api.spec.ts:32:29"
                         }
                       ],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-11-29T09:28:15.508Z",
+                      "startTime": "2026-12-01T09:37:16.061Z",
                       "annotations": [],
                       "attachments": [
                         {
                           "name": "error-context",
                           "contentType": "text/markdown",
-                          "path": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\test-results\\tenancy-tenancy.api-Multi--3331d-er-query-tenant-id-spoofing-security\\error-context.md"
+                          "path": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\test-results\\glass3d-glass3d-studio.api-47f8e----Export---Clone-lifecycle-api\\error-context.md"
                         },
                         {
                           "name": "trace",
                           "contentType": "application/zip",
-                          "path": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\test-results\\tenancy-tenancy.api-Multi--3331d-er-query-tenant-id-spoofing-security\\trace.zip"
+                          "path": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\test-results\\glass3d-glass3d-studio.api-47f8e----Export---Clone-lifecycle-api\\trace.zip"
                         }
                       ],
                       "errorLocation": {
-                        "file": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\tenancy\\tenancy.api.spec.ts",
-                        "column": 24,
+                        "file": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\glass3d\\glass3d-studio.api.spec.ts",
+                        "column": 29,
                         "line": 32
                       }
                     }
@@ -713,8 +492,1003 @@
                   "status": "unexpected"
                 }
               ],
-              "id": "d5aef4540b2dd03a3c41-d77fe331f491897237fd",
-              "file": "tenancy/tenancy.api.spec.ts",
+              "id": "c08e4b3013557d5245b1-15dd6cea14d8cbcb02c6",
+              "file": "glass3d/glass3d-studio.api.spec.ts",
+              "line": 19,
+              "column": 3
+            },
+            {
+              "title": "enforces strict multi-tenant isolation and backend RBAC on all Glass 3D endpoints",
+              "ok": false,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "api",
+                  "projectName": "api",
+                  "results": [
+                    {
+                      "workerIndex": 3,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 4168,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m201\u001b[39m\nReceived: \u001b[31m200\u001b[39m",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m201\u001b[39m\nReceived: \u001b[31m200\u001b[39m\n    at D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\glass3d\\glass3d-studio.api.spec.ts:172:32",
+                        "location": {
+                          "file": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\glass3d\\glass3d-studio.api.spec.ts",
+                          "column": 32,
+                          "line": 172
+                        },
+                        "snippet": " \u001b[90m 170 |\u001b[39m       thicknessMm\u001b[33m:\u001b[39m \u001b[35m10\u001b[39m\u001b[33m,\u001b[39m\n \u001b[90m 171 |\u001b[39m     })\u001b[33m;\u001b[39m\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 172 |\u001b[39m     expect(createRes\u001b[33m.\u001b[39mstatus())\u001b[33m.\u001b[39mtoBe(\u001b[35m201\u001b[39m)\u001b[33m;\u001b[39m\n \u001b[90m     |\u001b[39m                                \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 173 |\u001b[39m     \u001b[36mconst\u001b[39m tenantAConfig \u001b[33m=\u001b[39m \u001b[36mawait\u001b[39m createRes\u001b[33m.\u001b[39mjson()\u001b[33m;\u001b[39m\n \u001b[90m 174 |\u001b[39m\n \u001b[90m 175 |\u001b[39m     \u001b[90m// Tenant B cannot read, update, delete, or export Tenant A's configuration\u001b[39m"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\glass3d\\glass3d-studio.api.spec.ts",
+                            "column": 32,
+                            "line": 172
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m201\u001b[39m\nReceived: \u001b[31m200\u001b[39m\n\n  170 |       thicknessMm: 10,\n  171 |     });\n> 172 |     expect(createRes.status()).toBe(201);\n      |                                ^\n  173 |     const tenantAConfig = await createRes.json();\n  174 |\n  175 |     // Tenant B cannot read, update, delete, or export Tenant A's configuration\n    at D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\glass3d\\glass3d-studio.api.spec.ts:172:32"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-01T09:37:20.306Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\test-results\\glass3d-glass3d-studio.api-beec8-C-on-all-Glass-3D-endpoints-api\\error-context.md"
+                        },
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\test-results\\glass3d-glass3d-studio.api-beec8-C-on-all-Glass-3D-endpoints-api\\trace.zip"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\glass3d\\glass3d-studio.api.spec.ts",
+                        "column": 32,
+                        "line": 172
+                      }
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "c08e4b3013557d5245b1-ac055e6d8aadfc48d787",
+              "file": "glass3d/glass3d-studio.api.spec.ts",
+              "line": 153,
+              "column": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "installation\\installation.api.spec.ts",
+      "file": "installation/installation.api.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "Projects & Installation (API)",
+          "file": "installation/installation.api.spec.ts",
+          "line": 4,
+          "column": 6,
+          "specs": [
+            {
+              "title": "lists projects and installation records for authorized roles",
+              "ok": false,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "api",
+                  "projectName": "api",
+                  "results": [
+                    {
+                      "workerIndex": 4,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 1422,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m200\u001b[39m\nReceived: \u001b[31m403\u001b[39m",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m200\u001b[39m\nReceived: \u001b[31m403\u001b[39m\n    at D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\installation\\installation.api.spec.ts:8:30",
+                        "location": {
+                          "file": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\installation\\installation.api.spec.ts",
+                          "column": 30,
+                          "line": 8
+                        },
+                        "snippet": " \u001b[90m  6 |\u001b[39m     \u001b[36mconst\u001b[39m admin \u001b[33m=\u001b[39m \u001b[36mawait\u001b[39m api\u001b[33m.\u001b[39mlogin(\u001b[33mE2E_ENV\u001b[39m\u001b[33m.\u001b[39musers\u001b[33m.\u001b[39mcompanyadmin)\u001b[33m;\u001b[39m\n \u001b[90m  7 |\u001b[39m     \u001b[36mconst\u001b[39m projRes \u001b[33m=\u001b[39m \u001b[36mawait\u001b[39m api\u001b[33m.\u001b[39mget(\u001b[32m'/api/v1/projects'\u001b[39m\u001b[33m,\u001b[39m admin\u001b[33m.\u001b[39maccessToken)\u001b[33m;\u001b[39m\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m  8 |\u001b[39m     expect(projRes\u001b[33m.\u001b[39mstatus())\u001b[33m.\u001b[39mtoBe(\u001b[35m200\u001b[39m)\u001b[33m;\u001b[39m\n \u001b[90m    |\u001b[39m                              \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m  9 |\u001b[39m\n \u001b[90m 10 |\u001b[39m     \u001b[36mconst\u001b[39m instRes \u001b[33m=\u001b[39m \u001b[36mawait\u001b[39m api\u001b[33m.\u001b[39mget(\u001b[32m'/api/v1/installations'\u001b[39m\u001b[33m,\u001b[39m admin\u001b[33m.\u001b[39maccessToken)\u001b[33m;\u001b[39m\n \u001b[90m 11 |\u001b[39m     expect([\u001b[35m200\u001b[39m\u001b[33m,\u001b[39m \u001b[35m404\u001b[39m])\u001b[33m.\u001b[39mtoContain(instRes\u001b[33m.\u001b[39mstatus())\u001b[33m;\u001b[39m"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\installation\\installation.api.spec.ts",
+                            "column": 30,
+                            "line": 8
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m200\u001b[39m\nReceived: \u001b[31m403\u001b[39m\n\n   6 |     const admin = await api.login(E2E_ENV.users.companyadmin);\n   7 |     const projRes = await api.get('/api/v1/projects', admin.accessToken);\n>  8 |     expect(projRes.status()).toBe(200);\n     |                              ^\n   9 |\n  10 |     const instRes = await api.get('/api/v1/installations', admin.accessToken);\n  11 |     expect([200, 404]).toContain(instRes.status());\n    at D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\installation\\installation.api.spec.ts:8:30"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-01T09:37:26.661Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\test-results\\installation-installation.-817df-ecords-for-authorized-roles-api\\error-context.md"
+                        },
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\test-results\\installation-installation.-817df-ecords-for-authorized-roles-api\\trace.zip"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\installation\\installation.api.spec.ts",
+                        "column": 30,
+                        "line": 8
+                      }
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "1ef723670d98954b4666-5dc468a8f86316ca3c49",
+              "file": "installation/installation.api.spec.ts",
+              "line": 5,
+              "column": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "inventory\\inventory.api.spec.ts",
+      "file": "inventory/inventory.api.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "Inventory & Warehouse Control (API)",
+          "file": "inventory/inventory.api.spec.ts",
+          "line": 5,
+          "column": 6,
+          "specs": [
+            {
+              "title": "lists raw materials, warehouse racks, and prevents negative stock",
+              "ok": false,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "api",
+                  "projectName": "api",
+                  "results": [
+                    {
+                      "workerIndex": 5,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 1648,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m200\u001b[39m\nReceived: \u001b[31m403\u001b[39m",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m200\u001b[39m\nReceived: \u001b[31m403\u001b[39m\n    at D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\inventory\\inventory.api.spec.ts:10:35",
+                        "location": {
+                          "file": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\inventory\\inventory.api.spec.ts",
+                          "column": 35,
+                          "line": 10
+                        },
+                        "snippet": " \u001b[90m  8 |\u001b[39m\n \u001b[90m  9 |\u001b[39m     \u001b[36mconst\u001b[39m materialsRes \u001b[33m=\u001b[39m \u001b[36mawait\u001b[39m api\u001b[33m.\u001b[39mget(\u001b[32m'/api/v1/raw-materials'\u001b[39m\u001b[33m,\u001b[39m companyAdmin\u001b[33m.\u001b[39maccessToken)\u001b[33m;\u001b[39m\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 10 |\u001b[39m     expect(materialsRes\u001b[33m.\u001b[39mstatus())\u001b[33m.\u001b[39mtoBe(\u001b[35m200\u001b[39m)\u001b[33m;\u001b[39m\n \u001b[90m    |\u001b[39m                                   \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 11 |\u001b[39m\n \u001b[90m 12 |\u001b[39m     \u001b[36mconst\u001b[39m racksRes \u001b[33m=\u001b[39m \u001b[36mawait\u001b[39m api\u001b[33m.\u001b[39mget(\u001b[32m'/api/v1/inventory/racks'\u001b[39m\u001b[33m,\u001b[39m companyAdmin\u001b[33m.\u001b[39maccessToken)\u001b[33m;\u001b[39m\n \u001b[90m 13 |\u001b[39m     expect([\u001b[35m200\u001b[39m\u001b[33m,\u001b[39m \u001b[35m404\u001b[39m])\u001b[33m.\u001b[39mtoContain(racksRes\u001b[33m.\u001b[39mstatus())\u001b[33m;\u001b[39m"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\inventory\\inventory.api.spec.ts",
+                            "column": 35,
+                            "line": 10
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m200\u001b[39m\nReceived: \u001b[31m403\u001b[39m\n\n   8 |\n   9 |     const materialsRes = await api.get('/api/v1/raw-materials', companyAdmin.accessToken);\n> 10 |     expect(materialsRes.status()).toBe(200);\n     |                                   ^\n  11 |\n  12 |     const racksRes = await api.get('/api/v1/inventory/racks', companyAdmin.accessToken);\n  13 |     expect([200, 404]).toContain(racksRes.status());\n    at D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\inventory\\inventory.api.spec.ts:10:35"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-01T09:37:30.527Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\test-results\\inventory-inventory.api-In-019da-and-prevents-negative-stock-api\\error-context.md"
+                        },
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\test-results\\inventory-inventory.api-In-019da-and-prevents-negative-stock-api\\trace.zip"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\inventory\\inventory.api.spec.ts",
+                        "column": 35,
+                        "line": 10
+                      }
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "28d4c604938ac3e74d3b-15070a10c8f9ef67533b",
+              "file": "inventory/inventory.api.spec.ts",
+              "line": 6,
+              "column": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "mes\\mes.api.spec.ts",
+      "file": "mes/mes.api.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "MES Work Centers & Operations (API)",
+          "file": "mes/mes.api.spec.ts",
+          "line": 4,
+          "column": 6,
+          "specs": [
+            {
+              "title": "lists seeded work centers and validates operation constraints",
+              "ok": false,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "api",
+                  "projectName": "api",
+                  "results": [
+                    {
+                      "workerIndex": 6,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 1886,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m200\u001b[39m\nReceived: \u001b[31m403\u001b[39m",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m200\u001b[39m\nReceived: \u001b[31m403\u001b[39m\n    at D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\mes\\mes.api.spec.ts:8:28",
+                        "location": {
+                          "file": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\mes\\mes.api.spec.ts",
+                          "column": 28,
+                          "line": 8
+                        },
+                        "snippet": " \u001b[90m  6 |\u001b[39m     \u001b[36mconst\u001b[39m prodMgr \u001b[33m=\u001b[39m \u001b[36mawait\u001b[39m api\u001b[33m.\u001b[39mlogin(\u001b[33mE2E_ENV\u001b[39m\u001b[33m.\u001b[39musers\u001b[33m.\u001b[39mcompanyadmin)\u001b[33m;\u001b[39m\n \u001b[90m  7 |\u001b[39m     \u001b[36mconst\u001b[39m wcRes \u001b[33m=\u001b[39m \u001b[36mawait\u001b[39m api\u001b[33m.\u001b[39mget(\u001b[32m'/api/v1/work-centers'\u001b[39m\u001b[33m,\u001b[39m prodMgr\u001b[33m.\u001b[39maccessToken)\u001b[33m;\u001b[39m\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m  8 |\u001b[39m     expect(wcRes\u001b[33m.\u001b[39mstatus())\u001b[33m.\u001b[39mtoBe(\u001b[35m200\u001b[39m)\u001b[33m;\u001b[39m\n \u001b[90m    |\u001b[39m                            \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m  9 |\u001b[39m     \u001b[36mconst\u001b[39m wcs \u001b[33m=\u001b[39m \u001b[36mawait\u001b[39m wcRes\u001b[33m.\u001b[39mjson()\u001b[33m;\u001b[39m\n \u001b[90m 10 |\u001b[39m     \u001b[36mconst\u001b[39m list \u001b[33m=\u001b[39m \u001b[33mArray\u001b[39m\u001b[33m.\u001b[39misArray(wcs) \u001b[33m?\u001b[39m wcs \u001b[33m:\u001b[39m wcs\u001b[33m.\u001b[39mitems \u001b[33m??\u001b[39m []\u001b[33m;\u001b[39m\n \u001b[90m 11 |\u001b[39m     expect(list\u001b[33m.\u001b[39mlength)\u001b[33m.\u001b[39mtoBeGreaterThanOrEqual(\u001b[35m6\u001b[39m)\u001b[33m;\u001b[39m"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\mes\\mes.api.spec.ts",
+                            "column": 28,
+                            "line": 8
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m200\u001b[39m\nReceived: \u001b[31m403\u001b[39m\n\n   6 |     const prodMgr = await api.login(E2E_ENV.users.companyadmin);\n   7 |     const wcRes = await api.get('/api/v1/work-centers', prodMgr.accessToken);\n>  8 |     expect(wcRes.status()).toBe(200);\n     |                            ^\n   9 |     const wcs = await wcRes.json();\n  10 |     const list = Array.isArray(wcs) ? wcs : wcs.items ?? [];\n  11 |     expect(list.length).toBeGreaterThanOrEqual(6);\n    at D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\mes\\mes.api.spec.ts:8:28"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-01T09:37:35.249Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\test-results\\mes-mes.api-MES-Work-Cente-203f1-dates-operation-constraints-api\\error-context.md"
+                        },
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\test-results\\mes-mes.api-MES-Work-Cente-203f1-dates-operation-constraints-api\\trace.zip"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\mes\\mes.api.spec.ts",
+                        "column": 28,
+                        "line": 8
+                      }
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "5f455f2a798d14db16b2-2cd70decf32ec977e679",
+              "file": "mes/mes.api.spec.ts",
+              "line": 5,
+              "column": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "mobile\\offline-sync.api.spec.ts",
+      "file": "mobile/offline-sync.api.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "Mobile Offline Synchronization (API)",
+          "file": "mobile/offline-sync.api.spec.ts",
+          "line": 4,
+          "column": 6,
+          "specs": [
+            {
+              "title": "syncs batch offline operations idempotently and rejects unauthenticated sync",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "api",
+                  "projectName": "api",
+                  "results": [
+                    {
+                      "workerIndex": 7,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 1832,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-01T09:37:39.775Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "5356a236edaf3f0b7807-27095b728e064622b096",
+              "file": "mobile/offline-sync.api.spec.ts",
+              "line": 5,
+              "column": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "platform-admin\\platform-admin.api.spec.ts",
+      "file": "platform-admin/platform-admin.api.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "Platform Admin & Feature Enablement (API)",
+          "file": "platform-admin/platform-admin.api.spec.ts",
+          "line": 5,
+          "column": 6,
+          "specs": [
+            {
+              "title": "platform super admin manages companies, features, dependencies, and audit logs",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "api",
+                  "projectName": "api",
+                  "results": [
+                    {
+                      "workerIndex": 7,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 3414,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-01T09:37:41.864Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "4f8548fa07a2779846dd-cbe8cbaf8ac2f5866f6b",
+              "file": "platform-admin/platform-admin.api.spec.ts",
+              "line": 6,
+              "column": 3
+            },
+            {
+              "title": "company users are blocked from platform endpoints and PLATFORM_ADMIN is blocked from SUPER_ADMIN-only endpoints",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "api",
+                  "projectName": "api",
+                  "results": [
+                    {
+                      "workerIndex": 7,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 3286,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-01T09:37:45.391Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "4f8548fa07a2779846dd-cb583840a5ed868a6015",
+              "file": "platform-admin/platform-admin.api.spec.ts",
+              "line": 56,
+              "column": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "procurement\\procurement.api.spec.ts",
+      "file": "procurement/procurement.api.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "Procurement & Inventory Workflow (API)",
+          "file": "procurement/procurement.api.spec.ts",
+          "line": 5,
+          "column": 6,
+          "specs": [
+            {
+              "title": "creates supplier, purchase order, submits, approves, and inspects inventory",
+              "ok": false,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "api",
+                  "projectName": "api",
+                  "results": [
+                    {
+                      "workerIndex": 7,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 2206,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoContain\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // indexOf\u001b[22m\n\nExpected value: \u001b[32m403\u001b[39m\nReceived array: \u001b[31m[200, 201]\u001b[39m",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoContain\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // indexOf\u001b[22m\n\nExpected value: \u001b[32m403\u001b[39m\nReceived array: \u001b[31m[200, 201]\u001b[39m\n    at D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\procurement\\procurement.api.spec.ts:18:24",
+                        "location": {
+                          "file": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\procurement\\procurement.api.spec.ts",
+                          "column": 24,
+                          "line": 18
+                        },
+                        "snippet": " \u001b[90m 16 |\u001b[39m       lead_time_days\u001b[33m:\u001b[39m \u001b[35m7\u001b[39m\u001b[33m,\u001b[39m\n \u001b[90m 17 |\u001b[39m     })\u001b[33m;\u001b[39m\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 18 |\u001b[39m     expect([\u001b[35m200\u001b[39m\u001b[33m,\u001b[39m \u001b[35m201\u001b[39m])\u001b[33m.\u001b[39mtoContain(supRes\u001b[33m.\u001b[39mstatus())\u001b[33m;\u001b[39m\n \u001b[90m    |\u001b[39m                        \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 19 |\u001b[39m     \u001b[36mconst\u001b[39m supplier \u001b[33m=\u001b[39m \u001b[36mawait\u001b[39m supRes\u001b[33m.\u001b[39mjson()\u001b[33m;\u001b[39m\n \u001b[90m 20 |\u001b[39m     expect(supplier\u001b[33m.\u001b[39mid)\u001b[33m.\u001b[39mtoBeTruthy()\u001b[33m;\u001b[39m\n \u001b[90m 21 |\u001b[39m"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\procurement\\procurement.api.spec.ts",
+                            "column": 24,
+                            "line": 18
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoContain\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // indexOf\u001b[22m\n\nExpected value: \u001b[32m403\u001b[39m\nReceived array: \u001b[31m[200, 201]\u001b[39m\n\n  16 |       lead_time_days: 7,\n  17 |     });\n> 18 |     expect([200, 201]).toContain(supRes.status());\n     |                        ^\n  19 |     const supplier = await supRes.json();\n  20 |     expect(supplier.id).toBeTruthy();\n  21 |\n    at D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\procurement\\procurement.api.spec.ts:18:24"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-01T09:37:48.772Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\test-results\\procurement-procurement.ap-21f80-oves-and-inspects-inventory-api\\error-context.md"
+                        },
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\test-results\\procurement-procurement.ap-21f80-oves-and-inspects-inventory-api\\trace.zip"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\procurement\\procurement.api.spec.ts",
+                        "column": 24,
+                        "line": 18
+                      }
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "d3dfb68e2ca7a20c9994-e4bb52e67cc0d97c1e96",
+              "file": "procurement/procurement.api.spec.ts",
+              "line": 6,
+              "column": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "production\\production.api.spec.ts",
+      "file": "production/production.api.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "Production, MES, QR Tracking & Packing (API)",
+          "file": "production/production.api.spec.ts",
+          "line": 5,
+          "column": 6,
+          "specs": [
+            {
+              "title": "creates production order, inspects job card, QR token, and audit events",
+              "ok": false,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "api",
+                  "projectName": "api",
+                  "results": [
+                    {
+                      "workerIndex": 8,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 2338,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m200\u001b[39m\nReceived: \u001b[31m403\u001b[39m",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m200\u001b[39m\nReceived: \u001b[31m403\u001b[39m\n    at D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\production\\production.api.spec.ts:15:30",
+                        "location": {
+                          "file": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\production\\production.api.spec.ts",
+                          "column": 30,
+                          "line": 15
+                        },
+                        "snippet": " \u001b[90m 13 |\u001b[39m     \u001b[90m// List products to get DGU product id\u001b[39m\n \u001b[90m 14 |\u001b[39m     \u001b[36mconst\u001b[39m prodRes \u001b[33m=\u001b[39m \u001b[36mawait\u001b[39m api\u001b[33m.\u001b[39mget(\u001b[32m'/api/v1/products'\u001b[39m\u001b[33m,\u001b[39m companyAdmin\u001b[33m.\u001b[39maccessToken)\u001b[33m;\u001b[39m\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 15 |\u001b[39m     expect(prodRes\u001b[33m.\u001b[39mstatus())\u001b[33m.\u001b[39mtoBe(\u001b[35m200\u001b[39m)\u001b[33m;\u001b[39m\n \u001b[90m    |\u001b[39m                              \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 16 |\u001b[39m     \u001b[36mconst\u001b[39m products \u001b[33m=\u001b[39m \u001b[36mawait\u001b[39m prodRes\u001b[33m.\u001b[39mjson()\u001b[33m;\u001b[39m\n \u001b[90m 17 |\u001b[39m     \u001b[36mconst\u001b[39m dgu \u001b[33m=\u001b[39m (\u001b[33mArray\u001b[39m\u001b[33m.\u001b[39misArray(products) \u001b[33m?\u001b[39m products \u001b[33m:\u001b[39m products\u001b[33m.\u001b[39mitems \u001b[33m??\u001b[39m [])\u001b[33m.\u001b[39mfind((p\u001b[33m:\u001b[39m { code\u001b[33m:\u001b[39m string }) \u001b[33m=>\u001b[39m p\u001b[33m.\u001b[39mcode \u001b[33m===\u001b[39m \u001b[32m'DGU'\u001b[39m)\u001b[33m;\u001b[39m\n \u001b[90m 18 |\u001b[39m     expect(dgu\u001b[33m,\u001b[39m \u001b[32m'Seeded DGU product must exist'\u001b[39m)\u001b[33m.\u001b[39mtoBeTruthy()\u001b[33m;\u001b[39m"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\production\\production.api.spec.ts",
+                            "column": 30,
+                            "line": 15
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m200\u001b[39m\nReceived: \u001b[31m403\u001b[39m\n\n  13 |     // List products to get DGU product id\n  14 |     const prodRes = await api.get('/api/v1/products', companyAdmin.accessToken);\n> 15 |     expect(prodRes.status()).toBe(200);\n     |                              ^\n  16 |     const products = await prodRes.json();\n  17 |     const dgu = (Array.isArray(products) ? products : products.items ?? []).find((p: { code: string }) => p.code === 'DGU');\n  18 |     expect(dgu, 'Seeded DGU product must exist').toBeTruthy();\n    at D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\production\\production.api.spec.ts:15:30"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-01T09:37:53.556Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\test-results\\production-production.api--d5c4c-d-QR-token-and-audit-events-api\\error-context.md"
+                        },
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\test-results\\production-production.api--d5c4c-d-QR-token-and-audit-events-api\\trace.zip"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\production\\production.api.spec.ts",
+                        "column": 30,
+                        "line": 15
+                      }
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "7ba07e2a66c1238ca968-26e2096ae75f1dad2366",
+              "file": "production/production.api.spec.ts",
+              "line": 6,
+              "column": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "qr-tracking\\qr-tracking.api.spec.ts",
+      "file": "qr-tracking/qr-tracking.api.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "QR Tracking & Audit Trail (API)",
+          "file": "qr-tracking/qr-tracking.api.spec.ts",
+          "line": 4,
+          "column": 6,
+          "specs": [
+            {
+              "title": "rejects invalid QR lookup and enforces tenant/role restrictions on scan audit",
+              "ok": false,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "api",
+                  "projectName": "api",
+                  "results": [
+                    {
+                      "workerIndex": 9,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 2223,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m200\u001b[39m\nReceived: \u001b[31m403\u001b[39m",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m200\u001b[39m\nReceived: \u001b[31m403\u001b[39m\n    at D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\qr-tracking\\qr-tracking.api.spec.ts:8:31",
+                        "location": {
+                          "file": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\qr-tracking\\qr-tracking.api.spec.ts",
+                          "column": 31,
+                          "line": 8
+                        },
+                        "snippet": " \u001b[90m  6 |\u001b[39m     \u001b[36mconst\u001b[39m admin \u001b[33m=\u001b[39m \u001b[36mawait\u001b[39m api\u001b[33m.\u001b[39mlogin(\u001b[33mE2E_ENV\u001b[39m\u001b[33m.\u001b[39musers\u001b[33m.\u001b[39mcompanyadmin)\u001b[33m;\u001b[39m\n \u001b[90m  7 |\u001b[39m     \u001b[36mconst\u001b[39m auditRes \u001b[33m=\u001b[39m \u001b[36mawait\u001b[39m api\u001b[33m.\u001b[39mget(\u001b[32m'/api/v1/scans/audit'\u001b[39m\u001b[33m,\u001b[39m admin\u001b[33m.\u001b[39maccessToken)\u001b[33m;\u001b[39m\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m  8 |\u001b[39m     expect(auditRes\u001b[33m.\u001b[39mstatus())\u001b[33m.\u001b[39mtoBe(\u001b[35m200\u001b[39m)\u001b[33m;\u001b[39m\n \u001b[90m    |\u001b[39m                               \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m  9 |\u001b[39m\n \u001b[90m 10 |\u001b[39m     \u001b[36mconst\u001b[39m viewer \u001b[33m=\u001b[39m \u001b[36mawait\u001b[39m api\u001b[33m.\u001b[39mlogin(\u001b[33mE2E_ENV\u001b[39m\u001b[33m.\u001b[39musers\u001b[33m.\u001b[39mviewer)\u001b[33m;\u001b[39m\n \u001b[90m 11 |\u001b[39m     \u001b[36mconst\u001b[39m deniedScan \u001b[33m=\u001b[39m \u001b[36mawait\u001b[39m api\u001b[33m.\u001b[39mget(\u001b[32m'/api/v1/scans/lookup/FAKE_QR_123'\u001b[39m\u001b[33m,\u001b[39m viewer\u001b[33m.\u001b[39maccessToken)\u001b[33m;\u001b[39m"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\qr-tracking\\qr-tracking.api.spec.ts",
+                            "column": 31,
+                            "line": 8
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m200\u001b[39m\nReceived: \u001b[31m403\u001b[39m\n\n   6 |     const admin = await api.login(E2E_ENV.users.companyadmin);\n   7 |     const auditRes = await api.get('/api/v1/scans/audit', admin.accessToken);\n>  8 |     expect(auditRes.status()).toBe(200);\n     |                               ^\n   9 |\n  10 |     const viewer = await api.login(E2E_ENV.users.viewer);\n  11 |     const deniedScan = await api.get('/api/v1/scans/lookup/FAKE_QR_123', viewer.accessToken);\n    at D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\qr-tracking\\qr-tracking.api.spec.ts:8:31"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-01T09:37:58.150Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\test-results\\qr-tracking-qr-tracking.ap-d750d--restrictions-on-scan-audit-api\\error-context.md"
+                        },
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\test-results\\qr-tracking-qr-tracking.ap-d750d--restrictions-on-scan-audit-api\\trace.zip"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\qr-tracking\\qr-tracking.api.spec.ts",
+                        "column": 31,
+                        "line": 8
+                      }
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "36415f997ca8f28b886a-59235f6f606d8d2f9f1a",
+              "file": "qr-tracking/qr-tracking.api.spec.ts",
+              "line": 5,
+              "column": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "quality\\quality.api.spec.ts",
+      "file": "quality/quality.api.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "Quality Control (API)",
+          "file": "quality/quality.api.spec.ts",
+          "line": 4,
+          "column": 6,
+          "specs": [
+            {
+              "title": "lists QC inspections and enforces inspector/manager permissions",
+              "ok": false,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "api",
+                  "projectName": "api",
+                  "results": [
+                    {
+                      "workerIndex": 10,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 1975,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m200\u001b[39m\nReceived: \u001b[31m500\u001b[39m",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m200\u001b[39m\nReceived: \u001b[31m500\u001b[39m\n    at D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\quality\\quality.api.spec.ts:8:26",
+                        "location": {
+                          "file": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\quality\\quality.api.spec.ts",
+                          "column": 26,
+                          "line": 8
+                        },
+                        "snippet": " \u001b[90m  6 |\u001b[39m     \u001b[36mconst\u001b[39m qcMgr \u001b[33m=\u001b[39m \u001b[36mawait\u001b[39m api\u001b[33m.\u001b[39mlogin(\u001b[33mE2E_ENV\u001b[39m\u001b[33m.\u001b[39musers\u001b[33m.\u001b[39mqcManager)\u001b[33m;\u001b[39m\n \u001b[90m  7 |\u001b[39m     \u001b[36mconst\u001b[39m res \u001b[33m=\u001b[39m \u001b[36mawait\u001b[39m api\u001b[33m.\u001b[39mget(\u001b[32m'/api/v1/qc/inspections'\u001b[39m\u001b[33m,\u001b[39m qcMgr\u001b[33m.\u001b[39maccessToken)\u001b[33m;\u001b[39m\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m  8 |\u001b[39m     expect(res\u001b[33m.\u001b[39mstatus())\u001b[33m.\u001b[39mtoBe(\u001b[35m200\u001b[39m)\u001b[33m;\u001b[39m\n \u001b[90m    |\u001b[39m                          \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m  9 |\u001b[39m   })\u001b[33m;\u001b[39m\n \u001b[90m 10 |\u001b[39m })\u001b[33m;\u001b[39m\n \u001b[90m 11 |\u001b[39m"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\quality\\quality.api.spec.ts",
+                            "column": 26,
+                            "line": 8
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m200\u001b[39m\nReceived: \u001b[31m500\u001b[39m\n\n   6 |     const qcMgr = await api.login(E2E_ENV.users.qcManager);\n   7 |     const res = await api.get('/api/v1/qc/inspections', qcMgr.accessToken);\n>  8 |     expect(res.status()).toBe(200);\n     |                          ^\n   9 |   });\n  10 | });\n  11 |\n    at D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\quality\\quality.api.spec.ts:8:26"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-01T09:38:03.877Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\test-results\\quality-quality.api-Qualit-fa8b6-spector-manager-permissions-api\\error-context.md"
+                        },
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\test-results\\quality-quality.api-Qualit-fa8b6-spector-manager-permissions-api\\trace.zip"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\quality\\quality.api.spec.ts",
+                        "column": 26,
+                        "line": 8
+                      }
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "b2ace87d4cba39967d08-c29916c28c058e1abc1f",
+              "file": "quality/quality.api.spec.ts",
+              "line": 5,
+              "column": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "reports\\reports.api.spec.ts",
+      "file": "reports/reports.api.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "Reports, Dashboard & OpenAPI Contract (API)",
+          "file": "reports/reports.api.spec.ts",
+          "line": 4,
+          "column": 6,
+          "specs": [
+            {
+              "title": "dashboard summary and OpenAPI specification endpoint respond cleanly",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "api",
+                  "projectName": "api",
+                  "results": [
+                    {
+                      "workerIndex": 11,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 17726,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-01T09:38:08.875Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "d270c5a0391842cd363d-a1bd91b9ba44c6954764",
+              "file": "reports/reports.api.spec.ts",
+              "line": 5,
+              "column": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "sales\\sales.api.spec.ts",
+      "file": "sales/sales.api.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "Sales Enquiry -> Quotation -> Approval -> Sales Order (API)",
+          "file": "sales/sales.api.spec.ts",
+          "line": 5,
+          "column": 6,
+          "specs": [
+            {
+              "title": "executes full sales quotation lifecycle with revision and approval",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "api",
+                  "projectName": "api",
+                  "results": [
+                    {
+                      "workerIndex": 11,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 3966,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-01T09:38:26.878Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "875e950e5442acbb6d31-2d387b609bcf77e4230c",
+              "file": "sales/sales.api.spec.ts",
+              "line": 6,
+              "column": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "survey\\survey.api.spec.ts",
+      "file": "survey/survey.api.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "Site Survey Workflow (API)",
+          "file": "survey/survey.api.spec.ts",
+          "line": 5,
+          "column": 6,
+          "specs": [
+            {
+              "title": "creates survey, captures openings, attaches photo metadata, submits, and approves",
+              "ok": false,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "api",
+                  "projectName": "api",
+                  "results": [
+                    {
+                      "workerIndex": 11,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 4011,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m201\u001b[39m\nReceived: \u001b[31m403\u001b[39m",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m201\u001b[39m\nReceived: \u001b[31m403\u001b[39m\n    at D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\survey\\survey.api.spec.ts:21:38",
+                        "location": {
+                          "file": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\survey\\survey.api.spec.ts",
+                          "column": 38,
+                          "line": 21
+                        },
+                        "snippet": " \u001b[90m 19 |\u001b[39m       notes\u001b[33m:\u001b[39m \u001b[32m'E2E site survey'\u001b[39m\u001b[33m,\u001b[39m\n \u001b[90m 20 |\u001b[39m     })\u001b[33m;\u001b[39m\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 21 |\u001b[39m     expect(createSurveyRes\u001b[33m.\u001b[39mstatus())\u001b[33m.\u001b[39mtoBe(\u001b[35m201\u001b[39m)\u001b[33m;\u001b[39m\n \u001b[90m    |\u001b[39m                                      \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 22 |\u001b[39m     \u001b[36mconst\u001b[39m survey \u001b[33m=\u001b[39m \u001b[36mawait\u001b[39m createSurveyRes\u001b[33m.\u001b[39mjson()\u001b[33m;\u001b[39m\n \u001b[90m 23 |\u001b[39m\n \u001b[90m 24 |\u001b[39m     \u001b[36mconst\u001b[39m openingRes \u001b[33m=\u001b[39m \u001b[36mawait\u001b[39m api\u001b[33m.\u001b[39mpost(\u001b[32m`/api/v1/surveys/${survey.id}/openings`\u001b[39m\u001b[33m,\u001b[39m sales\u001b[33m.\u001b[39maccessToken\u001b[33m,\u001b[39m {"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\survey\\survey.api.spec.ts",
+                            "column": 38,
+                            "line": 21
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m201\u001b[39m\nReceived: \u001b[31m403\u001b[39m\n\n  19 |       notes: 'E2E site survey',\n  20 |     });\n> 21 |     expect(createSurveyRes.status()).toBe(201);\n     |                                      ^\n  22 |     const survey = await createSurveyRes.json();\n  23 |\n  24 |     const openingRes = await api.post(`/api/v1/surveys/${survey.id}/openings`, sales.accessToken, {\n    at D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\survey\\survey.api.spec.ts:21:38"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-01T09:38:30.959Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\test-results\\survey-survey.api-Site-Sur-da6be-tadata-submits-and-approves-api\\error-context.md"
+                        },
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\test-results\\survey-survey.api-Site-Sur-da6be-tadata-submits-and-approves-api\\trace.zip"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "D:\\AZR\\Products\\POC\\Yasrah\\Yasrah_PP\\e2e\\survey\\survey.api.spec.ts",
+                        "column": 38,
+                        "line": 21
+                      }
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "953708000f552f8a0dd5-ec52dea172f21c0f41f2",
+              "file": "survey/survey.api.spec.ts",
               "line": 6,
               "column": 3
             }
@@ -725,11 +1499,11 @@
   ],
   "errors": [],
   "stats": {
-    "startTime": "2026-11-29T09:28:00.488Z",
-    "duration": 18002.713,
-    "expected": 5,
+    "startTime": "2026-12-01T09:36:59.183Z",
+    "duration": 96354.542,
+    "expected": 7,
     "skipped": 0,
-    "unexpected": 5,
+    "unexpected": 12,
     "flaky": 0
   }
 }

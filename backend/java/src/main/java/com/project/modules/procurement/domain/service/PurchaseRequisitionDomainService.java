@@ -21,6 +21,12 @@ public class PurchaseRequisitionDomainService {
         if (pr.getStatus() != PurchaseRequisitionStatus.SUBMITTED) {
             throw new InvalidPurchaseOrderStateException("Only SUBMITTED requisitions can be approved");
         }
+        // Maker-checker: the requester cannot approve their own requisition
+        if (approverId != null && approverId.equals(pr.getRequestedBy())) {
+            throw new InvalidPurchaseOrderStateException(
+                    "Self-approval is not permitted: the requisition requester must be different from the approver"
+            );
+        }
         pr.setStatus(PurchaseRequisitionStatus.APPROVED);
         pr.setApprovedBy(approverId);
     }

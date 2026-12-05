@@ -279,7 +279,9 @@ public class SyncService {
                             LocalDate.parse(String.valueOf(payload.get("delivery_date"))),
                             payload.get("drawing_ref") != null ? String.valueOf(payload.get("drawing_ref")) : null,
                             payload.get("instructions") != null ? String.valueOf(payload.get("instructions")) : null,
-                            payload.get("lites_per_unit") instanceof Number n ? n.intValue() : 2
+                            payload.get("lites_per_unit") instanceof Number n ? n.intValue() : 2,
+                            payload.get("design_revision_id") != null
+                                    ? UUID.fromString(String.valueOf(payload.get("design_revision_id"))) : null
                     );
                     ProductionOrderResponse created = orderService.createOrder(req, user.getId());
                     yield new SyncOperationResult(op.operationId(), "accepted", "production_order",
@@ -296,7 +298,9 @@ public class SyncService {
                             payload.get("drawing_ref") != null ? String.valueOf(payload.get("drawing_ref")) : null,
                             payload.get("instructions") != null ? String.valueOf(payload.get("instructions")) : null,
                             payload.get("status") != null ? String.valueOf(payload.get("status")) : null,
-                            expected
+                            expected,
+                            payload.get("design_revision_id") != null
+                                    ? UUID.fromString(String.valueOf(payload.get("design_revision_id"))) : null
                     );
                     ProductionOrderResponse updated = orderService.updateOrder(orderId, req);
                     yield new SyncOperationResult(op.operationId(), "accepted", "production_order",

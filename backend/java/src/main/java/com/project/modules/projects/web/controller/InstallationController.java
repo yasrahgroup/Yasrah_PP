@@ -28,13 +28,13 @@ public class InstallationController {
     }
 
     @GetMapping("/{projectId}/details")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER','AUDITOR','OPERATOR')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PROJECTS.VIEW')")
     public ProjectDetailsView getDetails(@PathVariable UUID projectId) {
         return projectManagementService.getProjectDetails(projectId);
     }
 
     @PatchMapping("/{projectId}/details")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PROJECTS.MANAGE')")
     public ProjectDetailsView updateDetails(
             @PathVariable UUID projectId,
             @RequestBody UpdateProjectDetailsRequest request
@@ -43,27 +43,27 @@ public class InstallationController {
     }
 
     @GetMapping("/teams")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER','AUDITOR','OPERATOR')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PROJECTS.VIEW')")
     public List<InstallationTeamEntity> listTeams() {
         return projectManagementService.listTeams();
     }
 
     @PostMapping("/teams")
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PROJECTS.MANAGE')")
     public InstallationTeamEntity createTeam(@RequestBody CreateTeamRequest request) {
         return projectManagementService.createTeam(request);
     }
 
     @GetMapping("/{projectId}/tasks")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER','AUDITOR','OPERATOR')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PROJECTS.VIEW')")
     public List<InstallationTaskEntity> listTasks(@PathVariable UUID projectId) {
         return projectManagementService.listTasks(projectId);
     }
 
     @PostMapping("/{projectId}/tasks")
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PROJECTS.MANAGE')")
     public InstallationTaskEntity createTask(
             @PathVariable UUID projectId,
             @RequestBody CreateTaskRequest request
@@ -72,7 +72,7 @@ public class InstallationController {
     }
 
     @PatchMapping("/tasks/{taskId}")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER','OPERATOR')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PROJECTS.WRITE')")
     public InstallationTaskEntity updateTask(
             @PathVariable UUID taskId,
             @RequestBody UpdateTaskRequest request
@@ -81,14 +81,14 @@ public class InstallationController {
     }
 
     @GetMapping("/{projectId}/snags")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER','AUDITOR','OPERATOR','QC')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PROJECTS.VIEW')")
     public List<ProjectSnagEntity> listSnags(@PathVariable UUID projectId) {
         return projectManagementService.listSnags(projectId);
     }
 
     @PostMapping("/{projectId}/snags")
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER','OPERATOR','QC')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PROJECTS.WRITE')")
     public ProjectSnagEntity createSnag(
             @PathVariable UUID projectId,
             @RequestBody CreateSnagRequest request
@@ -97,7 +97,7 @@ public class InstallationController {
     }
 
     @PatchMapping("/snags/{snagId}")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER','OPERATOR','QC')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PROJECTS.WRITE')")
     public ProjectSnagEntity updateSnag(
             @PathVariable UUID snagId,
             @RequestBody UpdateSnagRequest request
@@ -108,20 +108,20 @@ public class InstallationController {
     // ---- Site Team Members (extended roles) ----
 
     @GetMapping("/teams/{teamId}/members")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER','AUDITOR','OPERATOR')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PROJECTS.VIEW')")
     public List<InstallationTeamMemberEntity> listTeamMembers(@PathVariable UUID teamId) {
         return projectManagementService.listTeamMembers(teamId);
     }
 
     @GetMapping("/team-members")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER','AUDITOR','OPERATOR')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PROJECTS.VIEW')")
     public List<InstallationTeamMemberEntity> listAllTeamMembers() {
         return projectManagementService.listAllTeamMembers();
     }
 
     @PostMapping("/teams/{teamId}/members")
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PROJECTS.MANAGE')")
     public InstallationTeamMemberEntity createTeamMember(
             @PathVariable UUID teamId,
             @RequestBody CreateTeamMemberRequest request
@@ -130,7 +130,7 @@ public class InstallationController {
     }
 
     @PatchMapping("/team-members/{memberId}")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PROJECTS.MANAGE')")
     public InstallationTeamMemberEntity updateTeamMember(
             @PathVariable UUID memberId,
             @RequestBody UpdateTeamMemberRequest request
@@ -141,13 +141,13 @@ public class InstallationController {
     // ---- Snag workflow, photo evidence & sign-off ----
 
     @GetMapping("/snags/{snagId}")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER','AUDITOR','OPERATOR','QC')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PROJECTS.VIEW')")
     public SnagDetailView getSnag(@PathVariable UUID snagId) {
         return projectManagementService.getSnag(snagId);
     }
 
     @PostMapping("/snags/{snagId}/transition")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER','OPERATOR','QC')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PROJECTS.WRITE')")
     public ProjectSnagEntity transitionSnag(
             @PathVariable UUID snagId,
             @RequestParam String action,
@@ -158,7 +158,7 @@ public class InstallationController {
 
     @PostMapping("/snags/{snagId}/photos")
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER','OPERATOR','QC')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PROJECTS.WRITE')")
     public ProjectSnagPhotoEntity addSnagPhoto(
             @PathVariable UUID snagId,
             @RequestBody AddSnagPhotoRequest request
@@ -167,7 +167,7 @@ public class InstallationController {
     }
 
     @PostMapping("/snags/{snagId}/signoff")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER','QC')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PROJECTS.MANAGE') or @authz.hasPermission(authentication, 'QUALITY.INSPECT')")
     public ProjectSnagEntity snagCustomerSignoff(
             @PathVariable UUID snagId,
             @RequestBody SnagSignoffRequest request
@@ -178,14 +178,14 @@ public class InstallationController {
     // ---- Project Handover Checklist ----
 
     @GetMapping("/{projectId}/handovers")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER','AUDITOR','OPERATOR')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PROJECTS.VIEW')")
     public List<HandoverChecklistEntity> listHandovers(@PathVariable UUID projectId) {
         return projectManagementService.listHandovers(projectId);
     }
 
     @PostMapping("/{projectId}/handovers")
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PROJECTS.MANAGE')")
     public HandoverChecklistEntity createHandover(
             @PathVariable UUID projectId,
             @RequestBody CreateHandoverRequest request
@@ -194,13 +194,13 @@ public class InstallationController {
     }
 
     @GetMapping("/handovers/{checklistId}")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER','AUDITOR','OPERATOR')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PROJECTS.VIEW')")
     public HandoverDetailView getHandover(@PathVariable UUID checklistId) {
         return projectManagementService.getHandover(checklistId);
     }
 
     @PatchMapping("/handovers/{checklistId}")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PROJECTS.MANAGE')")
     public HandoverChecklistEntity updateHandover(
             @PathVariable UUID checklistId,
             @RequestBody UpdateHandoverRequest request
@@ -210,7 +210,7 @@ public class InstallationController {
 
     @PostMapping("/handovers/{checklistId}/items")
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER','OPERATOR')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PROJECTS.WRITE')")
     public HandoverChecklistItemEntity addHandoverItem(
             @PathVariable UUID checklistId,
             @RequestBody CreateHandoverItemRequest request
@@ -219,7 +219,7 @@ public class InstallationController {
     }
 
     @PatchMapping("/handover-items/{itemId}")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER','OPERATOR')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PROJECTS.WRITE')")
     public HandoverChecklistItemEntity updateHandoverItem(
             @PathVariable UUID itemId,
             @RequestBody UpdateHandoverItemRequest request
@@ -228,7 +228,7 @@ public class InstallationController {
     }
 
     @PostMapping("/handovers/{checklistId}/signoff")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PROJECTS.MANAGE')")
     public HandoverChecklistEntity handoverSignoff(
             @PathVariable UUID checklistId,
             @RequestBody HandoverSignoffRequest request
@@ -239,20 +239,20 @@ public class InstallationController {
     // ---- Site Material Consumption Correlation ----
 
     @GetMapping("/{projectId}/material-consumption")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER','AUDITOR','OPERATOR')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PROJECTS.VIEW')")
     public List<SiteMaterialConsumptionEntity> listMaterialConsumptions(@PathVariable UUID projectId) {
         return projectManagementService.listMaterialConsumptions(projectId);
     }
 
     @GetMapping("/{projectId}/material-consumption/summary")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER','AUDITOR','OPERATOR')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PROJECTS.VIEW')")
     public List<MaterialConsumptionSummary> materialConsumptionSummary(@PathVariable UUID projectId) {
         return projectManagementService.materialConsumptionSummary(projectId);
     }
 
     @PostMapping("/{projectId}/material-consumption")
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER','OPERATOR')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PROJECTS.WRITE')")
     public SiteMaterialConsumptionEntity createMaterialConsumption(
             @PathVariable UUID projectId,
             @RequestBody CreateMaterialConsumptionRequest request
@@ -262,7 +262,7 @@ public class InstallationController {
 
     @DeleteMapping("/material-consumption/{consumptionId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PROJECTS.MANAGE')")
     public void deleteMaterialConsumption(@PathVariable UUID consumptionId) {
         projectManagementService.deleteMaterialConsumption(consumptionId);
     }

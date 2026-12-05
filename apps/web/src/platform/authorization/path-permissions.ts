@@ -3,6 +3,7 @@ import { hasModulePermission, type ModulePermission } from './permissions';
 /**
  * Maps navigation paths to required permissions for RBAC enforcement.
  * Used by both navigation filtering and route guards.
+ * DEFAULT DENY: Any route not listed here requires explicit authorization or is denied.
  */
 export const PATH_PERMISSIONS: Record<string, ModulePermission> = {
   // Workspace
@@ -19,10 +20,18 @@ export const PATH_PERMISSIONS: Record<string, ModulePermission> = {
   '/estimations': 'glass-engineering:manage',
   '/purchasing': 'procurement:manage',
   '/purchase': 'procurement:manage',
+  '/procurement': 'procurement:manage',
+  '/requisitions': 'procurement:manage',
+  '/supplier-quotations': 'procurement:manage',
+  '/grns': 'procurement:manage',
+  '/inspections': 'procurement:manage',
+  '/invoices': 'procurement:manage',
+  '/returns': 'procurement:manage',
+  '/warehouses': 'procurement:manage',
 
   // Manufacturing Operations - General
-  '/workflow': 'production:execute',
   '/planning': 'production:execute',
+  '/machines': 'production:execute',
   '/orders': 'production:execute',
   '/job-cards': 'production:execute',
   '/scan': 'production:execute',
@@ -100,15 +109,24 @@ export function getRequiredPermission(path: string): ModulePermission | undefine
 }
 
 /**
- * Check if user has permission to access a path
+ * Check if user has permission to access a path.
+ * ENFORCES DEFAULT DENY: Unknown protected routes not in PATH_PERMISSIONS are denied by default.
  */
 export function canAccessPath(
   path: string,
   role?: string | null,
-  username?: string | null
+  username?: string | null,
+  checkModulePermission?: (permission: ModulePermission) => boolean | null
 ): boolean {
+  // Effective-permission check when available; falls back to the role map
+  // for module permissions without a backend equivalent.
+  const permGranted = (permission: ModulePermission): boolean => {
+    const effective = checkModulePermission?.(permission);
+    return effective ?? hasModulePermission(role, permission, username);
+  };
   const [cleanPath, search] = path.split('?');
 
+  // Platform administration paths
   if (cleanPath.startsWith('/platform-admin')) {
     const normalized = (role ?? '').toUpperCase();
     return ['PLATFORM_SUPER_ADMIN', 'PLATFORM_ADMIN', 'PLATFORM_SUPPORT', 'PLATFORM_SUPPORT_ADMIN'].includes(normalized);
@@ -117,7 +135,7 @@ export function canAccessPath(
   // Bare /scan endpoint: Allow plant managers OR station operators with at least one station permission
   if (cleanPath === '/scan' && !search) {
     return (
-      hasModulePermission(role, 'production:execute', username) ||
+      permGranted('production:execute') ||
       hasModulePermission(role, 'production:cutting', username) ||
       hasModulePermission(role, 'production:grinding', username) ||
       hasModulePermission(role, 'production:tempering', username) ||
@@ -128,7 +146,7 @@ export function canAccessPath(
   // Shift handovers: Allow plant managers OR station operators
   if (cleanPath === '/shift-handovers') {
     return (
-      hasModulePermission(role, 'production:execute', username) ||
+      permGranted('production:execute') ||
       hasModulePermission(role, 'production:cutting', username) ||
       hasModulePermission(role, 'production:grinding', username) ||
       hasModulePermission(role, 'production:tempering', username) ||
@@ -145,6 +163,14 @@ export function canAccessPath(
   }
 
   const permission = getRequiredPermission(path);
-  if (!permission) return true; // No permission required
-  return hasModulePermission(role, permission, username);
+  if (!permission) {
+    // DEFAULT DENY FOR UNKNOWN PROTECTED ROUTES
+    // Only allow root or explicit unauthenticated public paths
+    if (cleanPath === '/' || cleanPath === '/login' || cleanPath === '/health') {
+      return true;
+    }
+    return false;
+  }
+  
+  return permGranted(permission);
 }

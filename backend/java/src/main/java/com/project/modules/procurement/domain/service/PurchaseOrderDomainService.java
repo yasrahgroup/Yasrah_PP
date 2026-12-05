@@ -44,6 +44,12 @@ public class PurchaseOrderDomainService {
                     "Only SUBMITTED purchase orders can be approved (current: " + po.getStatus() + ")"
             );
         }
+        // Maker-checker: the user who created the purchase order cannot approve it
+        if (approverId != null && approverId.equals(po.getCreatedBy())) {
+            throw new InvalidPurchaseOrderStateException(
+                    "Self-approval is not permitted: the purchase order creator must be different from the approver"
+            );
+        }
         po.setStatus(PurchaseOrderStatus.APPROVED);
         po.setApprovedBy(approverId);
     }

@@ -2,6 +2,8 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../authentication/auth-context';
 import { useFeatures } from '../features/FeatureContext';
+import { authzApi } from '../../shared/api/endpoints';
+import { backendCodesForModulePermission, type ModulePermission } from './permissions';
 
 export interface PermissionContextValue {
   userPermissions: Set<string>;
@@ -13,6 +15,12 @@ export interface PermissionContextValue {
   hasPermission: (permissionCode: string | undefined | null) => boolean;
   hasAnyPermission: (permissionCodes: readonly string[]) => boolean;
   hasAllPermissions: (permissionCodes: readonly string[]) => boolean;
+  /**
+   * Checks a frontend module permission (e.g. 'sales:read') against the
+   * effective backend permission set. Returns null when the module permission
+   * has no backend equivalent so callers can fall back to the role map.
+   */
+  checkModulePermission: (modulePermission: string) => boolean | null;
   canAccessRecord: (
     scope: string,
     recordId?: string | null,
@@ -46,28 +54,19 @@ export function PermissionProvider({ children }: { children: ReactNode }) {
       }
 
       const role = (user.role ?? '').toUpperCase();
-      const userObj = user as any;
-      const userExplicitPerms: string[] = userObj.permissions || [];
 
-      // Derive platform-role flag
+      // Derive platform-role flag (for display/routing purposes only - NOT for authorization bypass)
       const isPlatform = platformRoles.includes(role);
       setIsPlatformRole(isPlatform);
 
-      // Build effective permission set from role + explicit permissions
-      // Role-based permissions are resolved via the backend principal's authorities
-      // We fetch the user's effective permissions from the server if available
+      // Fetch the user's effective permissions from the server (authenticated client)
       try {
-        const response = await fetch(`/api/v1/authz/permissions?userId=${user.id}`);
-        if (response.ok) {
-          const data = await response.json();
-          const perms = data.permissions ?? [];
-          setPermissions(new Set(perms.map((p: string) => p.toUpperCase())));
-        } else {
-          // Fallback: use role-derived permissions
-          setPermissions(new Set(userExplicitPerms));
-        }
+        const data = await authzApi.getMyPermissions(user.id);
+        const perms = data.permissions ?? [];
+        setPermissions(new Set(perms.map((p: string) => p.toUpperCase())));
       } catch {
-        setPermissions(new Set(userExplicitPerms));
+        // Fail closed: do not grant permissions when the effective set cannot be verified
+        setPermissions(new Set());
       }
 
       setIsLoading(false);
@@ -80,9 +79,24 @@ export function PermissionProvider({ children }: { children: ReactNode }) {
     (permissionCode?: string | null): boolean => {
       if (!permissionCode) return false;
       const normalized = permissionCode.toUpperCase();
-      return permissions.has(normalized);
+      if (permissions.has(normalized)) return true;
+      // Accept both dot-codes (SALES.READ) and enum names (SALES_READ)
+      return permissions.has(normalized.replace(/\./g, '_')) || permissions.has(normalized.replace(/_/g, '.'));
     },
     [permissions]
+  );
+
+  const checkModulePermission = useCallback(
+    (modulePermission: string): boolean | null => {
+      // Mirror backend behaviour: PLATFORM_SUPER_ADMIN bypasses permission checks
+      if ((user?.role ?? '').toUpperCase() === 'PLATFORM_SUPER_ADMIN') {
+        return true;
+      }
+      const codes = backendCodesForModulePermission(modulePermission as ModulePermission);
+      if (!codes) return null;
+      return codes.some((code) => hasPermission(code));
+    },
+    [hasPermission, user?.role]
   );
 
   const hasAnyPermission = useCallback(
@@ -112,23 +126,34 @@ export function PermissionProvider({ children }: { children: ReactNode }) {
       recordAssignedToId?: string | null
     ): boolean => {
       const userObj = user as any;
-      if (!user || !isPlatformRole) {
-        // Tenant isolation check
-        const userTenantId = userObj?.tenantId || userObj?.tenant_id || null;
-        if (recordTenantId && userTenantId && recordTenantId !== userTenantId) {
-          return false;
-        }
+      if (!user) return false;
+
+      // Platform roles have cross-tenant access
+      if (isPlatformRole) {
+        return true;
       }
 
-      if (!user) return false;
+      // Tenant isolation check
+      const userTenantId = userObj?.tenantId || userObj?.tenant_id || null;
+      if (recordTenantId && userTenantId && recordTenantId !== userTenantId) {
+        return false;
+      }
 
       switch (scope) {
         case 'COMPANY':
           return true;
         case 'BRANCH':
-          return recordBranchId != null;
+          // Require explicit branch membership check - fail closed if no branch ID
+          if (!recordBranchId) return false;
+          // Check if user has access to this branch (via user.branch or department membership)
+          const userBranch = userObj?.branch || userObj?.branch_id;
+          return userBranch != null && recordBranchId === userBranch;
         case 'DEPARTMENT':
-          return recordDepartmentId != null;
+          // Require explicit department membership check - fail closed if no department ID
+          if (!recordDepartmentId) return false;
+          // Check if user has access to this department
+          const userDepartment = userObj?.department || userObj?.department_id;
+          return userDepartment != null && recordDepartmentId === userDepartment;
         case 'ASSIGNED':
           return recordAssignedToId != null && recordAssignedToId === user.id;
         case 'OWN':
@@ -148,12 +173,9 @@ export function PermissionProvider({ children }: { children: ReactNode }) {
     // Force re-load permissions
     if (user) {
       try {
-        const response = await fetch(`/api/v1/authz/permissions?userId=${user.id}`);
-        if (response.ok) {
-          const data = await response.json();
-          const perms = data.permissions ?? [];
-          setPermissions(new Set(perms.map((p: string) => p.toUpperCase())));
-        }
+        const data = await authzApi.getMyPermissions(user.id);
+        const perms = data.permissions ?? [];
+        setPermissions(new Set(perms.map((p: string) => p.toUpperCase())));
       } catch {
         // Ignore refresh errors
       }
@@ -170,6 +192,7 @@ export function PermissionProvider({ children }: { children: ReactNode }) {
     hasPermission,
     hasAnyPermission,
     hasAllPermissions,
+    checkModulePermission,
     canAccessRecord,
     refreshPermissions,
   };

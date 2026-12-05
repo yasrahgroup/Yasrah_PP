@@ -24,20 +24,20 @@ public class DispatchController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER','PACKING','AUDITOR')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'INVENTORY.READ')")
     public List<DispatchNoteView> list(@RequestParam(required = false) String status) {
         return dispatchService.list(status);
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER','PACKING','AUDITOR')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'INVENTORY.READ')")
     public DispatchNoteView get(@PathVariable UUID id) {
         return dispatchService.get(id);
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER','PACKING')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'INVENTORY.WRITE')")
     public DispatchNoteView create(
             @RequestBody CreateDispatchNoteRequest request,
             @AuthenticationPrincipal UserPrincipal user
@@ -46,7 +46,7 @@ public class DispatchController {
     }
 
     @PatchMapping("/{id}/status")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER','PACKING')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'INVENTORY.WRITE')")
     public DispatchNoteView updateStatus(
             @PathVariable UUID id,
             @RequestBody UpdateDispatchStatusRequest request

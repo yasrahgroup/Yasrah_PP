@@ -116,7 +116,6 @@ describe('8. USER EXPERIENCE AND DESIGN ENHANCEMENTS', () => {
       expect(canAccessPath('/scan?station=WC-CUT-01', 'GRINDING_OPERATOR', 'joseph')).toBe(false);
       expect(canAccessPath('/scan?station=WC-TMP-01', 'GRINDING_OPERATOR', 'joseph')).toBe(false);
       expect(canAccessPath('/scan?station=WC-IGU-01', 'GRINDING_OPERATOR', 'joseph')).toBe(false);
-      expect(canAccessPath('/workflow', 'GRINDING_OPERATOR', 'joseph')).toBe(false);
       expect(canAccessPath('/orders', 'GRINDING_OPERATOR', 'joseph')).toBe(false);
       expect(canAccessPath('/inventory', 'GRINDING_OPERATOR', 'joseph')).toBe(false);
       expect(canAccessPath('/sales', 'GRINDING_OPERATOR', 'joseph')).toBe(false);
@@ -127,7 +126,7 @@ describe('8. USER EXPERIENCE AND DESIGN ENHANCEMENTS', () => {
         NAVIGATION_CATEGORIES,
         '',
         'GRINDING_OPERATOR',
-        undefined,
+        { PRODUCTION: true },
         'joseph'
       );
 
@@ -164,7 +163,7 @@ describe('8. USER EXPERIENCE AND DESIGN ENHANCEMENTS', () => {
         NAVIGATION_CATEGORIES,
         '',
         'CUTTING_OPERATOR',
-        undefined,
+        { PRODUCTION: true },
         'rashid'
       );
 
@@ -188,9 +187,31 @@ describe('8. USER EXPERIENCE AND DESIGN ENHANCEMENTS', () => {
       expect(canAccessPath('/scan?station=WC-EDG-01', 'PRODUCTION_MANAGER', 'ahmed')).toBe(true);
       expect(canAccessPath('/scan?station=WC-TMP-01', 'PRODUCTION_MANAGER', 'ahmed')).toBe(true);
       expect(canAccessPath('/scan?station=WC-IGU-01', 'PRODUCTION_MANAGER', 'ahmed')).toBe(true);
-      expect(canAccessPath('/workflow', 'PRODUCTION_MANAGER', 'ahmed')).toBe(true);
       expect(canAccessPath('/orders', 'PRODUCTION_MANAGER', 'ahmed')).toBe(true);
       expect(canAccessPath('/planning', 'PRODUCTION_MANAGER', 'ahmed')).toBe(true);
+
+      // Navigation menu items for Production Manager
+      const filtered = filterNavigationCategories(
+        NAVIGATION_CATEGORIES,
+        '',
+        'PRODUCTION_MANAGER',
+        { PRODUCTION: true },
+        'ahmed'
+      );
+
+      const allItems = filtered.flatMap((cat) => [
+        ...(cat.items || []),
+        ...(cat.subgroups?.flatMap((sg) => sg.items) || []),
+      ]);
+
+      const itemLabels = allItems.map((i) => i.label);
+
+      // Should see all production modules
+      expect(itemLabels).toContain('Glass Cutting');
+      expect(itemLabels).toContain('Edge Grinding');
+      expect(itemLabels).toContain('Tempering');
+      expect(itemLabels).toContain('IGU Assembly');
+      expect(itemLabels).toContain('Production Orders');
     });
   });
 

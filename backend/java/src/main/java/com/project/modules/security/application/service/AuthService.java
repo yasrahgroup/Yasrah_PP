@@ -14,7 +14,6 @@ import io.jsonwebtoken.Claims;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
@@ -33,6 +32,7 @@ public class AuthService {
     private final JwtService jwtService;
     private final AppProperties properties;
     private final TenantRepository tenantRepository;
+    private final RefreshTokenReuseService refreshTokenReuseService;
 
     public AuthService(
             UserRepository userRepository,
@@ -41,7 +41,8 @@ public class AuthService {
             PasswordEncoder passwordEncoder,
             JwtService jwtService,
             AppProperties properties,
-            TenantRepository tenantRepository
+            TenantRepository tenantRepository,
+            RefreshTokenReuseService refreshTokenReuseService
     ) {
         this.userRepository = userRepository;
         this.refreshTokenRepository = refreshTokenRepository;
@@ -50,6 +51,7 @@ public class AuthService {
         this.jwtService = jwtService;
         this.properties = properties;
         this.tenantRepository = tenantRepository;
+        this.refreshTokenReuseService = refreshTokenReuseService;
     }
 
     @Transactional
@@ -114,7 +116,7 @@ public class AuthService {
         if (stored.getRevokedAt() != null) {
             // Refresh token reuse detected -> revoke all active sessions for this user
             // Use a separate transaction to ensure revocation persists even if this transaction rolls back
-            revokeAllUserSessionsForReuse(stored.getUserId(), ipAddress);
+            refreshTokenReuseService.revokeAllUserSessions(stored.getUserId(), ipAddress);
             throw new BadCredentialsException("Refresh token has been revoked");
         }
 
@@ -176,16 +178,6 @@ public class AuthService {
         securityAuditService.recordEvent(targetUserId, actorUsername, "SESSIONS_REVOKED", null,
                 Map.of("revoked_count", active.size(), "actor_id", actorId != null ? actorId.toString() : "system"));
         return active.size();
-    }
-
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void revokeAllUserSessionsForReuse(UUID userId, String ipAddress) {
-        List<RefreshTokenEntity> activeTokens = refreshTokenRepository.findByUserIdAndRevokedAtIsNull(userId);
-        Instant now = Instant.now();
-        activeTokens.forEach(t -> t.setRevokedAt(now));
-        refreshTokenRepository.saveAll(activeTokens);
-        securityAuditService.recordEvent(userId, null, "REFRESH_TOKEN_REUSE", ipAddress,
-                Map.of("revoked_sessions", activeTokens.size()));
     }
 
     public UserResponse toUserResponse(UserEntity user) {

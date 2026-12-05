@@ -97,15 +97,7 @@ describe('ERP Categorized Sidebar Navigation', () => {
     }
   });
 
-  it('covers all 10 glass manufacturing workflow steps', () => {
-    const steps = flattenItems()
-      .map((i) => i.workflowStep)
-      .filter((s): s is number => typeof s === 'number')
-      .sort((a, b) => a - b);
-
-    expect(steps).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
-  });
-
+  
   it('disambiguates query-parameterized routes for active highlighting', () => {
     const items = flattenItems();
 
@@ -148,7 +140,6 @@ describe('ERP Categorized Sidebar Navigation', () => {
       '/shift-handovers',
       '/cutting-optimization',
       '/planning',
-      '/workflow',
       '/bom',
       '/routings',
       '/materials',
@@ -185,7 +176,11 @@ describe('ERP Categorized Sidebar Navigation', () => {
   });
 
   it('filters navigation modules by search query and preserves RBAC compatibility', () => {
-    const cuttingSearch = filterNavigationCategories(NAVIGATION_CATEGORIES, 'cutting', 'OPERATOR');
+    // Feature gating fails closed, so tests that exercise RBAC/search pass an all-enabled feature map
+    const allFeaturesEnabled = new Proxy({ __enabled: true } as Record<string, boolean>, {
+      get: () => true,
+    });
+    const cuttingSearch = filterNavigationCategories(NAVIGATION_CATEGORIES, 'cutting', 'OPERATOR', allFeaturesEnabled);
     expect(cuttingSearch).toHaveLength(1);
     expect(cuttingSearch[0].id).toBe('manufacturing-operations');
     expect(cuttingSearch[0].subgroups?.flatMap((group) => group.items.map((item) => item.id))).toEqual([
@@ -193,7 +188,7 @@ describe('ERP Categorized Sidebar Navigation', () => {
       'glass-cutting',
     ]);
 
-    const stepSearch = filterNavigationCategories(NAVIGATION_CATEGORIES, 'step 5', 'MANAGER');
+    const stepSearch = filterNavigationCategories(NAVIGATION_CATEGORIES, 'step 5', 'MANAGER', allFeaturesEnabled);
     expect(stepSearch[0].subgroups?.[0].items.map((i) => i.id)).toEqual(['tempering']);
 
     expect(hasRoleAccess('OPERATOR', undefined)).toBe(true);

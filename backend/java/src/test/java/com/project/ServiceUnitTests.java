@@ -46,6 +46,7 @@ class ServiceUnitTests {
     @Mock private RoutingStepRepository routingStepRepository;
     @Mock private SyncChangePublisher syncChangePublisher;
     @Mock private NotificationService notificationService;
+    @Mock private com.project.modules.glassengineering.api.ApprovedDesignRevisionPort designRevisionPort;
 
     @Test
     void jwtAccessAndRefreshTokensValidateCorrectly() {
@@ -76,12 +77,14 @@ class ServiceUnitTests {
         OrderService service = new OrderService(
                 orderRepository, customerRepository, projectRepository, productRepository,
                 jobCardRepository, workCenterRepository, routingStepRepository,
-                syncChangePublisher, notificationService, orderProps
+                syncChangePublisher, notificationService, orderProps,
+                mock(com.project.modules.glassengineering.api.ApprovedDesignRevisionPort.class)
         );
         UUID customerId = UUID.randomUUID();
         UUID productId = UUID.randomUUID();
 
-        when(customerRepository.findById(customerId)).thenReturn(Optional.empty());
+        UUID tenantId = com.project.modules.tenancy.api.TenantContext.currentOrDefault();
+        when(customerRepository.findByIdAndTenantId(customerId, tenantId)).thenReturn(Optional.empty());
         ProductionOrderCreate badReq = new ProductionOrderCreate(
                 customerId, null, productId, "6mm Clear",
                 new BigDecimal("1200"), new BigDecimal("1800"), 40,
@@ -101,8 +104,8 @@ class ServiceUnitTests {
         prod.setName("DGU");
         prod.setLitesPerUnit(2);
 
-        when(customerRepository.findById(customerId)).thenReturn(Optional.of(cust));
-        when(productRepository.findById(productId)).thenReturn(Optional.of(prod));
+        when(customerRepository.findByIdAndTenantId(customerId, tenantId)).thenReturn(Optional.of(cust));
+        when(productRepository.findByIdAndTenantId(productId, tenantId)).thenReturn(Optional.of(prod));
         when(orderRepository.saveAndFlush(any())).thenAnswer(inv -> {
             ProductionOrderEntity e = inv.getArgument(0);
             e.setId(UUID.randomUUID());
@@ -111,7 +114,33 @@ class ServiceUnitTests {
 
         var res = service.createOrder(badReq, UUID.randomUUID());
         assertThat(res.areaM2()).isEqualByComparingTo("86.400");
+        verify(customerRepository, times(2)).findByIdAndTenantId(customerId, tenantId);
+        verify(productRepository).findByIdAndTenantId(productId, tenantId);
         verify(syncChangePublisher).publishUpsert(eq("production_order"), any(), any());
+    }
+
+    @Test
+    void productionReleaseRequiresCurrentApprovedDesignRevision() {
+        UUID orderId = UUID.randomUUID();
+        ProductionOrderEntity order = new ProductionOrderEntity();
+        order.setId(orderId);
+        order.setStatus(com.project.modules.sales.domain.model.OrderStatus.DRAFT);
+        order.setDesignRevisionId(UUID.randomUUID());
+        when(orderRepository.findByIdAndTenantId(
+                orderId, com.project.modules.tenancy.api.TenantContext.currentOrDefault()
+        )).thenReturn(Optional.of(order));
+        when(designRevisionPort.isApprovedCurrentRevision(order.getDesignRevisionId())).thenReturn(false);
+
+        OrderService service = new OrderService(
+                orderRepository, customerRepository, projectRepository, productRepository,
+                jobCardRepository, workCenterRepository, routingStepRepository,
+                syncChangePublisher, notificationService, new AppProperties(), designRevisionPort
+        );
+
+        assertThatThrownBy(() -> service.generateJobCard(orderId))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("current approved engineering design revision");
+        verify(jobCardRepository, never()).saveAndFlush(any());
     }
 
     @Test
@@ -250,7 +279,8 @@ class ServiceUnitTests {
         OrderService service = new OrderService(
                 orderRepository, customerRepository, projectRepository, productRepository,
                 jobCardRepository, workCenterRepository, routingStepRepository,
-                syncChangePublisher, notificationService, new AppProperties()
+                syncChangePublisher, notificationService, new AppProperties(),
+                mock(com.project.modules.glassengineering.api.ApprovedDesignRevisionPort.class)
         );
 
         var temperedStages = service.defaultRoutingStages("TEMPERED_GLASS");

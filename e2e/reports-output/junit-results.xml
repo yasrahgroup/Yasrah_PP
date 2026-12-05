@@ -1,203 +1,490 @@
-<testsuites id="" name="" tests="10" failures="5" skipped="0" errors="0" time="18.002713">
-<testsuite name="authentication\auth.api.spec.ts" timestamp="2026-11-29T09:28:00.612Z" hostname="security" tests="7" failures="2" skipped="0" time="5.609" errors="0">
-<testcase name="Authentication &amp; Session Security (API) › successful login returns access and refresh tokens and /me profile" classname="authentication\auth.api.spec.ts" time="1.13">
+<testsuites id="" name="" tests="19" failures="12" skipped="0" errors="0" time="96.354542">
+<testsuite name="crm\crm.api.spec.ts" timestamp="2026-12-01T09:36:59.562Z" hostname="api" tests="1" failures="0" skipped="0" time="2.668" errors="0">
+<testcase name="CRM &amp; Lead-to-Customer Workflow (API) › creates lead, updates status, converts to customer, and creates enquiry" classname="crm\crm.api.spec.ts" time="2.668">
 </testcase>
-<testcase name="Authentication &amp; Session Security (API) › rejects invalid password and unknown user with 401" classname="authentication\auth.api.spec.ts" time="0.789">
+</testsuite>
+<testsuite name="dispatch\dispatch.api.spec.ts" timestamp="2026-12-01T09:36:59.562Z" hostname="api" tests="1" failures="0" skipped="0" time="1.848" errors="0">
+<testcase name="Dispatch &amp; Logistics (API) › lists dispatch notes and enforces dispatch manager / admin permissions" classname="dispatch\dispatch.api.spec.ts" time="1.848">
 </testcase>
-<testcase name="Authentication &amp; Session Security (API) › rejects disabled user account login" classname="authentication\auth.api.spec.ts" time="0.758">
-</testcase>
-<testcase name="Authentication &amp; Session Security (API) › rejects login for suspended tenant" classname="authentication\auth.api.spec.ts" time="0.838">
+</testsuite>
+<testsuite name="estimation\estimation.api.spec.ts" timestamp="2026-12-01T09:36:59.562Z" hostname="api" tests="1" failures="1" skipped="0" time="1.48" errors="0">
+<testcase name="Estimation &amp; Glass Calculation Oracle (API) › validates area m2, sq ft, minimum chargeable area, and rate card endpoints" classname="estimation\estimation.api.spec.ts" time="1.48">
 <system-out>
 <![CDATA[
-[[ATTACHMENT|..\..\test-results\authentication-auth.api-Au-17fac--login-for-suspended-tenant-security\error-context.md]]
+[[ATTACHMENT|..\..\test-results\estimation-estimation.api--d77dd-rea-and-rate-card-endpoints-api\error-context.md]]
 
-[[ATTACHMENT|..\..\test-results\authentication-auth.api-Au-17fac--login-for-suspended-tenant-security\trace.zip]]
-]]>
-</system-out>
-<failure message="expect(received).toContain(expected) // indexOf" type="expect.toContain">
-<![CDATA[  [security] › authentication\auth.api.spec.ts:32:3 › Authentication & Session Security (API) › rejects login for suspended tenant 
-
-    Error: expect(received).toContain(expected) // indexOf
-
-    Expected value: 200
-    Received array: [401, 403]
-
-      34 |       data: { username: E2E_ENV.users.suspendedAdmin, password: E2E_ENV.defaultPassword },
-      35 |     });
-    > 36 |     expect([401, 403]).toContain(res.status());
-         |                        ^
-      37 |   });
-      38 |
-      39 |   test('refresh token rotation invalidates previous refresh token and reuse revokes active session', async ({
-        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\authentication\auth.api.spec.ts:36:24
-
-    Error Context: ..\test-results\authentication-auth.api-Au-17fac--login-for-suspended-tenant-security\error-context.md
-
-    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
-    ..\test-results\authentication-auth.api-Au-17fac--login-for-suspended-tenant-security\trace.zip
-    Usage:
-
-        npx playwright show-trace ..\test-results\authentication-auth.api-Au-17fac--login-for-suspended-tenant-security\trace.zip
-
-    ────────────────────────────────────────────────────────────────────────────────────────────────
-]]>
-</failure>
-</testcase>
-<testcase name="Authentication &amp; Session Security (API) › refresh token rotation invalidates previous refresh token and reuse revokes active session" classname="authentication\auth.api.spec.ts" time="1.086">
-<system-out>
-<![CDATA[
-[[ATTACHMENT|..\..\test-results\authentication-auth.api-Au-25a49-euse-revokes-active-session-security\error-context.md]]
-
-[[ATTACHMENT|..\..\test-results\authentication-auth.api-Au-25a49-euse-revokes-active-session-security\trace.zip]]
+[[ATTACHMENT|..\..\test-results\estimation-estimation.api--d77dd-rea-and-rate-card-endpoints-api\trace.zip]]
 ]]>
 </system-out>
 <failure message="expect(received).toBe(expected) // Object.is equality" type="expect.toBe">
-<![CDATA[  [security] › authentication\auth.api.spec.ts:39:3 › Authentication & Session Security (API) › refresh token rotation invalidates previous refresh token and reuse revokes active session 
+<![CDATA[  [api] › estimation\estimation.api.spec.ts:7:3 › Estimation & Glass Calculation Oracle (API) › validates area m2, sq ft, minimum chargeable area, and rate card endpoints 
 
     Error: expect(received).toBe(expected) // Object.is equality
 
-    Expected: 401
+    Expected: 200
+    Received: 403
+
+       9 |
+      10 |     const rateCardsRes = await api.get('/api/v1/estimations/rate-cards', estimator.accessToken);
+    > 11 |     expect(rateCardsRes.status()).toBe(200);
+         |                                   ^
+      12 |
+      13 |     const taxRes = await api.get('/api/v1/estimations/tax-configs', estimator.accessToken);
+      14 |     expect(taxRes.status()).toBe(200);
+        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\estimation\estimation.api.spec.ts:11:35
+
+    Error Context: ..\test-results\estimation-estimation.api--d77dd-rea-and-rate-card-endpoints-api\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    ..\test-results\estimation-estimation.api--d77dd-rea-and-rate-card-endpoints-api\trace.zip
+    Usage:
+
+        npx playwright show-trace ..\test-results\estimation-estimation.api--d77dd-rea-and-rate-card-endpoints-api\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+]]>
+</failure>
+</testcase>
+</testsuite>
+<testsuite name="finance\finance.api.spec.ts" timestamp="2026-12-01T09:36:59.562Z" hostname="api" tests="1" failures="1" skipped="0" time="1.945" errors="0">
+<testcase name="Finance &amp; Double-Entry Accounting (API) › creates invoice, records payment, and verifies balanced general ledger entries" classname="finance\finance.api.spec.ts" time="1.945">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|..\..\test-results\finance-finance.api-Financ-a1f91-nced-general-ledger-entries-api\error-context.md]]
+
+[[ATTACHMENT|..\..\test-results\finance-finance.api-Financ-a1f91-nced-general-ledger-entries-api\trace.zip]]
+]]>
+</system-out>
+<failure message="expect(received).toContain(expected) // indexOf" type="expect.toContain">
+<![CDATA[  [api] › finance\finance.api.spec.ts:7:3 › Finance & Double-Entry Accounting (API) › creates invoice, records payment, and verifies balanced general ledger entries 
+
+    Error: expect(received).toContain(expected) // indexOf
+
+    Expected value: 403
+    Received array: [200, 201]
+
+      25 |       ],
+      26 |     });
+    > 27 |     expect([200, 201]).toContain(invRes.status());
+         |                        ^
+      28 |     const invoice = await invRes.json();
+      29 |     const invoiceId = invoice.id;
+      30 |     expect(invoiceId).toBeTruthy();
+        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\finance\finance.api.spec.ts:27:24
+
+    Error Context: ..\test-results\finance-finance.api-Financ-a1f91-nced-general-ledger-entries-api\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    ..\test-results\finance-finance.api-Financ-a1f91-nced-general-ledger-entries-api\trace.zip
+    Usage:
+
+        npx playwright show-trace ..\test-results\finance-finance.api-Financ-a1f91-nced-general-ledger-entries-api\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+]]>
+</failure>
+</testcase>
+</testsuite>
+<testsuite name="glass3d\glass3d-studio.api.spec.ts" timestamp="2026-12-01T09:36:59.562Z" hostname="api" tests="2" failures="2" skipped="0" time="6.087" errors="0">
+<testcase name="Glass 3D Studio - Full Lifecycle, GLB Export, Tenant Isolation &amp; RBAC (API) › executes Design -&gt; Configure -&gt; Model Upload -&gt; Version -&gt; Publish -&gt; Approve -&gt; Export -&gt; Clone lifecycle" classname="glass3d\glass3d-studio.api.spec.ts" time="1.919">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|..\..\test-results\glass3d-glass3d-studio.api-47f8e----Export---Clone-lifecycle-api\error-context.md]]
+
+[[ATTACHMENT|..\..\test-results\glass3d-glass3d-studio.api-47f8e----Export---Clone-lifecycle-api\trace.zip]]
+]]>
+</system-out>
+<failure message="expect(received).toBe(expected) // Object.is equality" type="expect.toBe">
+<![CDATA[  [api] › glass3d\glass3d-studio.api.spec.ts:19:3 › Glass 3D Studio - Full Lifecycle, GLB Export, Tenant Isolation & RBAC (API) › executes Design -> Configure -> Model Upload -> Version -> Publish -> Approve -> Export -> Clone lifecycle 
+
+    Error: expect(received).toBe(expected) // Object.is equality
+
+    Expected: 201
     Received: 200
 
-      61 |       data: { refresh_token: rotated.refresh_token },
-      62 |     });
-    > 63 |     expect(afterReuseRes.status()).toBe(401);
-         |                                    ^
-      64 |   });
-      65 |
-      66 |   test('logout revokes refresh token and unauthenticated API calls are rejected', async ({ request, api }) => {
-        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\authentication\auth.api.spec.ts:63:36
-
-    Error Context: ..\test-results\authentication-auth.api-Au-25a49-euse-revokes-active-session-security\error-context.md
-
-    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
-    ..\test-results\authentication-auth.api-Au-25a49-euse-revokes-active-session-security\trace.zip
-    Usage:
-
-        npx playwright show-trace ..\test-results\authentication-auth.api-Au-25a49-euse-revokes-active-session-security\trace.zip
-
-    ────────────────────────────────────────────────────────────────────────────────────────────────
-]]>
-</failure>
-</testcase>
-<testcase name="Authentication &amp; Session Security (API) › logout revokes refresh token and unauthenticated API calls are rejected" classname="authentication\auth.api.spec.ts" time="0.976">
-</testcase>
-<testcase name="Authentication &amp; Session Security (API) › rejects tampered/invalid JWT access token" classname="authentication\auth.api.spec.ts" time="0.032">
-</testcase>
-</testsuite>
-<testsuite name="rbac\rbac.api.spec.ts" timestamp="2026-11-29T09:28:00.612Z" hostname="security" tests="1" failures="1" skipped="0" time="0.933" errors="0">
-<testcase name="RBAC Permission Matrix &amp; Privilege Escalation (API) › enforces endpoint-level RBAC across company personas" classname="rbac\rbac.api.spec.ts" time="0.933">
-<system-out>
-<![CDATA[
-[[ATTACHMENT|..\..\test-results\rbac-rbac.api-RBAC-Permiss-b01db-BAC-across-company-personas-security\error-context.md]]
-
-[[ATTACHMENT|..\..\test-results\rbac-rbac.api-RBAC-Permiss-b01db-BAC-across-company-personas-security\trace.zip]]
-]]>
-</system-out>
-<failure message="finance should be allowed GET /api/v1/finance/invoices" type="expect.toBeLessThan">
-<![CDATA[  [security] › rbac\rbac.api.spec.ts:13:3 › RBAC Permission Matrix & Privilege Escalation (API) › enforces endpoint-level RBAC across company personas 
-
-    Error: finance should be allowed GET /api/v1/finance/invoices
-
-    expect(received).toBeLessThan(expected)
-
-    Expected: < 400
-    Received:   403
-
-      46 |       const res = c.method === 'GET' ? await api.get(c.path, token) : await api.post(c.path, token, c.body ?? {});
-      47 |       if (c.expectedAllowed) {
-    > 48 |         expect(res.status(), `${c.roleUser} should be allowed ${c.method} ${c.path}`).toBeLessThan(400);
-         |                                                                                       ^
-      49 |       } else {
-      50 |         expect(res.status(), `${c.roleUser} should be denied ${c.method} ${c.path}`).toBe(403);
-      51 |       }
-        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\rbac\rbac.api.spec.ts:48:87
-
-    Error Context: ..\test-results\rbac-rbac.api-RBAC-Permiss-b01db-BAC-across-company-personas-security\error-context.md
-
-    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
-    ..\test-results\rbac-rbac.api-RBAC-Permiss-b01db-BAC-across-company-personas-security\trace.zip
-    Usage:
-
-        npx playwright show-trace ..\test-results\rbac-rbac.api-RBAC-Permiss-b01db-BAC-across-company-personas-security\trace.zip
-
-    ────────────────────────────────────────────────────────────────────────────────────────────────
-]]>
-</failure>
-</testcase>
-</testsuite>
-<testsuite name="security\security.api.spec.ts" timestamp="2026-11-29T09:28:00.612Z" hostname="security" tests="1" failures="1" skipped="0" time="1.791" errors="0">
-<testcase name="Feature Enablement &amp; Security Revocation (API) › disabling a feature for a company immediately denies API access for active sessions" classname="security\security.api.spec.ts" time="1.791">
-<system-out>
-<![CDATA[
-[[ATTACHMENT|..\..\test-results\security-security.api-Feat-fbc2b--access-for-active-sessions-security\error-context.md]]
-
-[[ATTACHMENT|..\..\test-results\security-security.api-Feat-fbc2b--access-for-active-sessions-security\trace.zip]]
-]]>
-</system-out>
-<failure message="expect(received).toContain(expected) // indexOf" type="expect.toContain">
-<![CDATA[  [security] › security\security.api.spec.ts:5:3 › Feature Enablement & Security Revocation (API) › disabling a feature for a company immediately denies API access for active sessions 
-
-    Error: expect(received).toContain(expected) // indexOf
-
-    Expected value: 500
-    Received array: [200, 422]
-
-      18 |       }
-      19 |     );
-    > 20 |     expect([200, 422]).toContain(disableRes.status());
-         |                        ^
-      21 |
-      22 |     if (disableRes.status() === 200) {
-      23 |       const deniedRes = await api.get('/api/v1/crm/leads', compAAdmin.accessToken);
-        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\security\security.api.spec.ts:20:24
-
-    Error Context: ..\test-results\security-security.api-Feat-fbc2b--access-for-active-sessions-security\error-context.md
-
-    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
-    ..\test-results\security-security.api-Feat-fbc2b--access-for-active-sessions-security\trace.zip
-    Usage:
-
-        npx playwright show-trace ..\test-results\security-security.api-Feat-fbc2b--access-for-active-sessions-security\trace.zip
-
-    ────────────────────────────────────────────────────────────────────────────────────────────────
-]]>
-</failure>
-</testcase>
-</testsuite>
-<testsuite name="tenancy\tenancy.api.spec.ts" timestamp="2026-11-29T09:28:00.612Z" hostname="security" tests="1" failures="1" skipped="0" time="2.741" errors="0">
-<testcase name="Multi-Tenant Isolation (Company A vs B vs C) › prevents cross-tenant read, write, and header/query tenant-id spoofing" classname="tenancy\tenancy.api.spec.ts" time="2.741">
-<system-out>
-<![CDATA[
-[[ATTACHMENT|..\..\test-results\tenancy-tenancy.api-Multi--3331d-er-query-tenant-id-spoofing-security\error-context.md]]
-
-[[ATTACHMENT|..\..\test-results\tenancy-tenancy.api-Multi--3331d-er-query-tenant-id-spoofing-security\trace.zip]]
-]]>
-</system-out>
-<failure message="expect(received).toContain(expected) // indexOf" type="expect.toContain">
-<![CDATA[  [security] › tenancy\tenancy.api.spec.ts:6:3 › Multi-Tenant Isolation (Company A vs B vs C) › prevents cross-tenant read, write, and header/query tenant-id spoofing 
-
-    Error: expect(received).toContain(expected) // indexOf
-
-    Expected value: 401
-    Received array: [403, 404]
-
-      30 |       'X-Tenant-Id': E2E_ENV.tenants.companyAId,
+      30 |       description: 'Architectural facade systems',
       31 |     });
-    > 32 |     expect([403, 404]).toContain(directBRes.status());
-         |                        ^
-      33 |
-      34 |     // Company C attempts to spoof X-Tenant-Id on list endpoint -> still only gets Company C data
-      35 |     const spoofCRes = await api.get('/api/v1/customers', compC.accessToken, {
-        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\tenancy\tenancy.api.spec.ts:32:24
+    > 32 |     expect(catRes.status()).toBe(201);
+         |                             ^
+      33 |     const category = await catRes.json();
+      34 |
+      35 |     // 2. Create 3D Model metadata
+        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\glass3d\glass3d-studio.api.spec.ts:32:29
 
-    Error Context: ..\test-results\tenancy-tenancy.api-Multi--3331d-er-query-tenant-id-spoofing-security\error-context.md
+    Error Context: ..\test-results\glass3d-glass3d-studio.api-47f8e----Export---Clone-lifecycle-api\error-context.md
 
     attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
-    ..\test-results\tenancy-tenancy.api-Multi--3331d-er-query-tenant-id-spoofing-security\trace.zip
+    ..\test-results\glass3d-glass3d-studio.api-47f8e----Export---Clone-lifecycle-api\trace.zip
     Usage:
 
-        npx playwright show-trace ..\test-results\tenancy-tenancy.api-Multi--3331d-er-query-tenant-id-spoofing-security\trace.zip
+        npx playwright show-trace ..\test-results\glass3d-glass3d-studio.api-47f8e----Export---Clone-lifecycle-api\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+]]>
+</failure>
+</testcase>
+<testcase name="Glass 3D Studio - Full Lifecycle, GLB Export, Tenant Isolation &amp; RBAC (API) › enforces strict multi-tenant isolation and backend RBAC on all Glass 3D endpoints" classname="glass3d\glass3d-studio.api.spec.ts" time="4.168">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|..\..\test-results\glass3d-glass3d-studio.api-beec8-C-on-all-Glass-3D-endpoints-api\error-context.md]]
+
+[[ATTACHMENT|..\..\test-results\glass3d-glass3d-studio.api-beec8-C-on-all-Glass-3D-endpoints-api\trace.zip]]
+]]>
+</system-out>
+<failure message="expect(received).toBe(expected) // Object.is equality" type="expect.toBe">
+<![CDATA[  [api] › glass3d\glass3d-studio.api.spec.ts:153:3 › Glass 3D Studio - Full Lifecycle, GLB Export, Tenant Isolation & RBAC (API) › enforces strict multi-tenant isolation and backend RBAC on all Glass 3D endpoints 
+
+    Error: expect(received).toBe(expected) // Object.is equality
+
+    Expected: 201
+    Received: 200
+
+      170 |       thicknessMm: 10,
+      171 |     });
+    > 172 |     expect(createRes.status()).toBe(201);
+          |                                ^
+      173 |     const tenantAConfig = await createRes.json();
+      174 |
+      175 |     // Tenant B cannot read, update, delete, or export Tenant A's configuration
+        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\glass3d\glass3d-studio.api.spec.ts:172:32
+
+    Error Context: ..\test-results\glass3d-glass3d-studio.api-beec8-C-on-all-Glass-3D-endpoints-api\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    ..\test-results\glass3d-glass3d-studio.api-beec8-C-on-all-Glass-3D-endpoints-api\trace.zip
+    Usage:
+
+        npx playwright show-trace ..\test-results\glass3d-glass3d-studio.api-beec8-C-on-all-Glass-3D-endpoints-api\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+]]>
+</failure>
+</testcase>
+</testsuite>
+<testsuite name="installation\installation.api.spec.ts" timestamp="2026-12-01T09:36:59.562Z" hostname="api" tests="1" failures="1" skipped="0" time="1.422" errors="0">
+<testcase name="Projects &amp; Installation (API) › lists projects and installation records for authorized roles" classname="installation\installation.api.spec.ts" time="1.422">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|..\..\test-results\installation-installation.-817df-ecords-for-authorized-roles-api\error-context.md]]
+
+[[ATTACHMENT|..\..\test-results\installation-installation.-817df-ecords-for-authorized-roles-api\trace.zip]]
+]]>
+</system-out>
+<failure message="expect(received).toBe(expected) // Object.is equality" type="expect.toBe">
+<![CDATA[  [api] › installation\installation.api.spec.ts:5:3 › Projects & Installation (API) › lists projects and installation records for authorized roles 
+
+    Error: expect(received).toBe(expected) // Object.is equality
+
+    Expected: 200
+    Received: 403
+
+       6 |     const admin = await api.login(E2E_ENV.users.companyadmin);
+       7 |     const projRes = await api.get('/api/v1/projects', admin.accessToken);
+    >  8 |     expect(projRes.status()).toBe(200);
+         |                              ^
+       9 |
+      10 |     const instRes = await api.get('/api/v1/installations', admin.accessToken);
+      11 |     expect([200, 404]).toContain(instRes.status());
+        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\installation\installation.api.spec.ts:8:30
+
+    Error Context: ..\test-results\installation-installation.-817df-ecords-for-authorized-roles-api\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    ..\test-results\installation-installation.-817df-ecords-for-authorized-roles-api\trace.zip
+    Usage:
+
+        npx playwright show-trace ..\test-results\installation-installation.-817df-ecords-for-authorized-roles-api\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+]]>
+</failure>
+</testcase>
+</testsuite>
+<testsuite name="inventory\inventory.api.spec.ts" timestamp="2026-12-01T09:36:59.562Z" hostname="api" tests="1" failures="1" skipped="0" time="1.648" errors="0">
+<testcase name="Inventory &amp; Warehouse Control (API) › lists raw materials, warehouse racks, and prevents negative stock" classname="inventory\inventory.api.spec.ts" time="1.648">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|..\..\test-results\inventory-inventory.api-In-019da-and-prevents-negative-stock-api\error-context.md]]
+
+[[ATTACHMENT|..\..\test-results\inventory-inventory.api-In-019da-and-prevents-negative-stock-api\trace.zip]]
+]]>
+</system-out>
+<failure message="expect(received).toBe(expected) // Object.is equality" type="expect.toBe">
+<![CDATA[  [api] › inventory\inventory.api.spec.ts:6:3 › Inventory & Warehouse Control (API) › lists raw materials, warehouse racks, and prevents negative stock 
+
+    Error: expect(received).toBe(expected) // Object.is equality
+
+    Expected: 200
+    Received: 403
+
+       8 |
+       9 |     const materialsRes = await api.get('/api/v1/raw-materials', companyAdmin.accessToken);
+    > 10 |     expect(materialsRes.status()).toBe(200);
+         |                                   ^
+      11 |
+      12 |     const racksRes = await api.get('/api/v1/inventory/racks', companyAdmin.accessToken);
+      13 |     expect([200, 404]).toContain(racksRes.status());
+        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\inventory\inventory.api.spec.ts:10:35
+
+    Error Context: ..\test-results\inventory-inventory.api-In-019da-and-prevents-negative-stock-api\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    ..\test-results\inventory-inventory.api-In-019da-and-prevents-negative-stock-api\trace.zip
+    Usage:
+
+        npx playwright show-trace ..\test-results\inventory-inventory.api-In-019da-and-prevents-negative-stock-api\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+]]>
+</failure>
+</testcase>
+</testsuite>
+<testsuite name="mes\mes.api.spec.ts" timestamp="2026-12-01T09:36:59.562Z" hostname="api" tests="1" failures="1" skipped="0" time="1.886" errors="0">
+<testcase name="MES Work Centers &amp; Operations (API) › lists seeded work centers and validates operation constraints" classname="mes\mes.api.spec.ts" time="1.886">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|..\..\test-results\mes-mes.api-MES-Work-Cente-203f1-dates-operation-constraints-api\error-context.md]]
+
+[[ATTACHMENT|..\..\test-results\mes-mes.api-MES-Work-Cente-203f1-dates-operation-constraints-api\trace.zip]]
+]]>
+</system-out>
+<failure message="expect(received).toBe(expected) // Object.is equality" type="expect.toBe">
+<![CDATA[  [api] › mes\mes.api.spec.ts:5:3 › MES Work Centers & Operations (API) › lists seeded work centers and validates operation constraints 
+
+    Error: expect(received).toBe(expected) // Object.is equality
+
+    Expected: 200
+    Received: 403
+
+       6 |     const prodMgr = await api.login(E2E_ENV.users.companyadmin);
+       7 |     const wcRes = await api.get('/api/v1/work-centers', prodMgr.accessToken);
+    >  8 |     expect(wcRes.status()).toBe(200);
+         |                            ^
+       9 |     const wcs = await wcRes.json();
+      10 |     const list = Array.isArray(wcs) ? wcs : wcs.items ?? [];
+      11 |     expect(list.length).toBeGreaterThanOrEqual(6);
+        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\mes\mes.api.spec.ts:8:28
+
+    Error Context: ..\test-results\mes-mes.api-MES-Work-Cente-203f1-dates-operation-constraints-api\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    ..\test-results\mes-mes.api-MES-Work-Cente-203f1-dates-operation-constraints-api\trace.zip
+    Usage:
+
+        npx playwright show-trace ..\test-results\mes-mes.api-MES-Work-Cente-203f1-dates-operation-constraints-api\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+]]>
+</failure>
+</testcase>
+</testsuite>
+<testsuite name="mobile\offline-sync.api.spec.ts" timestamp="2026-12-01T09:36:59.562Z" hostname="api" tests="1" failures="0" skipped="0" time="1.832" errors="0">
+<testcase name="Mobile Offline Synchronization (API) › syncs batch offline operations idempotently and rejects unauthenticated sync" classname="mobile\offline-sync.api.spec.ts" time="1.832">
+</testcase>
+</testsuite>
+<testsuite name="platform-admin\platform-admin.api.spec.ts" timestamp="2026-12-01T09:36:59.562Z" hostname="api" tests="2" failures="0" skipped="0" time="6.7" errors="0">
+<testcase name="Platform Admin &amp; Feature Enablement (API) › platform super admin manages companies, features, dependencies, and audit logs" classname="platform-admin\platform-admin.api.spec.ts" time="3.414">
+</testcase>
+<testcase name="Platform Admin &amp; Feature Enablement (API) › company users are blocked from platform endpoints and PLATFORM_ADMIN is blocked from SUPER_ADMIN-only endpoints" classname="platform-admin\platform-admin.api.spec.ts" time="3.286">
+</testcase>
+</testsuite>
+<testsuite name="procurement\procurement.api.spec.ts" timestamp="2026-12-01T09:36:59.562Z" hostname="api" tests="1" failures="1" skipped="0" time="2.206" errors="0">
+<testcase name="Procurement &amp; Inventory Workflow (API) › creates supplier, purchase order, submits, approves, and inspects inventory" classname="procurement\procurement.api.spec.ts" time="2.206">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|..\..\test-results\procurement-procurement.ap-21f80-oves-and-inspects-inventory-api\error-context.md]]
+
+[[ATTACHMENT|..\..\test-results\procurement-procurement.ap-21f80-oves-and-inspects-inventory-api\trace.zip]]
+]]>
+</system-out>
+<failure message="expect(received).toContain(expected) // indexOf" type="expect.toContain">
+<![CDATA[  [api] › procurement\procurement.api.spec.ts:6:3 › Procurement & Inventory Workflow (API) › creates supplier, purchase order, submits, approves, and inspects inventory 
+
+    Error: expect(received).toContain(expected) // indexOf
+
+    Expected value: 403
+    Received array: [200, 201]
+
+      16 |       lead_time_days: 7,
+      17 |     });
+    > 18 |     expect([200, 201]).toContain(supRes.status());
+         |                        ^
+      19 |     const supplier = await supRes.json();
+      20 |     expect(supplier.id).toBeTruthy();
+      21 |
+        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\procurement\procurement.api.spec.ts:18:24
+
+    Error Context: ..\test-results\procurement-procurement.ap-21f80-oves-and-inspects-inventory-api\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    ..\test-results\procurement-procurement.ap-21f80-oves-and-inspects-inventory-api\trace.zip
+    Usage:
+
+        npx playwright show-trace ..\test-results\procurement-procurement.ap-21f80-oves-and-inspects-inventory-api\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+]]>
+</failure>
+</testcase>
+</testsuite>
+<testsuite name="production\production.api.spec.ts" timestamp="2026-12-01T09:36:59.562Z" hostname="api" tests="1" failures="1" skipped="0" time="2.338" errors="0">
+<testcase name="Production, MES, QR Tracking &amp; Packing (API) › creates production order, inspects job card, QR token, and audit events" classname="production\production.api.spec.ts" time="2.338">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|..\..\test-results\production-production.api--d5c4c-d-QR-token-and-audit-events-api\error-context.md]]
+
+[[ATTACHMENT|..\..\test-results\production-production.api--d5c4c-d-QR-token-and-audit-events-api\trace.zip]]
+]]>
+</system-out>
+<failure message="expect(received).toBe(expected) // Object.is equality" type="expect.toBe">
+<![CDATA[  [api] › production\production.api.spec.ts:6:3 › Production, MES, QR Tracking & Packing (API) › creates production order, inspects job card, QR token, and audit events 
+
+    Error: expect(received).toBe(expected) // Object.is equality
+
+    Expected: 200
+    Received: 403
+
+      13 |     // List products to get DGU product id
+      14 |     const prodRes = await api.get('/api/v1/products', companyAdmin.accessToken);
+    > 15 |     expect(prodRes.status()).toBe(200);
+         |                              ^
+      16 |     const products = await prodRes.json();
+      17 |     const dgu = (Array.isArray(products) ? products : products.items ?? []).find((p: { code: string }) => p.code === 'DGU');
+      18 |     expect(dgu, 'Seeded DGU product must exist').toBeTruthy();
+        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\production\production.api.spec.ts:15:30
+
+    Error Context: ..\test-results\production-production.api--d5c4c-d-QR-token-and-audit-events-api\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    ..\test-results\production-production.api--d5c4c-d-QR-token-and-audit-events-api\trace.zip
+    Usage:
+
+        npx playwright show-trace ..\test-results\production-production.api--d5c4c-d-QR-token-and-audit-events-api\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+]]>
+</failure>
+</testcase>
+</testsuite>
+<testsuite name="qr-tracking\qr-tracking.api.spec.ts" timestamp="2026-12-01T09:36:59.562Z" hostname="api" tests="1" failures="1" skipped="0" time="2.223" errors="0">
+<testcase name="QR Tracking &amp; Audit Trail (API) › rejects invalid QR lookup and enforces tenant/role restrictions on scan audit" classname="qr-tracking\qr-tracking.api.spec.ts" time="2.223">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|..\..\test-results\qr-tracking-qr-tracking.ap-d750d--restrictions-on-scan-audit-api\error-context.md]]
+
+[[ATTACHMENT|..\..\test-results\qr-tracking-qr-tracking.ap-d750d--restrictions-on-scan-audit-api\trace.zip]]
+]]>
+</system-out>
+<failure message="expect(received).toBe(expected) // Object.is equality" type="expect.toBe">
+<![CDATA[  [api] › qr-tracking\qr-tracking.api.spec.ts:5:3 › QR Tracking & Audit Trail (API) › rejects invalid QR lookup and enforces tenant/role restrictions on scan audit 
+
+    Error: expect(received).toBe(expected) // Object.is equality
+
+    Expected: 200
+    Received: 403
+
+       6 |     const admin = await api.login(E2E_ENV.users.companyadmin);
+       7 |     const auditRes = await api.get('/api/v1/scans/audit', admin.accessToken);
+    >  8 |     expect(auditRes.status()).toBe(200);
+         |                               ^
+       9 |
+      10 |     const viewer = await api.login(E2E_ENV.users.viewer);
+      11 |     const deniedScan = await api.get('/api/v1/scans/lookup/FAKE_QR_123', viewer.accessToken);
+        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\qr-tracking\qr-tracking.api.spec.ts:8:31
+
+    Error Context: ..\test-results\qr-tracking-qr-tracking.ap-d750d--restrictions-on-scan-audit-api\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    ..\test-results\qr-tracking-qr-tracking.ap-d750d--restrictions-on-scan-audit-api\trace.zip
+    Usage:
+
+        npx playwright show-trace ..\test-results\qr-tracking-qr-tracking.ap-d750d--restrictions-on-scan-audit-api\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+]]>
+</failure>
+</testcase>
+</testsuite>
+<testsuite name="quality\quality.api.spec.ts" timestamp="2026-12-01T09:36:59.562Z" hostname="api" tests="1" failures="1" skipped="0" time="1.975" errors="0">
+<testcase name="Quality Control (API) › lists QC inspections and enforces inspector/manager permissions" classname="quality\quality.api.spec.ts" time="1.975">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|..\..\test-results\quality-quality.api-Qualit-fa8b6-spector-manager-permissions-api\error-context.md]]
+
+[[ATTACHMENT|..\..\test-results\quality-quality.api-Qualit-fa8b6-spector-manager-permissions-api\trace.zip]]
+]]>
+</system-out>
+<failure message="expect(received).toBe(expected) // Object.is equality" type="expect.toBe">
+<![CDATA[  [api] › quality\quality.api.spec.ts:5:3 › Quality Control (API) › lists QC inspections and enforces inspector/manager permissions 
+
+    Error: expect(received).toBe(expected) // Object.is equality
+
+    Expected: 200
+    Received: 500
+
+       6 |     const qcMgr = await api.login(E2E_ENV.users.qcManager);
+       7 |     const res = await api.get('/api/v1/qc/inspections', qcMgr.accessToken);
+    >  8 |     expect(res.status()).toBe(200);
+         |                          ^
+       9 |   });
+      10 | });
+      11 |
+        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\quality\quality.api.spec.ts:8:26
+
+    Error Context: ..\test-results\quality-quality.api-Qualit-fa8b6-spector-manager-permissions-api\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    ..\test-results\quality-quality.api-Qualit-fa8b6-spector-manager-permissions-api\trace.zip
+    Usage:
+
+        npx playwright show-trace ..\test-results\quality-quality.api-Qualit-fa8b6-spector-manager-permissions-api\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+]]>
+</failure>
+</testcase>
+</testsuite>
+<testsuite name="reports\reports.api.spec.ts" timestamp="2026-12-01T09:36:59.562Z" hostname="api" tests="1" failures="0" skipped="0" time="17.726" errors="0">
+<testcase name="Reports, Dashboard &amp; OpenAPI Contract (API) › dashboard summary and OpenAPI specification endpoint respond cleanly" classname="reports\reports.api.spec.ts" time="17.726">
+</testcase>
+</testsuite>
+<testsuite name="sales\sales.api.spec.ts" timestamp="2026-12-01T09:36:59.562Z" hostname="api" tests="1" failures="0" skipped="0" time="3.966" errors="0">
+<testcase name="Sales Enquiry -&gt; Quotation -&gt; Approval -&gt; Sales Order (API) › executes full sales quotation lifecycle with revision and approval" classname="sales\sales.api.spec.ts" time="3.966">
+</testcase>
+</testsuite>
+<testsuite name="survey\survey.api.spec.ts" timestamp="2026-12-01T09:36:59.562Z" hostname="api" tests="1" failures="1" skipped="0" time="4.011" errors="0">
+<testcase name="Site Survey Workflow (API) › creates survey, captures openings, attaches photo metadata, submits, and approves" classname="survey\survey.api.spec.ts" time="4.011">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|..\..\test-results\survey-survey.api-Site-Sur-da6be-tadata-submits-and-approves-api\error-context.md]]
+
+[[ATTACHMENT|..\..\test-results\survey-survey.api-Site-Sur-da6be-tadata-submits-and-approves-api\trace.zip]]
+]]>
+</system-out>
+<failure message="expect(received).toBe(expected) // Object.is equality" type="expect.toBe">
+<![CDATA[  [api] › survey\survey.api.spec.ts:6:3 › Site Survey Workflow (API) › creates survey, captures openings, attaches photo metadata, submits, and approves 
+
+    Error: expect(received).toBe(expected) // Object.is equality
+
+    Expected: 201
+    Received: 403
+
+      19 |       notes: 'E2E site survey',
+      20 |     });
+    > 21 |     expect(createSurveyRes.status()).toBe(201);
+         |                                      ^
+      22 |     const survey = await createSurveyRes.json();
+      23 |
+      24 |     const openingRes = await api.post(`/api/v1/surveys/${survey.id}/openings`, sales.accessToken, {
+        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\survey\survey.api.spec.ts:21:38
+
+    Error Context: ..\test-results\survey-survey.api-Site-Sur-da6be-tadata-submits-and-approves-api\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    ..\test-results\survey-survey.api-Site-Sur-da6be-tadata-submits-and-approves-api\trace.zip
+    Usage:
+
+        npx playwright show-trace ..\test-results\survey-survey.api-Site-Sur-da6be-tadata-submits-and-approves-api\trace.zip
 
     ────────────────────────────────────────────────────────────────────────────────────────────────
 ]]>

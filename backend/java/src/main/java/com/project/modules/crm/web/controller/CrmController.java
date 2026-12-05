@@ -78,6 +78,28 @@ public class CrmController {
         return crmService.convertLeadToCustomer(leadId);
     }
 
+    @GetMapping("/opportunities")
+    @PreAuthorize("@authz.allow(authentication, 'CRM.CUSTOMER.VIEW', 'CRM.MANAGE')")
+    public List<CrmOpportunityEntity> listOpportunities(@RequestParam(required = false) String stage) {
+        return crmService.listOpportunities(stage);
+    }
+
+    @PostMapping("/opportunities")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("@authz.allow(authentication, 'CRM.CUSTOMER.CREATE', 'CRM.MANAGE')")
+    public CrmOpportunityEntity createOpportunity(@Valid @RequestBody OpportunityCreateRequest req) {
+        return crmService.createOpportunity(req);
+    }
+
+    @PutMapping("/opportunities/{opportunityId}")
+    @PreAuthorize("@authz.allow(authentication, 'CRM.CUSTOMER.UPDATE', 'CRM.MANAGE')")
+    public CrmOpportunityEntity updateOpportunity(
+            @PathVariable UUID opportunityId,
+            @Valid @RequestBody OpportunityUpdateRequest req
+    ) {
+        return crmService.updateOpportunity(opportunityId, req);
+    }
+
     @GetMapping("/enquiries")
     @PreAuthorize("@authz.allow(authentication, 'CRM.CUSTOMER.VIEW', 'CRM.CUSTOMER_MANAGEMENT')")
     public List<CrmEnquiryEntity> listEnquiries() {

@@ -1,5 +1,6 @@
 package com.project.modules.glassengineering.domain.model;
 
+import com.project.modules.tenancy.api.TenantContext;
 import jakarta.persistence.*;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
@@ -17,6 +18,9 @@ public class ProductEntity {
     @Id
     @Column(columnDefinition = "uuid")
     private UUID id;
+
+    @Column(name = "tenant_id", nullable = false, columnDefinition = "uuid")
+    private UUID tenantId;
 
     @Column(nullable = false, unique = true, length = 40)
     private String code;
@@ -50,6 +54,7 @@ public class ProductEntity {
     @PrePersist
     void onCreate() {
         if (id == null) id = UUID.randomUUID();
+        if (tenantId == null) tenantId = TenantContext.currentOrDefault();
         if (routingStages == null) routingStages = new ArrayList<>();
         Instant now = Instant.now();
         if (createdAt == null) createdAt = now;
@@ -63,6 +68,8 @@ public class ProductEntity {
 
     public UUID getId() { return id; }
     public void setId(UUID id) { this.id = id; }
+    public UUID getTenantId() { return tenantId; }
+    public void setTenantId(UUID tenantId) { this.tenantId = tenantId; }
     public String getCode() { return code; }
     public void setCode(String code) { this.code = code; }
     public String getName() { return name; }

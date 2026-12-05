@@ -43,7 +43,7 @@ export type TabId =
   | 'health';
 
 const FEATURE_REGISTRY_CATALOG = [
-  { key: 'PRODUCTION', name: 'Manufacturing Execution (MES)', tier: 'STARTER', deps: [], desc: 'Core 10-stage glass production workflow, traveler routing, and job-card lifecycle' },
+  { key: 'PRODUCTION', name: 'Manufacturing Execution (MES)', tier: 'STARTER', deps: [], desc: 'Core glass production workflow, traveler routing, and job-card lifecycle' },
   { key: 'PRODUCTION.QR_SCAN', name: 'Work Center QR Scanning', tier: 'STARTER', deps: ['PRODUCTION'], desc: 'High-speed station barcode and QR terminal logging' },
   { key: 'PRODUCTION.BATCH_SCHEDULING', name: 'Batch & Furnace Scheduling', tier: 'PROFESSIONAL', deps: ['PRODUCTION'], desc: 'Furnace run optimization and recipe scheduling' },
   { key: 'INVENTORY', name: 'Warehouse & Raw Materials', tier: 'STARTER', deps: [], desc: 'Glass sheets, interlayer EVA/PVB, spacer bar, and sealant inventory' },

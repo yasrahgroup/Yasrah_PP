@@ -24,7 +24,7 @@ public class PackingController {
 
     @PostMapping("/batches")
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER','PACKING')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'INVENTORY.WRITE')")
     public PackingBatchResponse createBatch(
             @Valid @RequestBody PackingBatchCreate request,
             @AuthenticationPrincipal UserPrincipal user
@@ -33,13 +33,13 @@ public class PackingController {
     }
 
     @GetMapping("/{jobCardId}/batches")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER','PACKING')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'INVENTORY.READ') or @authz.hasPermission(authentication, 'PRODUCTION.ORDER.VIEW')")
     public List<PackingBatchResponse> listBatches(@PathVariable UUID jobCardId) {
         return packingService.getBatches(jobCardId);
     }
 
     @GetMapping("/{jobCardId}/balance")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER','PACKING')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'INVENTORY.READ') or @authz.hasPermission(authentication, 'PRODUCTION.ORDER.VIEW')")
     public PackingBalanceResponse getBalance(@PathVariable UUID jobCardId) {
         return packingService.getPackingBalance(jobCardId);
     }

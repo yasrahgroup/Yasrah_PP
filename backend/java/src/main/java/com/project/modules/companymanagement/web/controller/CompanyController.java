@@ -17,13 +17,13 @@ public class CompanyController {
     public record UpdateCompanySettingsRequest(String companyName, String timezone, String currencyCode) {}
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('COMPANY_SUPER_ADMIN','ADMIN','MANAGER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'COMPANY.ADMIN')")
     public CompanySettingsService.CompanySettingsView getSettings() {
         return companySettingsService.getCurrentSettings();
     }
 
     @PutMapping
-    @PreAuthorize("hasAnyRole('COMPANY_SUPER_ADMIN','ADMIN','MANAGER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'COMPANY.ADMIN')")
     public CompanySettingsService.CompanySettingsView updateSettings(@RequestBody UpdateCompanySettingsRequest req) {
         return companySettingsService.updateCurrentSettings(req.companyName(), req.timezone(), req.currencyCode());
     }

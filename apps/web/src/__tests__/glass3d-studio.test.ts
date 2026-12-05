@@ -5,6 +5,7 @@ import {
   buildGlassPaneGeometry,
   buildGlassProfileShape,
   buildSpacerFrameGeometry,
+  computeSolidStackThicknessMm,
   computeLayerStackLayout,
   isDrillHoleInsideProfile,
 } from '@/modules/glass3dstudio/engine/glassGeometry';
@@ -318,6 +319,55 @@ describe('Glass 3D Studio - Engineering Geometry Engine', () => {
     for (let i = 1; i < exploded.layers.length; i++) {
       expect(exploded.layers[i].zMinM - exploded.layers[i - 1].zMaxM).toBeGreaterThan(0.05);
     }
+  });
+
+  it.each([
+    ['DOUBLE_GLAZED', 10, 8, 2, 18],
+    ['DOUBLE_GLAZED', 16, 20, 2, 36],
+    ['TRIPLE_GLAZED', 12, 8, 3, 28],
+    ['TRIPLE_GLAZED', 21, 14, 3, 49],
+  ] as const)(
+    'uses solid stack thickness as the glass sum for %s (%d mm solid, %d mm cavities)',
+    (glassType, solidThicknessMm, cavityMm, paneCount, totalThicknessMm) => {
+      const layers = buildDefaultLayersForConfig({
+        widthMm: 1200,
+        heightMm: 1800,
+        thicknessMm: solidThicknessMm,
+        glassType,
+        shape: 'RECTANGULAR',
+        spacerThicknessMm: cavityMm,
+      });
+      const glass = layers.filter((layer) => layer.layerType === 'GLASS');
+      const total = computeLayerStackLayout(layers).totalAssembledThicknessMm;
+      expect(glass).toHaveLength(paneCount);
+      expect(computeSolidStackThicknessMm(layers)).toBe(solidThicknessMm);
+      expect(total).toBe(totalThicknessMm);
+      expect(glass.reduce((sum, layer) => sum + layer.thicknessMm, 0)).toBe(solidThicknessMm);
+    }
+  );
+
+  it('uses developed arc width for curved surface area and rejects invalid curve inputs', () => {
+    const area = computeGlassAreaM2({
+      widthMm: 1200,
+      heightMm: 1000,
+      curved: true,
+      bendRadiusMm: 1600,
+      arcAngleDeg: 45,
+    });
+    expect(area).toBeCloseTo(1.6 * (Math.PI / 4), 4);
+    expect(() =>
+      computeGlassAreaM2({ widthMm: 1200, heightMm: 1000, curved: true, arcAngleDeg: 151 })
+    ).toThrow(/arc angle/);
+    expect(() =>
+      buildGlassPaneGeometry({
+        widthMm: 1200,
+        heightMm: 1000,
+        thicknessMm: 12,
+        glassType: 'CURVED',
+        bendRadiusMm: 5,
+        arcAngleDeg: 45,
+      })
+    ).toThrow(/bend radius/);
   });
 
   it('computes physically sensitive 1D thermal U-value, Beer-Lambert optics, exact mass, and non-certified disclaimers', () => {

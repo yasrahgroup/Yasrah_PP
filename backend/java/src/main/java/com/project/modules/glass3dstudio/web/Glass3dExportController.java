@@ -20,7 +20,7 @@ public class Glass3dExportController {
     }
 
     private static final String EXPORT_AUTH =
-            "hasAnyRole('PLATFORM_SUPER_ADMIN','COMPANY_OWNER','COMPANY_SUPER_ADMIN','COMPANY_ADMIN','ADMIN','MANAGER','DEPARTMENT_MANAGER','PRODUCTION_MANAGER','SALES_MANAGER','SALES_EXECUTIVE','ESTIMATOR','QUALITY_MANAGER') or hasAuthority('PERM_GLASS_ENGINEERING.MANAGE') or hasAuthority('PERM_GLASS3D.EXPORT')";
+            "@authz.hasPermission(authentication, 'GLASS3D.VIEW')";
 
     @GetMapping("/configuration/{id}/json")
     @PreAuthorize(EXPORT_AUTH)

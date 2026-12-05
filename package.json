@@ -35,10 +35,12 @@
     "test:e2e:security": "node e2e/scripts/run-e2e.mjs security",
     "test:e2e:security:extended": "node e2e/scripts/run-e2e.mjs security-extended",
     "test:e2e:performance": "k6 run e2e/performance/k6-load-test.js",
-    "test:e2e:report": "node e2e/scripts/run-e2e.mjs report"
+    "test:e2e:report": "node e2e/scripts/run-e2e.mjs report",
+    "validate:glb": "node e2e/scripts/validate-glb.mjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1",
+    "gltf-validator": "2.0.0-dev.3.10",
     "jsdom": "^31.0.1",
     "turbo": "^2.4.0"
   }

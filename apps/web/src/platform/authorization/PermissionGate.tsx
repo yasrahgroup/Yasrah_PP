@@ -39,7 +39,7 @@ export function PermissionGate({
   fallback = null,
   children,
 }: PermissionGateProps) {
-  const { hasAllPermissions, isLoading, isPlatformRole, canAccessRecord } = usePermissions();
+  const { hasAllPermissions, isLoading, canAccessRecord } = usePermissions();
   const { isFeatureEnabled } = useFeatures();
 
   const hasFeature = !featureKey || isFeatureEnabled(featureKey);
@@ -48,12 +48,7 @@ export function PermissionGate({
     return null; // Don't render anything while loading
   }
 
-  // Platform roles bypass all checks
-  if (isPlatformRole) {
-    return <>{children}</>;
-  }
-
-  // Check granular permissions
+  // Check granular permissions - NO platform role bypass
   const permissionList = Array.isArray(permissions) ? permissions : permissions ? [permissions] : [];
   const hasRequiredPermissions = permissionList.length === 0 || hasAllPermissions(permissionList);
 
@@ -82,18 +77,16 @@ export function PermissionGate({
  * Hook for programmatic permission checks in components
  */
 export function usePermissionGate() {
-  const { hasAnyPermission, hasAllPermissions, isLoading, isPlatformRole, canAccessRecord } = usePermissions();
+  const { hasAnyPermission, hasAllPermissions, isLoading, canAccessRecord } = usePermissions();
 
   return {
     check: (permissionCode?: string | string[]) => {
       if (isLoading) return false;
-      if (isPlatformRole) return true;
       const codes = Array.isArray(permissionCode) ? permissionCode : permissionCode ? [permissionCode] : [];
       return codes.length === 0 || hasAllPermissions(codes);
     },
     checkAny: (permissionCodes: string[]) => {
       if (isLoading) return false;
-      if (isPlatformRole) return true;
       return hasAnyPermission(permissionCodes);
     },
     checkRecord: (
@@ -106,7 +99,6 @@ export function usePermissionGate() {
       recordAssignedToId?: string | null
     ) => {
       if (isLoading) return false;
-      if (isPlatformRole) return true;
       return canAccessRecord(scope, recordId, recordTenantId, recordBranchId, recordDepartmentId, recordOwnerId, recordAssignedToId);
     },
     isLoading,

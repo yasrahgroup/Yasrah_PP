@@ -74,6 +74,10 @@ class AuthControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"refresh_token\":\"" + refreshToken + "\"}"))
                 .andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/api/v1/auth/refresh")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"refresh_token\":\"" + newRefreshToken + "\"}"))
+                .andExpect(status().isUnauthorized());
 
         // Re-login and logout
         MvcResult relogin = mockMvc.perform(post("/api/v1/auth/login")

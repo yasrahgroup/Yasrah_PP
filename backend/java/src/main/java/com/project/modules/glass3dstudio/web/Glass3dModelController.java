@@ -26,7 +26,7 @@ public class Glass3dModelController {
     }
 
     private static final String VIEW_AUTH =
-            "hasAnyRole('PLATFORM_SUPER_ADMIN','COMPANY_OWNER','COMPANY_SUPER_ADMIN','COMPANY_ADMIN','ADMIN','MANAGER','DEPARTMENT_MANAGER','PRODUCTION_MANAGER','SALES_MANAGER','SALES_EXECUTIVE','ESTIMATOR','QUALITY_MANAGER','QC','ASSEMBLY_OPERATOR') or hasAuthority('PERM_GLASS_ENGINEERING.MANAGE') or hasAuthority('PERM_GLASS3D.VIEW')";
+            "@authz.hasPermission(authentication, 'GLASS3D.VIEW')";
 
     @GetMapping
     @PreAuthorize(VIEW_AUTH)
@@ -69,7 +69,7 @@ public class Glass3dModelController {
     }
 
     @PostMapping
-    @PreAuthorize("hasAnyRole('PLATFORM_SUPER_ADMIN','COMPANY_OWNER','COMPANY_SUPER_ADMIN','COMPANY_ADMIN','ADMIN','MANAGER','DEPARTMENT_MANAGER','PRODUCTION_MANAGER','ESTIMATOR','SALES_MANAGER') or hasAuthority('PERM_GLASS_ENGINEERING.MANAGE')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'GLASS3D.MANAGE')")
     public ResponseEntity<Glass3dModelDto> createModel(
             @RequestBody Glass3dModelDto dto,
             @AuthenticationPrincipal UserPrincipal principal
@@ -79,7 +79,7 @@ public class Glass3dModelController {
     }
 
     @PostMapping(value = "/{id}/file", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @PreAuthorize("hasAnyRole('PLATFORM_SUPER_ADMIN','COMPANY_OWNER','COMPANY_SUPER_ADMIN','COMPANY_ADMIN','ADMIN','MANAGER','DEPARTMENT_MANAGER','PRODUCTION_MANAGER','ESTIMATOR','SALES_MANAGER') or hasAuthority('PERM_GLASS_ENGINEERING.MANAGE')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'GLASS3D.MANAGE')")
     public ResponseEntity<Glass3dModelDto> uploadModelFile(
             @PathVariable UUID id,
             @RequestParam("file") MultipartFile file,
@@ -92,7 +92,7 @@ public class Glass3dModelController {
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAnyRole('PLATFORM_SUPER_ADMIN','COMPANY_OWNER','COMPANY_SUPER_ADMIN','COMPANY_ADMIN','ADMIN','MANAGER','DEPARTMENT_MANAGER','PRODUCTION_MANAGER','ESTIMATOR','SALES_MANAGER') or hasAuthority('PERM_GLASS_ENGINEERING.MANAGE')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'GLASS3D.MANAGE')")
     public ResponseEntity<Glass3dModelDto> updateModel(
             @PathVariable UUID id,
             @RequestBody Glass3dModelDto dto
@@ -101,13 +101,13 @@ public class Glass3dModelController {
     }
 
     @PostMapping("/{id}/publish")
-    @PreAuthorize("hasAnyRole('PLATFORM_SUPER_ADMIN','COMPANY_OWNER','COMPANY_SUPER_ADMIN','COMPANY_ADMIN','ADMIN','MANAGER','PRODUCTION_MANAGER') or hasAuthority('PERM_GLASS_ENGINEERING.MANAGE')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'GLASS3D.MANAGE')")
     public ResponseEntity<Glass3dModelDto> publishModel(@PathVariable UUID id) {
         return ResponseEntity.ok(modelService.publishModel(id));
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAnyRole('PLATFORM_SUPER_ADMIN','COMPANY_OWNER','COMPANY_SUPER_ADMIN','COMPANY_ADMIN','ADMIN','MANAGER') or hasAuthority('PERM_GLASS_ENGINEERING.MANAGE')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'GLASS3D.MANAGE')")
     public ResponseEntity<Void> deleteModel(@PathVariable UUID id) {
         modelService.deleteModel(id);
         return ResponseEntity.noContent().build();

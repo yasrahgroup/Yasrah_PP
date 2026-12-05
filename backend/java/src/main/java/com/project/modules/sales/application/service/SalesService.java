@@ -179,6 +179,10 @@ public class SalesService {
     public QuotationEntity approveQuotation(UUID id) {
         QuotationEntity q = quotationRepo.findByIdAndTenantId(id, TenantContext.currentOrDefault())
                 .orElseThrow(() -> new ResourceNotFoundException("Quotation not found"));
+        // Maker-checker: the quotation creator cannot approve their own quotation
+        if (q.getCreatedBy() != null && q.getCreatedBy().equalsIgnoreCase(actor())) {
+            throw new ConflictException("Self-approval is not permitted: the quotation creator must be different from the approver");
+        }
         q.setStatus("APPROVED");
         q.setApprovedBy(actor());
         q.setApprovedAt(Instant.now());

@@ -19,6 +19,8 @@ public class UserPrincipal implements UserDetails {
     private final String passwordHash;
     private final UserRole role;
     private final boolean active;
+    private final String department;
+    private final String branch;
     private final Set<String> permissions;
 
     public UserPrincipal(UserEntity user) {
@@ -33,6 +35,8 @@ public class UserPrincipal implements UserDetails {
         this.passwordHash = user.getPasswordHash();
         this.role = user.getRole();
         this.active = user.isActive();
+        this.department = user.getDepartment();
+        this.branch = user.getBranch();
         this.permissions = permissions != null ? Set.copyOf(permissions) : Set.of();
     }
 
@@ -40,6 +44,8 @@ public class UserPrincipal implements UserDetails {
     public UUID getTenantId() { return tenantId; }
     public String getFullName() { return fullName; }
     public UserRole getRole() { return role; }
+    public String getDepartment() { return department; }
+    public String getBranch() { return branch; }
     public Set<String> getPermissions() { return permissions; }
     public boolean isPlatformSuperAdmin() { return role == UserRole.PLATFORM_SUPER_ADMIN; }
     public boolean isPlatformRole() { return role.isPlatformRole(); }

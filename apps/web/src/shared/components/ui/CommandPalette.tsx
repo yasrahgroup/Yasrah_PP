@@ -247,16 +247,6 @@ export function createAppCommands(navigate: (path: string) => void, additionalCo
       action: () => navigate('/job-cards'),
     },
     {
-      id: 'nav-workflow',
-      label: 'Production Workflow',
-      description: 'Step-by-step manufacturing workflow',
-      shortcut: '⌘4',
-      icon: <Layers className="w-5 h-5" />,
-      category: 'Navigation',
-      keywords: ['workflow', 'steps', 'manufacturing', 'mes'],
-      action: () => navigate('/workflow'),
-    },
-    {
       id: 'nav-scan',
       label: 'Work Center Scan',
       description: 'Scan QR codes at work stations',

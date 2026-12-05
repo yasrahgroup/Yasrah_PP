@@ -96,6 +96,17 @@ export function SettingsPage() {
     onError: (err) => toast.error('Could not create user', getApiErrorMessage(err)),
   });
 
+  const updateUserAccessMutation = useMutation({
+    mutationFn: ({ id, active }: { id: string; active: boolean }) =>
+      companyAdminApi.updateUser(id, { active }),
+    onSuccess: (_result, { active }) => {
+      toast.success(active ? 'User reactivated' : 'User deactivated');
+      setShowDeleteConfirm(null);
+      void queryClient.invalidateQueries({ queryKey: ['users'] });
+    },
+    onError: (err) => toast.error('Could not update user', getApiErrorMessage(err)),
+  });
+
   const filteredUsers = (users || []).filter(
     (u) =>
       u.username.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -493,12 +504,11 @@ export function SettingsPage() {
           isOpen={true}
           onClose={() => setShowDeleteConfirm(null)}
           onConfirm={() => {
-            toast.info('Delete not implemented', 'User deletion requires backend endpoint');
-            setShowDeleteConfirm(null);
+            updateUserAccessMutation.mutate({ id: showDeleteConfirm.id, active: false });
           }}
-          title={`Delete user "${showDeleteConfirm.name}"?`}
-          message="This action cannot be undone. The user will lose all access to the system."
-          confirmText="Delete"
+          title={`Deactivate user "${showDeleteConfirm.name}"?`}
+          message="The user will immediately lose access to the system. The account and its history are retained and can be reactivated later."
+          confirmText="Deactivate"
           cancelText="Cancel"
           variant="danger"
         />

@@ -398,6 +398,11 @@ public class EstimationService {
         public EstimationRecordEntity approveEstimation(UUID id) {
                 EstimationRecordEntity e = estRepo.findByIdAndTenantId(id, TenantContext.currentOrDefault())
                                 .orElseThrow(() -> new ResourceNotFoundException("Estimation not found"));
+                // Maker-checker: the estimation creator cannot approve their own estimation
+                if (e.getCreatedBy() != null && e.getCreatedBy().equalsIgnoreCase(actor())) {
+                        throw new com.project.modules.platformsettings.domain.exception.ConflictException(
+                                        "Self-approval is not permitted: the estimation creator must be different from the approver");
+                }
                 e.setStatus("APPROVED");
                 return estRepo.save(e);
         }

@@ -1,5 +1,6 @@
 package com.project.modules.sales.domain.model;
 
+import com.project.modules.tenancy.api.TenantContext;
 import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -14,6 +15,9 @@ public class ProductionOrderEntity {
     @Column(columnDefinition = "uuid")
     private UUID id;
 
+    @Column(name = "tenant_id", nullable = false, columnDefinition = "uuid")
+    private UUID tenantId;
+
     @Column(name = "order_no", nullable = false, unique = true, length = 40)
     private String orderNo;
 
@@ -22,6 +26,9 @@ public class ProductionOrderEntity {
 
     @Column(name = "project_id", columnDefinition = "uuid")
     private UUID projectId;
+
+    @Column(name = "design_revision_id", columnDefinition = "uuid")
+    private UUID designRevisionId;
 
     @Column(name = "product_id", nullable = false, columnDefinition = "uuid")
     private UUID productId;
@@ -73,6 +80,7 @@ public class ProductionOrderEntity {
     @PrePersist
     void onCreate() {
         if (id == null) id = UUID.randomUUID();
+        if (tenantId == null) tenantId = TenantContext.currentOrDefault();
         Instant now = Instant.now();
         if (createdAt == null) createdAt = now;
         updatedAt = now;
@@ -85,12 +93,16 @@ public class ProductionOrderEntity {
 
     public UUID getId() { return id; }
     public void setId(UUID id) { this.id = id; }
+    public UUID getTenantId() { return tenantId; }
+    public void setTenantId(UUID tenantId) { this.tenantId = tenantId; }
     public String getOrderNo() { return orderNo; }
     public void setOrderNo(String orderNo) { this.orderNo = orderNo; }
     public UUID getCustomerId() { return customerId; }
     public void setCustomerId(UUID customerId) { this.customerId = customerId; }
     public UUID getProjectId() { return projectId; }
     public void setProjectId(UUID projectId) { this.projectId = projectId; }
+    public UUID getDesignRevisionId() { return designRevisionId; }
+    public void setDesignRevisionId(UUID designRevisionId) { this.designRevisionId = designRevisionId; }
     public UUID getProductId() { return productId; }
     public void setProductId(UUID productId) { this.productId = productId; }
     public String getGlassSpec() { return glassSpec; }

@@ -22,7 +22,7 @@ public class Glass3dCategoryController {
     }
 
     private static final String VIEW_AUTH =
-            "hasAnyRole('PLATFORM_SUPER_ADMIN','COMPANY_OWNER','COMPANY_SUPER_ADMIN','COMPANY_ADMIN','ADMIN','MANAGER','DEPARTMENT_MANAGER','PRODUCTION_MANAGER','SALES_MANAGER','SALES_EXECUTIVE','ESTIMATOR','QUALITY_MANAGER','QC','ASSEMBLY_OPERATOR') or hasAuthority('PERM_GLASS_ENGINEERING.MANAGE') or hasAuthority('PERM_GLASS3D.VIEW')";
+            "@authz.hasPermission(authentication, 'GLASS3D.VIEW')";
 
     @GetMapping
     @PreAuthorize(VIEW_AUTH)
@@ -37,7 +37,7 @@ public class Glass3dCategoryController {
     }
 
     @PostMapping
-    @PreAuthorize("hasAnyRole('PLATFORM_SUPER_ADMIN','COMPANY_OWNER','COMPANY_SUPER_ADMIN','COMPANY_ADMIN','ADMIN','MANAGER','DEPARTMENT_MANAGER','PRODUCTION_MANAGER','ESTIMATOR','SALES_MANAGER') or hasAuthority('PERM_GLASS_ENGINEERING.MANAGE')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'GLASS3D.MANAGE')")
     public ResponseEntity<Glass3dCategoryDto> createCategory(
             @RequestBody Glass3dCategoryDto dto,
             @AuthenticationPrincipal UserPrincipal principal
@@ -47,7 +47,7 @@ public class Glass3dCategoryController {
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAnyRole('PLATFORM_SUPER_ADMIN','COMPANY_OWNER','COMPANY_SUPER_ADMIN','COMPANY_ADMIN','ADMIN','MANAGER','DEPARTMENT_MANAGER','PRODUCTION_MANAGER','ESTIMATOR','SALES_MANAGER') or hasAuthority('PERM_GLASS_ENGINEERING.MANAGE')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'GLASS3D.MANAGE')")
     public ResponseEntity<Glass3dCategoryDto> updateCategory(
             @PathVariable UUID id,
             @RequestBody Glass3dCategoryDto dto
@@ -56,7 +56,7 @@ public class Glass3dCategoryController {
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAnyRole('PLATFORM_SUPER_ADMIN','COMPANY_OWNER','COMPANY_SUPER_ADMIN','COMPANY_ADMIN','ADMIN','MANAGER') or hasAuthority('PERM_GLASS_ENGINEERING.MANAGE')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'GLASS3D.MANAGE')")
     public ResponseEntity<Void> deleteCategory(@PathVariable UUID id) {
         categoryService.deleteCategory(id);
         return ResponseEntity.noContent().build();

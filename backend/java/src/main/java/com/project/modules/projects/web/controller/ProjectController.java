@@ -5,6 +5,7 @@ import com.project.modules.projects.domain.model.ProjectEntity;
 import com.project.modules.platformsettings.domain.exception.ResourceNotFoundException;
 import com.project.modules.projects.infrastructure.repository.ProjectRepository;
 import com.project.modules.reporting.api.SyncChangePublisher;
+import com.project.modules.tenancy.api.TenantContext;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -29,10 +30,11 @@ public class ProjectController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PROJECTS.MANAGE')")
     @Transactional
     public ProjectResponse create(@Valid @RequestBody ProjectCreate req) {
         ProjectEntity entity = new ProjectEntity();
+        entity.setTenantId(TenantContext.currentOrDefault());
         entity.setCustomerId(req.customerId());
         entity.setName(req.name());
         entity.setCode(req.code());
@@ -42,28 +44,29 @@ public class ProjectController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER','AUDITOR','OPERATOR','QC','PACKING')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PROJECTS.VIEW')")
     public List<ProjectResponse> list(
             @RequestParam(name = "customer_id", required = false) UUID customerId,
             @RequestParam(required = false) String search
     ) {
+        UUID tenantId = TenantContext.currentOrDefault();
         List<ProjectEntity> list;
         if (customerId != null && search != null && !search.isBlank()) {
-            list = projectRepository.findByDeletedAtIsNullAndCustomerIdAndNameContainingIgnoreCaseOrderByNameAsc(customerId, search.trim());
+            list = projectRepository.findByTenantIdAndDeletedAtIsNullAndCustomerIdAndNameContainingIgnoreCaseOrderByNameAsc(tenantId, customerId, search.trim());
         } else if (customerId != null) {
-            list = projectRepository.findByDeletedAtIsNullAndCustomerIdOrderByNameAsc(customerId);
+            list = projectRepository.findByTenantIdAndDeletedAtIsNullAndCustomerIdOrderByNameAsc(tenantId, customerId);
         } else if (search != null && !search.isBlank()) {
-            list = projectRepository.findByDeletedAtIsNullAndNameContainingIgnoreCaseOrderByNameAsc(search.trim());
+            list = projectRepository.findByTenantIdAndDeletedAtIsNullAndNameContainingIgnoreCaseOrderByNameAsc(tenantId, search.trim());
         } else {
-            list = projectRepository.findByDeletedAtIsNullOrderByNameAsc();
+            list = projectRepository.findByTenantIdAndDeletedAtIsNullOrderByNameAsc(tenantId);
         }
         return list.stream().map(this::toResponse).toList();
     }
 
     @GetMapping("/{projectId}")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PROJECTS.VIEW')")
     public ProjectResponse get(@PathVariable UUID projectId) {
-        ProjectEntity entity = projectRepository.findById(projectId)
+        ProjectEntity entity = projectRepository.findByIdAndTenantId(projectId, TenantContext.currentOrDefault())
                 .filter(p -> p.getDeletedAt() == null)
                 .orElseThrow(() -> new ResourceNotFoundException("Project not found"));
         return toResponse(entity);
@@ -71,10 +74,10 @@ public class ProjectController {
 
     @DeleteMapping("/{projectId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PROJECTS.MANAGE')")
     @Transactional
     public void delete(@PathVariable UUID projectId) {
-        ProjectEntity entity = projectRepository.findById(projectId)
+        ProjectEntity entity = projectRepository.findByIdAndTenantId(projectId, TenantContext.currentOrDefault())
                 .filter(p -> p.getDeletedAt() == null)
                 .orElseThrow(() -> new ResourceNotFoundException("Project not found"));
         entity.setDeletedAt(Instant.now());

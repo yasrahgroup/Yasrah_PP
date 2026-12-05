@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
@@ -65,7 +65,7 @@ function killTree(child) {
   if (!child || !child.pid) return;
   try {
     if (process.platform === 'win32') {
-      spawn('taskkill', ['/pid', String(child.pid), '/f', '/t'], { stdio: 'ignore' });
+      spawnSync('taskkill', ['/pid', String(child.pid), '/f', '/t'], { stdio: 'ignore' });
     } else {
       child.kill('SIGTERM');
     }
@@ -105,7 +105,8 @@ async function main() {
           E2E_BACKEND_PORT: '8001',
         }
       );
-      await waitForUrl(`${API_URL}/health`, 'E2E Backend', 150_000);
+      // Initial Maven compilation can exceed 150 seconds on a clean runner.
+      await waitForUrl(`${API_URL}/health`, 'E2E Backend', 360_000);
       // Wait for E2eDataSeeder to commit before starting tests
       const seedStart = Date.now();
       while (Date.now() - seedStart < 30_000) {
@@ -131,7 +132,7 @@ async function main() {
     const needsWeb = mode === 'all' || mode === 'web';
     if (needsWeb && !(await isReachable(WEB_URL))) {
       console.log('[E2E] Starting Vite web server on port 5173...');
-      const viteBin = path.join(rootDir, 'node_modules', '.bin', process.platform === 'win32' ? 'vite.cmd' : 'vite');
+      const viteBin = path.join(webDir, 'node_modules', '.bin', process.platform === 'win32' ? 'vite.cmd' : 'vite');
       webProc = startProcess(
         viteBin,
         ['--port', '5173', '--host', '127.0.0.1'],

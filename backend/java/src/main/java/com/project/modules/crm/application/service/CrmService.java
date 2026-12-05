@@ -25,6 +25,7 @@ public class CrmService {
     private final CrmFollowUpRepository followUpRepo;
     private final CrmCommunicationRepository commRepo;
     private final CrmDocumentRepository docRepo;
+    private final CrmOpportunityRepository opportunityRepo;
 
     public CrmService(
             CustomerRepository customerRepo,
@@ -33,7 +34,8 @@ public class CrmService {
             CrmEnquiryRepository enquiryRepo,
             CrmFollowUpRepository followUpRepo,
             CrmCommunicationRepository commRepo,
-            CrmDocumentRepository docRepo
+            CrmDocumentRepository docRepo,
+            CrmOpportunityRepository opportunityRepo
     ) {
         this.customerRepo = customerRepo;
         this.contactRepo = contactRepo;
@@ -42,6 +44,7 @@ public class CrmService {
         this.followUpRepo = followUpRepo;
         this.commRepo = commRepo;
         this.docRepo = docRepo;
+        this.opportunityRepo = opportunityRepo;
     }
 
     private String currentActor() {
@@ -161,6 +164,84 @@ public class CrmService {
                 .orElseThrow(() -> new ResourceNotFoundException("Lead not found"));
         lead.setStatus(status);
         return leadRepo.save(lead);
+    }
+
+    private static final java.util.Set<String> OPPORTUNITY_STAGES = java.util.Set.of(
+            "QUALIFICATION", "DISCOVERY", "PROPOSAL", "NEGOTIATION", "WON", "LOST", "CANCELLED"
+    );
+
+    private void validateOpportunity(String stage, BigDecimal probability) {
+        if (!OPPORTUNITY_STAGES.contains(stage)) {
+            throw new IllegalArgumentException("Invalid opportunity stage: " + stage);
+        }
+        if (probability != null && (probability.signum() < 0 || probability.compareTo(new BigDecimal("100")) > 0)) {
+            throw new IllegalArgumentException("Opportunity probability must be between 0 and 100");
+        }
+    }
+
+    public List<CrmOpportunityEntity> listOpportunities(String stage) {
+        UUID tenantId = TenantContext.currentOrDefault();
+        if (stage != null && !stage.isBlank()) {
+            return opportunityRepo.findByTenantIdAndStageOrderByCreatedAtDesc(tenantId, stage);
+        }
+        return opportunityRepo.findByTenantIdOrderByCreatedAtDesc(tenantId);
+    }
+
+    @Transactional
+    public CrmOpportunityEntity createOpportunity(OpportunityCreateRequest req) {
+        String stage = req.stage() != null ? req.stage() : "QUALIFICATION";
+        validateOpportunity(stage, req.probability());
+        UUID tenantId = TenantContext.currentOrDefault();
+        if (req.customerId() == null && req.leadId() == null) {
+            throw new IllegalArgumentException("Opportunity must reference a customer or lead");
+        }
+        if (req.customerId() != null) {
+            customerRepo.findByIdAndTenantId(req.customerId(), tenantId)
+                    .filter(customer -> customer.getDeletedAt() == null)
+                    .orElseThrow(() -> new ResourceNotFoundException("Customer not found"));
+        }
+        if (req.leadId() != null) {
+            leadRepo.findByIdAndTenantId(req.leadId(), tenantId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Lead not found"));
+        }
+        CrmOpportunityEntity opportunity = new CrmOpportunityEntity();
+        opportunity.setTenantId(tenantId);
+        opportunity.setOpportunityNo(nextNo("OPP"));
+        opportunity.setCustomerId(req.customerId());
+        opportunity.setLeadId(req.leadId());
+        opportunity.setName(req.name());
+        opportunity.setStage(stage);
+        opportunity.setProbability(req.probability() != null ? req.probability() : BigDecimal.ZERO);
+        opportunity.setExpectedValue(req.expectedValue() != null ? req.expectedValue() : BigDecimal.ZERO);
+        opportunity.setExpectedCloseDate(req.expectedCloseDate());
+        opportunity.setOwnerName(req.ownerName());
+        opportunity.setProjectId(req.projectId());
+        opportunity.setNotes(req.notes());
+        return opportunityRepo.save(opportunity);
+    }
+
+    @Transactional
+    public CrmOpportunityEntity updateOpportunity(UUID id, OpportunityUpdateRequest req) {
+        UUID tenantId = TenantContext.currentOrDefault();
+        validateOpportunity(req.stage(), req.probability());
+        CrmOpportunityEntity opportunity = opportunityRepo.findByIdAndTenantId(id, tenantId)
+                .orElseThrow(() -> new ResourceNotFoundException("Opportunity not found"));
+        if ("WON".equals(req.stage()) && req.lostReason() != null && !req.lostReason().isBlank()) {
+            throw new IllegalArgumentException("Won opportunities cannot have a lost reason");
+        }
+        if ("LOST".equals(req.stage()) && (req.lostReason() == null || req.lostReason().isBlank())) {
+            throw new IllegalArgumentException("Lost opportunities require a lost reason");
+        }
+        opportunity.setName(req.name());
+        opportunity.setStage(req.stage());
+        opportunity.setProbability(req.probability() != null ? req.probability() : BigDecimal.ZERO);
+        opportunity.setExpectedValue(req.expectedValue() != null ? req.expectedValue() : BigDecimal.ZERO);
+        opportunity.setExpectedCloseDate(req.expectedCloseDate());
+        opportunity.setOwnerName(req.ownerName());
+        opportunity.setProjectId(req.projectId());
+        opportunity.setLostReason(req.lostReason());
+        opportunity.setNotes(req.notes());
+        return opportunityRepo.save(opportunity);
     }
 
     @Transactional

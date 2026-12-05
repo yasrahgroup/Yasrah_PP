@@ -12,7 +12,7 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/v1/integrations")
-@PreAuthorize("hasRole('ADMIN')")
+@PreAuthorize("@authz.hasPermission(authentication, 'COMPANY.ADMIN')")
 public class IntegrationController {
     private final WebhookService webhookService;
 

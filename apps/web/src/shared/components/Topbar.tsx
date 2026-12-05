@@ -11,6 +11,7 @@ import {
 } from '../../platform/navigation/navigation';
 import { notificationsApi, ordersApi } from '../api/endpoints';
 import { useFeatures } from '../../platform/features/FeatureContext';
+import { usePermissions } from '../../platform/authorization/PermissionContext';
 
 interface TopbarProps {
   user: { full_name: string; role: string; username?: string | null } | null;
@@ -81,6 +82,7 @@ export function Topbar({ user, onLogout, onOpenMobileMenu, mobileMenuOpen = fals
   });
 
   const { features: enabledFeatures } = useFeatures();
+  const { checkModulePermission } = usePermissions();
 
   const searchResults = useMemo(() => {
     if (!trimmedQuery) return [];
@@ -91,7 +93,8 @@ export function Topbar({ user, onLogout, onOpenMobileMenu, mobileMenuOpen = fals
       trimmedQuery,
       user?.role,
       enabledFeatures,
-      user?.username
+      user?.username,
+      checkModulePermission
     );
     const pushNavItem = (item: NavItem, context: string) => {
       items.push({
@@ -124,7 +127,7 @@ export function Topbar({ user, onLogout, onOpenMobileMenu, mobileMenuOpen = fals
     }
 
     return items.slice(0, 10);
-  }, [trimmedQuery, user?.role, orderSearchData]);
+  }, [trimmedQuery, user?.role, orderSearchData, checkModulePermission]);
 
   useEffect(() => {
     setSelectedSearchIdx(0);
