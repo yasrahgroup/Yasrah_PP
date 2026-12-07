@@ -4,6 +4,7 @@ import com.project.modules.inventory.application.dto.RawMaterialDtos.RawMaterial
 import com.project.modules.inventory.domain.model.MovementType;
 import com.project.modules.inventory.infrastructure.repository.RawMaterialRepository;
 import com.project.modules.procurement.domain.event.ProcurementGoodsAcceptedEvent;
+import com.project.modules.tenancy.api.TenantContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.event.EventListener;
@@ -31,7 +32,8 @@ public class ProcurementInventoryEventListener {
         if (event.acceptedQty() == null || event.acceptedQty().compareTo(BigDecimal.ZERO) <= 0) {
             return;
         }
-        rawMaterialRepository.findByCode(event.materialCode()).ifPresentOrElse(material -> {
+        java.util.UUID tenantId = event.tenantId() != null ? event.tenantId() : TenantContext.currentOrDefault();
+        rawMaterialRepository.findByTenantIdAndCode(tenantId, event.materialCode()).ifPresentOrElse(material -> {
             try {
                 rawMaterialService.createMovement(new RawMaterialMovementCreate(
                         material.getId(),

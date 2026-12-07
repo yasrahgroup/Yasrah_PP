@@ -2,7 +2,9 @@ package com.project;
 
 import com.project.modules.crm.domain.model.CustomerEntity;
 import com.project.modules.crm.infrastructure.repository.CustomerRepository;
+import com.project.modules.glassengineering.domain.model.EngineeringDesignRevisionEntity;
 import com.project.modules.glassengineering.domain.model.ProductEntity;
+import com.project.modules.glassengineering.infrastructure.repository.EngineeringDesignRevisionRepository;
 import com.project.modules.glassengineering.infrastructure.repository.ProductRepository;
 import com.project.modules.identity.domain.model.UserEntity;
 import com.project.modules.identity.domain.model.UserRole;
@@ -12,13 +14,15 @@ import com.project.modules.organization.domain.model.WorkCenterEntity;
 import com.project.modules.organization.infrastructure.repository.WorkCenterRepository;
 import com.project.modules.projects.domain.model.ProjectEntity;
 import com.project.modules.projects.infrastructure.repository.ProjectRepository;
-
 import com.project.modules.tenancy.api.TenantContext;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
+import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 @Component
 public class TestDataHelper {
@@ -28,6 +32,7 @@ public class TestDataHelper {
     private final ProjectRepository projectRepository;
     private final ProductRepository productRepository;
     private final WorkCenterRepository workCenterRepository;
+    private final EngineeringDesignRevisionRepository designRevisionRepository;
     private final PasswordEncoder passwordEncoder;
 
     public TestDataHelper(
@@ -36,6 +41,7 @@ public class TestDataHelper {
             ProjectRepository projectRepository,
             ProductRepository productRepository,
             WorkCenterRepository workCenterRepository,
+            EngineeringDesignRevisionRepository designRevisionRepository,
             PasswordEncoder passwordEncoder
     ) {
         this.userRepository = userRepository;
@@ -43,6 +49,7 @@ public class TestDataHelper {
         this.projectRepository = projectRepository;
         this.productRepository = productRepository;
         this.workCenterRepository = workCenterRepository;
+        this.designRevisionRepository = designRevisionRepository;
         this.passwordEncoder = passwordEncoder;
     }
 
@@ -79,22 +86,40 @@ public class TestDataHelper {
     }
 
     public ProductEntity ensureDguProduct() {
-        return productRepository.findByCode("DGU").orElseGet(() -> {
-            ProductEntity p = new ProductEntity();
-            p.setCode("DGU");
-            p.setName("Double Glazed Unit (DGU)");
-            p.setProductType("INSULATED_GLASS");
-            p.setLitesPerUnit(2);
-            p.setRoutingStages(List.of(
-                    Map.of("sequence", 1, "stage", "CUTTING", "work_center_code", "WC-CUT-01", "qty_type", "LITE"),
-                    Map.of("sequence", 2, "stage", "GRINDING", "work_center_code", "WC-EDG-01", "qty_type", "LITE"),
-                    Map.of("sequence", 3, "stage", "TEMPERING", "work_center_code", "WC-TMP-01", "qty_type", "LITE"),
-                    Map.of("sequence", 4, "stage", "ASSEMBLY", "work_center_code", "WC-IGU-01", "qty_type", "UNIT"),
-                    Map.of("sequence", 5, "stage", "QC", "work_center_code", "WC-QC-01", "qty_type", "UNIT"),
-                    Map.of("sequence", 6, "stage", "PACKING", "work_center_code", "WC-PACK-01", "qty_type", "UNIT")
-            ));
-            return productRepository.saveAndFlush(p);
+        return ensureProductEntity("DGU", "Double Glazed Unit", "INSULATED_GLASS", 2);
+    }
+
+    public ProductEntity ensureProductEntity(String code, String name, String productType, int litesPerUnit) {
+        ProductEntity p = productRepository.findByCode(code).orElseGet(() -> {
+            ProductEntity prod = new ProductEntity();
+            prod.setCode(code);
+            prod.setName(name);
+            prod.setProductType(productType);
+            prod.setLitesPerUnit(litesPerUnit);
+            List<Map<String, Object>> routingStages = new ArrayList<>();
+            routingStages.add(Map.of("sequence", 1, "stage", "CUTTING", "work_center_code", "WC-CUT-01", "qty_type", "LITE"));
+            routingStages.add(Map.of("sequence", 2, "stage", "GRINDING", "work_center_code", "WC-EDG-01", "qty_type", "LITE"));
+            routingStages.add(Map.of("sequence", 3, "stage", "TEMPERING", "work_center_code", "WC-TMP-01", "qty_type", "LITE"));
+            routingStages.add(Map.of("sequence", 4, "stage", "ASSEMBLY", "work_center_code", "WC-IGU-01", "qty_type", "UNIT"));
+            routingStages.add(Map.of("sequence", 5, "stage", "QC", "work_center_code", "WC-QC-01", "qty_type", "UNIT"));
+            routingStages.add(Map.of("sequence", 6, "stage", "PACKING", "work_center_code", "WC-PACK-01", "qty_type", "UNIT"));
+            prod.setRoutingStages(routingStages);
+            return productRepository.saveAndFlush(prod);
         });
+        return p;
+    }
+
+    public EngineeringDesignRevisionEntity ensureApprovedDesignRevision(UUID designId) {
+        EngineeringDesignRevisionEntity rev = new EngineeringDesignRevisionEntity();
+        rev.setTenantId(TenantContext.currentOrDefault());
+        rev.setDesignId(designId != null ? designId : UUID.randomUUID());
+        rev.setRevisionNo(1);
+        rev.setStatus("APPROVED");
+        rev.setSpecificationJson("{\"spec\":\"test\"}");
+        rev.setCreatedBy("system");
+        rev.setApprovedBy("system");
+        rev.setApprovedAt(Instant.now());
+        return designRevisionRepository.saveAndFlush(rev);
     }
 
     public void ensureStandardWorkCenters() {

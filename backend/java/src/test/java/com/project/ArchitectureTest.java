@@ -4,6 +4,7 @@ import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
 import org.junit.jupiter.api.Test;
+import org.springframework.modulith.core.ApplicationModule;
 import org.springframework.modulith.core.ApplicationModules;
 
 import java.util.List;
@@ -26,13 +27,15 @@ class ArchitectureTest {
             "platformsettings", "observability",
             "organization", "crm", "sales", "procurement", "inventory",
             "glassengineering", "production", "projects", "qualitymanagement",
-            "finance", "reporting"
+            "finance", "reporting", "estimation", "glass3dstudio", "sitesurvey",
+            "infrastructure"
     );
 
     @Test
     void modulithDiscoversAllPlatformAndBusinessModules() {
-        ApplicationModules modules = ApplicationModules.of(ProjectApplication.class);
-        assertThat(modules.stream().count()).isGreaterThanOrEqualTo(1);
+        ApplicationModules modules = ApplicationModules.of("com.project.modules");
+        assertThat(modules.stream().map(ApplicationModule::getName).sorted().toList())
+                .containsExactlyElementsOf(ALL_MODULES.stream().sorted().toList());
     }
 
     @Test

@@ -8,6 +8,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.MDC;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.lang.NonNull;
@@ -35,6 +36,7 @@ public class TenantFilter extends OncePerRequestFilter {
         this(null);
     }
 
+    @Autowired
     public TenantFilter(TenantRepository tenantRepository) {
         this.tenantRepository = tenantRepository;
     }

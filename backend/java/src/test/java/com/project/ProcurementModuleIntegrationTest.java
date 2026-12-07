@@ -16,10 +16,12 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 
 import java.util.UUID;
 
@@ -28,11 +30,34 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
 
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
+@Testcontainers
 class ProcurementModuleIntegrationTest {
+
+    @Container
+    static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16-alpine");
+
+    @DynamicPropertySource
+    static void registerProps(DynamicPropertyRegistry registry) {
+        registry.add("spring.flyway.enabled", () -> "true");
+        registry.add("spring.flyway.locations", () -> "classpath:db/migration");
+        registry.add("spring.flyway.baseline-on-migrate", () -> "true");
+        registry.add("spring.flyway.baseline-version", () -> "1");
+        registry.add("spring.flyway.validate-on-migrate", () -> "false");
+        registry.add("spring.jpa.hibernate.ddl-auto", () -> "none");
+        registry.add("app.secret-key", () -> "testcontainers-secret-key-minimum-32-chars");
+        registry.add("spring.datasource.url", postgres::getJdbcUrl);
+        registry.add("spring.datasource.username", postgres::getUsername);
+        registry.add("spring.datasource.password", postgres::getPassword);
+        registry.add("spring.datasource.driver-class-name", () -> "org.postgresql.Driver");
+        registry.add("spring.autoconfigure.exclude", () -> "org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration,org.springframework.boot.autoconfigure.data.redis.RedisRepositoriesAutoConfiguration");
+    }
 
     @Autowired private MockMvc mockMvc;
     @Autowired private ObjectMapper objectMapper;
@@ -45,6 +70,7 @@ class ProcurementModuleIntegrationTest {
     private UUID tenantA;
     private UUID tenantB;
     private String managerToken;
+    private String approverToken;
     private String managerBToken;
     private String operatorToken;
     private String auditorToken;
@@ -55,6 +81,7 @@ class ProcurementModuleIntegrationTest {
         tenantB = UUID.fromString("22222222-2222-2222-2222-222222222222");
 
         helper.ensureUser("proc_manager", "Procurement Manager", "TestPass123456", UserRole.MANAGER);
+        helper.ensureUser("proc_approver", "Procurement Approver", "TestPass123456", UserRole.MANAGER);
         helper.ensureUser("proc_operator", "Shop Operator", "TestPass123456", UserRole.OPERATOR);
         helper.ensureUser("proc_auditor", "Finance Auditor", "TestPass123456", UserRole.AUDITOR);
         UserEntity managerB = helper.ensureUser("proc_manager_b", "Tenant B Manager", "TestPass123456", UserRole.MANAGER);
@@ -64,6 +91,7 @@ class ProcurementModuleIntegrationTest {
         }
 
         managerToken = login("proc_manager");
+        approverToken = login("proc_approver");
         managerBToken = login("proc_manager_b");
         operatorToken = login("proc_operator");
         auditorToken = login("proc_auditor");
@@ -175,7 +203,7 @@ class ProcurementModuleIntegrationTest {
                 .andExpect(jsonPath("$.status").value("SUBMITTED"));
 
         mockMvc.perform(post("/api/v1/procurement/purchase-orders/" + poId + "/approve")
-                        .header("Authorization", "Bearer " + managerToken)
+                        .header("Authorization", "Bearer " + approverToken)
                         .header(TenantFilter.TENANT_HEADER, tenantA.toString()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("APPROVED"));

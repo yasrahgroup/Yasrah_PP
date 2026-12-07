@@ -466,9 +466,9 @@ class Glass3dStudioRemediationTest {
                     assertNotEquals("isAuthenticated()", expr,
                             controller.getSimpleName() + "." + method.getName()
                                     + " must not use weak @PreAuthorize(\"isAuthenticated()\")");
-                    assertTrue(expr.contains("hasAnyRole") || expr.contains("hasAnyAuthority"),
+                    assertTrue(expr.contains("hasAnyRole") || expr.contains("hasAnyAuthority") || expr.contains("hasPermission"),
                             controller.getSimpleName() + "." + method.getName()
-                                    + " must require explicit roles or authorities");
+                                    + " must require explicit roles, authorities, or centralized permission check");
                 }
             }
         }

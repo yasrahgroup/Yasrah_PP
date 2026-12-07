@@ -38,13 +38,14 @@ public class NotificationService {
             NotificationRepository notificationRepository,
             MobileDeviceRepository mobileDeviceRepository,
             UserRepository userRepository,
-            AppProperties properties
+            AppProperties properties,
+            RestClient restClient
     ) {
         this.notificationRepository = notificationRepository;
         this.mobileDeviceRepository = mobileDeviceRepository;
         this.userRepository = userRepository;
         this.properties = properties;
-        this.restClient = RestClient.create();
+        this.restClient = restClient;
     }
 
     @Transactional

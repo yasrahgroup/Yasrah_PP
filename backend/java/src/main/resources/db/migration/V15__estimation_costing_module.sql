@@ -36,7 +36,7 @@ CREATE TABLE IF NOT EXISTS estimation_line_items (
     height_mm NUMERIC(10, 2) NOT NULL CHECK (height_mm > 0),
     thickness_mm NUMERIC(6, 2),
     glass_type VARCHAR(40),
-    unit NUMERAL NOT NULL,
+    unit VARCHAR(255) NOT NULL,
     unit_price NUMERIC(12, 2) NOT NULL DEFAULT 0 CHECK (unit_price >= 0),
     area_m2 NUMERIC(12, 3) NOT NULL CHECK (area_m2 > 0),
     waste_factor NUMERIC(5, 2) NOT NULL DEFAULT 0.05,

@@ -1,9 +1,12 @@
 package com.project;
 
 import com.project.modules.crm.domain.model.CustomerEntity;
+import com.project.modules.glassengineering.domain.model.EngineeringDesignRevisionEntity;
 import com.project.modules.glassengineering.domain.model.ProductEntity;
+import java.util.UUID;
 import com.project.modules.identity.domain.model.UserRole;
 import com.project.modules.projects.domain.model.ProjectEntity;
+import com.project.modules.tenancy.api.TenantContext;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -13,9 +16,14 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
-import org.springframework.test.context.ActiveProfiles;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -24,13 +32,33 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
+@Testcontainers(disabledWithoutDocker = true)
 @AutoConfigureMockMvc
-@ActiveProfiles("test")
 class OrderWorkflowIntegrationTest {
+
+    @Container
+    static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16-alpine");
+
+    @DynamicPropertySource
+    static void registerProps(DynamicPropertyRegistry registry) {
+        registry.add("spring.flyway.enabled", () -> "true");
+        registry.add("spring.flyway.locations", () -> "classpath:db/migration");
+        registry.add("spring.flyway.baseline-on-migrate", () -> "true");
+        registry.add("spring.flyway.baseline-version", () -> "1");
+        registry.add("spring.flyway.validate-on-migrate", () -> "false");
+        registry.add("spring.jpa.hibernate.ddl-auto", () -> "none");
+        registry.add("app.secret-key", () -> "testcontainers-secret-key-minimum-32-chars");
+        registry.add("spring.datasource.url", postgres::getJdbcUrl);
+        registry.add("spring.datasource.username", postgres::getUsername);
+        registry.add("spring.datasource.password", postgres::getPassword);
+        registry.add("spring.datasource.driver-class-name", () -> "org.postgresql.Driver");
+        registry.add("spring.autoconfigure.exclude", () -> "org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration,org.springframework.boot.autoconfigure.data.redis.RedisRepositoriesAutoConfiguration");
+    }
 
     @Autowired private MockMvc mockMvc;
     @Autowired private ObjectMapper objectMapper;
     @Autowired private TestDataHelper helper;
+    @Autowired private JdbcTemplate jdbcTemplate;
 
     private String managerToken;
     private String operatorToken;
@@ -39,18 +67,27 @@ class OrderWorkflowIntegrationTest {
     private CustomerEntity customer;
     private ProjectEntity project;
     private ProductEntity product;
+    private UUID tenantId = UUID.fromString("00000000-0000-0000-0000-000000000001");
 
     @BeforeEach
     void setup() throws Exception {
+        // Configure tenant context via Testcontainers + Flyway
+        TenantContext.setTenantId(tenantId);
+
         helper.ensureUser("wf_manager", "Manager", "Pass123456!", UserRole.MANAGER);
         helper.ensureUser("wf_operator", "Operator", "Pass123456!", UserRole.OPERATOR);
         helper.ensureUser("wf_qc", "QC Inspector", "Pass123456!", UserRole.QC);
         helper.ensureUser("wf_packing", "Packing Op", "Pass123456!", UserRole.PACKING);
 
+        // Create tenant-scoped entities
         customer = helper.ensureCustomer("CUST-WF-1", "Al Noor Contracting LLC");
         project = helper.ensureProject(customer, "PRJ-WF-1", "Dubai Commercial Tower");
         product = helper.ensureDguProduct();
         helper.ensureStandardWorkCenters();
+
+        // Create approved design revision for production orders
+        UUID designId = UUID.randomUUID();
+        EngineeringDesignRevisionEntity approvedRevision = helper.ensureApprovedDesignRevision(designId);
 
         managerToken = login("wf_manager");
         operatorToken = login("wf_operator");
@@ -77,13 +114,17 @@ class OrderWorkflowIntegrationTest {
                                 + "\",\"glass_spec\":\"6mm Clear\",\"width_mm\":1200,\"height_mm\":1800,\"quantity\":40,\"delivery_date\":\"2026-12-30\"}"))
                 .andExpect(status().isForbidden());
 
-        // 2. Manager creates valid order -> area = 86.400 m2
+        // 2. Manager creates valid order with approved design revision -> area = 86.400 m2
+        // First create an approved design revision
+        EngineeringDesignRevisionEntity approvedRevision = helper.ensureApprovedDesignRevision(null);
+        UUID revisionId = approvedRevision.getId();
+
         MvcResult orderRes = mockMvc.perform(post("/api/v1/orders")
                         .header("Authorization", "Bearer " + managerToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"customer_id\":\"" + customer.getId() + "\",\"project_id\":\"" + project.getId()
                                 + "\",\"product_id\":\"" + product.getId()
-                                + "\",\"glass_spec\":\"6mm Clear + 12mm Argon + 6mm Low-E\",\"width_mm\":1200,\"height_mm\":1800,\"quantity\":40,\"delivery_date\":\"2026-12-30\"}"))
+                                + "\",\"glass_spec\":\"6mm Clear + 12mm Argon + 6mm Low-E\",\"width_mm\":1200,\"height_mm\":1800,\"quantity\":40,\"delivery_date\":\"2026-12-30\",\"design_revision_id\":\"" + revisionId + "\"}"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.area_m2").value(86.4))
                 .andReturn();
