@@ -5,7 +5,6 @@ import {
   TrendingUp,
   ShoppingCart,
   Factory,
-  Layers,
   FileText,
   QrCode,
   Scissors,

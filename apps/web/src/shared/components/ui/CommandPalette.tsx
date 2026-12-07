@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { createPortal } from 'react-dom';
-import { Search, Home, FileText, Layers, Scan, ShieldCheck, PackageCheck, CheckCircle2, Package, BarChart3, Settings, Plus, RefreshCw, Printer, QrCode } from 'lucide-react';
+import { Search, Home, FileText, Scan, ShieldCheck, PackageCheck, CheckCircle2, Package, BarChart3, Settings, Plus, RefreshCw, Printer, QrCode } from 'lucide-react';
 
 export interface CommandItem {
   id: string;

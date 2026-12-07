@@ -19,6 +19,7 @@ import javax.sql.DataSource;
  * Active when using PostgreSQL (not H2 test profile).
  */
 @Configuration
+@ConditionalOnProperty(name = "spring.datasource.driver-class-name", havingValue = "org.postgresql.Driver")
 public class TenantAwareDataSourceConfig {
 
     @Bean
