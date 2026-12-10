@@ -717,6 +717,7 @@ export const salesApi = {
   listSalesOrders: () => api.get<any[]>('/api/v1/sales/sales-orders'),
   getSalesOrder: (id: string) => api.get<any>(`/api/v1/sales/sales-orders/${id}`),
   amendSalesOrder: (id: string, data: any) => api.post<any>(`/api/v1/sales/sales-orders/${id}/amend`, data),
+  releaseToProduction: (id: string) => api.post<any>(`/api/v1/sales/sales-orders/${id}/release-to-production`),
 };
 
 // 7.4 Site Survey & Measurement
@@ -748,20 +749,50 @@ export const estimationApi = {
 export const procurementExtApi = {
   listRequisitions: () => api.get<any[]>('/api/v1/procurement/requisitions'),
   createRequisition: (data: any) => api.post<any>('/api/v1/procurement/requisitions', data),
+  approveRequisition: (id: string) => api.post<any>(`/api/v1/procurement/requisitions/${id}/approve`),
   listQuotations: () => api.get<any[]>('/api/v1/procurement/quotations'),
+  compareQuotations: (requisitionId: string) => api.get<any>(`/api/v1/procurement/requisitions/${requisitionId}/comparison`),
+  awardQuotation: (id: string) => api.post<any>(`/api/v1/procurement/quotations/${id}/award`),
   listGrns: () => api.get<any[]>('/api/v1/procurement/grns'),
+  createGrn: (data: any) => api.post<any>('/api/v1/procurement/grns', data),
   listInspections: () => api.get<any[]>('/api/v1/procurement/inspections'),
+  createInspection: (data: any) => api.post<any>('/api/v1/procurement/inspections', data),
   listInvoices: () => api.get<any[]>('/api/v1/procurement/invoices'),
+  createInvoice: (data: any) => api.post<any>('/api/v1/procurement/invoices', data),
+  approveInvoice: (id: string) => api.post<any>(`/api/v1/procurement/invoices/${id}/approve`),
   listReturns: () => api.get<any[]>('/api/v1/procurement/returns'),
   listWarehouses: () => api.get<any[]>('/api/v1/procurement/warehouses'),
   createWarehouse: (data: any) => api.post<any>('/api/v1/procurement/warehouses', data),
 };
 
-// 7.7 Inventory Extensions
+// 7.7 Inventory Extensions, Ledger Reconciliation & Glass Remnants
 export const inventoryExtApi = {
   listRacks: () => api.get<any[]>('/api/v1/inventory/racks'),
   createRack: (data: any) => api.post<any>('/api/v1/inventory/racks', data),
   getValuation: () => api.get<any>('/api/v1/inventory/valuation'),
+  getReconciliation: () => api.get<any>('/api/v1/inventory/reconciliation'),
+  listAdjustmentRequests: (status?: string) =>
+    api.get<any[]>('/api/v1/inventory/adjustments/requests', status ? { params: { status } } : undefined),
+  createAdjustmentRequest: (data: any) => api.post<any>('/api/v1/inventory/adjustments/requests', data),
+  approveAdjustmentRequest: (id: string) => api.post<any>(`/api/v1/inventory/adjustments/requests/${id}/approve`),
+  rejectAdjustmentRequest: (id: string, reason: string) =>
+    api.post<any>(`/api/v1/inventory/adjustments/requests/${id}/reject`, { reason }),
+};
+
+export const glassRemnantsApi = {
+  list: (params?: { status?: string; glassType?: string; rackCode?: string }) =>
+    api.get<any[]>('/api/v1/inventory/remnants', params ? { params } : undefined),
+  get: (identifier: string) => api.get<any>(`/api/v1/inventory/remnants/${identifier}`),
+  getEvents: (id: string) => api.get<any[]>(`/api/v1/inventory/remnants/${id}/events`),
+  create: (data: any) => api.post<any>('/api/v1/inventory/remnants', data),
+  batchFromCutting: (data: any) => api.post<any[]>('/api/v1/inventory/remnants/from-cutting', data),
+  register: (id: string, data: any) => api.post<any>(`/api/v1/inventory/remnants/${id}/register`, data),
+  reserve: (id: string, data: any) => api.post<any>(`/api/v1/inventory/remnants/${id}/reserve`, data),
+  release: (id: string, notes?: string) => api.post<any>(`/api/v1/inventory/remnants/${id}/release`, { notes }),
+  reuse: (id: string, data: any) => api.post<any>(`/api/v1/inventory/remnants/${id}/reuse`, data),
+  scrap: (id: string, reason: string) => api.post<any>(`/api/v1/inventory/remnants/${id}/scrap`, { reason }),
+  match: (data: any) => api.post<any[]>('/api/v1/inventory/remnants/match', data),
+  getYieldReport: () => api.get<any>('/api/v1/inventory/remnants/yield-report'),
 };
 
 // 7.8 & 7.10 Production Planning & Terminals

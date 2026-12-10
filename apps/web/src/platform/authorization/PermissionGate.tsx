@@ -1,5 +1,6 @@
 import { usePermissions } from './PermissionContext';
 import { useFeatures } from '../features/FeatureContext';
+import type { SegregationOperation } from './permissions';
 import type { ReactNode } from 'react';
 
 interface PermissionGateProps {
@@ -7,6 +8,10 @@ interface PermissionGateProps {
   permissions?: string | string[];
   /** Required feature key - feature must be enabled */
   featureKey?: string;
+  /** Optional Segregation of Duties maker-checker approval check */
+  sodOperation?: SegregationOperation;
+  /** Initiator user ID for maker-checker verification */
+  initiatorUserId?: string | null;
   /** Record-level scope check */
   recordScope?: string;
   /** Record identifiers for record-level access check */
@@ -29,6 +34,8 @@ interface PermissionGateProps {
 export function PermissionGate({
   permissions,
   featureKey,
+  sodOperation,
+  initiatorUserId,
   recordScope,
   recordId,
   recordTenantId,
@@ -39,39 +46,37 @@ export function PermissionGate({
   fallback = null,
   children,
 }: PermissionGateProps) {
-  const { hasAllPermissions, isLoading, isPlatformRole, canAccessRecord } = usePermissions();
+  const { hasAllPermissions, isLoading, isPlatformSuperAdmin, canAccessRecord, canApproveOperation } = usePermissions();
   const { isFeatureEnabled } = useFeatures();
 
-  const hasFeature = !featureKey || isFeatureEnabled(featureKey);
-
   if (isLoading) {
-    return null; // Don't render anything while loading
+    return null;
   }
 
-  // Platform roles bypass all checks
-  if (isPlatformRole) {
-    return <>{children}</>;
-  }
-
-  // Check granular permissions
+  // Only Platform Super Admin may bypass platform-scoped permission checks (never maker-checker or tenant record bounds)
   const permissionList = Array.isArray(permissions) ? permissions : permissions ? [permissions] : [];
-  const hasRequiredPermissions = permissionList.length === 0 || hasAllPermissions(permissionList);
+  const hasRequiredPermissions =
+    permissionList.length === 0 ||
+    (isPlatformSuperAdmin && permissionList.every((p) => p.toUpperCase().startsWith('PLATFORM.'))) ||
+    hasAllPermissions(permissionList);
 
-  // Check feature enablement
-  const hasRequiredFeature = !featureKey || hasFeature;
+  const hasRequiredFeature = !featureKey || isFeatureEnabled(featureKey);
 
-  // Check record-level access
-  const hasRecordAccess = !recordScope || canAccessRecord(
-    recordScope,
-    recordId,
-    recordTenantId,
-    recordBranchId,
-    recordDepartmentId,
-    recordOwnerId,
-    recordAssignedToId
-  );
+  const hasRecordAccess =
+    !recordScope ||
+    canAccessRecord(
+      recordScope,
+      recordId,
+      recordTenantId,
+      recordBranchId,
+      recordDepartmentId,
+      recordOwnerId,
+      recordAssignedToId
+    );
 
-  if (hasRequiredPermissions && hasRequiredFeature && hasRecordAccess) {
+  const sodPassed = !sodOperation || canApproveOperation(sodOperation, initiatorUserId).allowed;
+
+  if (hasRequiredPermissions && hasRequiredFeature && hasRecordAccess && sodPassed) {
     return <>{children}</>;
   }
 
@@ -82,19 +87,28 @@ export function PermissionGate({
  * Hook for programmatic permission checks in components
  */
 export function usePermissionGate() {
-  const { hasAnyPermission, hasAllPermissions, isLoading, isPlatformRole, canAccessRecord } = usePermissions();
+  const { hasAnyPermission, hasAllPermissions, isLoading, isPlatformSuperAdmin, canAccessRecord, canApproveOperation } = usePermissions();
 
   return {
     check: (permissionCode?: string | string[]) => {
       if (isLoading) return false;
-      if (isPlatformRole) return true;
       const codes = Array.isArray(permissionCode) ? permissionCode : permissionCode ? [permissionCode] : [];
-      return codes.length === 0 || hasAllPermissions(codes);
+      if (codes.length === 0) return false;
+      if (isPlatformSuperAdmin && codes.every((p) => p.toUpperCase().startsWith('PLATFORM.'))) {
+        return true;
+      }
+      return hasAllPermissions(codes);
     },
     checkAny: (permissionCodes: string[]) => {
-      if (isLoading) return false;
-      if (isPlatformRole) return true;
+      if (isLoading || permissionCodes.length === 0) return false;
+      if (isPlatformSuperAdmin && permissionCodes.every((p) => p.toUpperCase().startsWith('PLATFORM.'))) {
+        return true;
+      }
       return hasAnyPermission(permissionCodes);
+    },
+    checkApproval: (operation: SegregationOperation, initiatorUserId?: string | null) => {
+      if (isLoading) return { allowed: false, reason: 'Permissions loading' };
+      return canApproveOperation(operation, initiatorUserId);
     },
     checkRecord: (
       scope: string,
@@ -106,7 +120,6 @@ export function usePermissionGate() {
       recordAssignedToId?: string | null
     ) => {
       if (isLoading) return false;
-      if (isPlatformRole) return true;
       return canAccessRecord(scope, recordId, recordTenantId, recordBranchId, recordDepartmentId, recordOwnerId, recordAssignedToId);
     },
     isLoading,

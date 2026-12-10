@@ -69,6 +69,7 @@ public class PermissionService {
                 Permission.PLATFORM_USER_MANAGE,
                 Permission.PLATFORM_ROLE_MANAGE,
                 Permission.PLATFORM_SUBSCRIPTION_MANAGE,
+                Permission.PLATFORM_BILLING_VIEW,
                 Permission.PLATFORM_CONFIGURATION_MANAGE,
                 Permission.PLATFORM_SECURITY_MANAGE,
                 Permission.PLATFORM_FEATURE_CONFIGURATION_MANAGE,
@@ -92,22 +93,65 @@ public class PermissionService {
         );
         map.put(UserRole.PLATFORM_SUPPORT, supportPerms);
         map.put(UserRole.PLATFORM_SUPPORT_ADMIN, supportPerms);
+        map.put(UserRole.PLATFORM_FINANCE_ADMIN, EnumSet.of(
+                Permission.PLATFORM_SUBSCRIPTION_MANAGE,
+                Permission.PLATFORM_BILLING_VIEW,
+                Permission.REPORTING_VIEW
+        ));
+        map.put(UserRole.PLATFORM_AUDITOR, EnumSet.of(
+                Permission.PLATFORM_AUDIT_LOG_VIEW,
+                Permission.AUDIT_VIEW
+        ));
 
         // Company-level admin & management roles
         map.put(UserRole.COMPANY_OWNER, ALL_COMPANY_PERMISSIONS);
         map.put(UserRole.COMPANY_SUPER_ADMIN, ALL_COMPANY_PERMISSIONS);
-        map.put(UserRole.COMPANY_ADMIN, ALL_COMPANY_PERMISSIONS);
         map.put(UserRole.ADMIN, ALL_COMPANY_PERMISSIONS);
+
+        // Company Admin: full company administration and operational modules, segregated from financial posting/period close
+        EnumSet<Permission> companyAdminPerms = EnumSet.copyOf(ALL_COMPANY_PERMISSIONS);
+        companyAdminPerms.remove(Permission.FINANCE_PAYMENT_APPROVE);
+        companyAdminPerms.remove(Permission.FINANCE_JOURNAL_POST);
+        companyAdminPerms.remove(Permission.ACCOUNTING_PERIOD_CLOSE);
+        map.put(UserRole.COMPANY_ADMIN, companyAdminPerms);
+
+        EnumSet<Permission> generalManagerPerms = EnumSet.of(
+                Permission.CRM_MANAGE, Permission.CRM_CUSTOMER_VIEW, Permission.CRM_CUSTOMER_CREATE, Permission.CRM_CUSTOMER_UPDATE,
+                Permission.SALES_READ, Permission.SALES_WRITE, Permission.SALES_QUOTATION_VIEW, Permission.SALES_QUOTATION_CREATE,
+                Permission.SALES_QUOTATION_APPROVE, Permission.SALES_QUOTATION_DISCOUNT_APPROVE, Permission.SALES_ORDER_APPROVE,
+                Permission.PROCUREMENT_READ, Permission.PROCUREMENT_WRITE, Permission.PROCUREMENT_PURCHASE_ORDER_APPROVE,
+                Permission.INVENTORY_READ, Permission.INVENTORY_WRITE, Permission.INVENTORY_STOCK_VIEW, Permission.INVENTORY_STOCK_ADJUSTMENT_APPROVE,
+                Permission.GLASS_ENGINEERING_MANAGE,
+                Permission.PRODUCTION_EXECUTE, Permission.PRODUCTION_ORDER_VIEW, Permission.PRODUCTION_ORDER_CREATE, Permission.PRODUCTION_ORDER_UPDATE, Permission.PRODUCTION_JOB_CANCEL,
+                Permission.PROJECTS_MANAGE, Permission.PROJECTS_INSTALLATION_COMPLETE,
+                Permission.QUALITY_INSPECT, Permission.QUALITY_INSPECTION_APPROVE, Permission.QUALITY_NONCONFORMANCE_CLOSE,
+                Permission.DISPATCH_DELIVERY_CONFIRM, Permission.REPORTING_VIEW
+        );
+        map.put(UserRole.GENERAL_MANAGER, generalManagerPerms);
+
+        map.put(UserRole.OPERATIONS_MANAGER, EnumSet.of(
+                Permission.INVENTORY_READ, Permission.INVENTORY_WRITE, Permission.INVENTORY_STOCK_VIEW,
+                Permission.INVENTORY_STOCK_ADJUST, Permission.INVENTORY_STOCK_ADJUSTMENT_APPROVE, Permission.INVENTORY_STOCK_TRANSFER,
+                Permission.PRODUCTION_EXECUTE, Permission.PRODUCTION_ORDER_VIEW, Permission.PRODUCTION_ORDER_CREATE,
+                Permission.PRODUCTION_ORDER_UPDATE, Permission.PRODUCTION_JOB_CANCEL,
+                Permission.QUALITY_INSPECT, Permission.QUALITY_INSPECTION_APPROVE,
+                Permission.DISPATCH_DELIVERY_CONFIRM, Permission.PROJECTS_MANAGE, Permission.PROJECTS_INSTALLATION_COMPLETE,
+                Permission.REPORTING_VIEW
+        ));
+
         EnumSet<Permission> managerPerms = EnumSet.of(
                 Permission.COMPANY_ADMIN, Permission.COMPANY_USER_VIEW, Permission.ORGANIZATION_MANAGE,
                 Permission.CRM_MANAGE, Permission.CRM_CUSTOMER_VIEW, Permission.CRM_CUSTOMER_CREATE, Permission.CRM_CUSTOMER_UPDATE,
-                Permission.SALES_READ, Permission.SALES_WRITE, Permission.SALES_QUOTATION_VIEW, Permission.SALES_QUOTATION_CREATE, Permission.SALES_QUOTATION_APPROVE,
-                Permission.PROCUREMENT_READ, Permission.PROCUREMENT_WRITE,
-                Permission.INVENTORY_READ, Permission.INVENTORY_WRITE, Permission.INVENTORY_STOCK_VIEW, Permission.INVENTORY_STOCK_ADJUST, Permission.INVENTORY_STOCK_TRANSFER,
+                Permission.SALES_READ, Permission.SALES_WRITE, Permission.SALES_QUOTATION_VIEW, Permission.SALES_QUOTATION_CREATE,
+                Permission.SALES_QUOTATION_APPROVE, Permission.SALES_QUOTATION_DISCOUNT_APPROVE, Permission.SALES_ORDER_APPROVE,
+                Permission.PROCUREMENT_READ, Permission.PROCUREMENT_WRITE, Permission.PROCUREMENT_PURCHASE_ORDER_APPROVE,
+                Permission.INVENTORY_READ, Permission.INVENTORY_WRITE, Permission.INVENTORY_STOCK_VIEW, Permission.INVENTORY_STOCK_ADJUST,
+                Permission.INVENTORY_STOCK_ADJUSTMENT_APPROVE, Permission.INVENTORY_STOCK_TRANSFER,
                 Permission.GLASS_ENGINEERING_MANAGE,
-                Permission.PRODUCTION_EXECUTE, Permission.PRODUCTION_ORDER_VIEW, Permission.PRODUCTION_ORDER_CREATE, Permission.PRODUCTION_ORDER_UPDATE,
-                Permission.PROJECTS_MANAGE,
-                Permission.QUALITY_INSPECT, Permission.QUALITY_INSPECTION_CREATE, Permission.QUALITY_INSPECTION_APPROVE,
+                Permission.PRODUCTION_EXECUTE, Permission.PRODUCTION_ORDER_VIEW, Permission.PRODUCTION_ORDER_CREATE, Permission.PRODUCTION_ORDER_UPDATE, Permission.PRODUCTION_JOB_CANCEL,
+                Permission.PROJECTS_MANAGE, Permission.PROJECTS_INSTALLATION_COMPLETE,
+                Permission.QUALITY_INSPECT, Permission.QUALITY_INSPECTION_CREATE, Permission.QUALITY_INSPECTION_APPROVE, Permission.QUALITY_NONCONFORMANCE_CLOSE,
+                Permission.DISPATCH_DELIVERY_CONFIRM,
                 Permission.FINANCE_READ, Permission.REPORTING_VIEW
         );
         map.put(UserRole.MANAGER, managerPerms);
@@ -125,26 +169,44 @@ public class PermissionService {
         // Functional company roles
         map.put(UserRole.SALES_MANAGER, EnumSet.of(
                 Permission.CRM_MANAGE, Permission.CRM_CUSTOMER_VIEW, Permission.CRM_CUSTOMER_CREATE, Permission.CRM_CUSTOMER_UPDATE,
-                Permission.SALES_READ, Permission.SALES_WRITE, Permission.SALES_QUOTATION_VIEW, Permission.SALES_QUOTATION_CREATE, Permission.SALES_QUOTATION_APPROVE,
-                Permission.REPORTING_VIEW
+                Permission.SALES_READ, Permission.SALES_WRITE, Permission.SALES_QUOTATION_VIEW, Permission.SALES_QUOTATION_CREATE,
+                Permission.SALES_QUOTATION_APPROVE, Permission.SALES_QUOTATION_DISCOUNT_APPROVE, Permission.SALES_ORDER_APPROVE,
+                Permission.GLASS_ENGINEERING_MANAGE, Permission.REPORTING_VIEW
         ));
         map.put(UserRole.SALES_EXECUTIVE, EnumSet.of(
                 Permission.CRM_CUSTOMER_VIEW, Permission.CRM_CUSTOMER_CREATE,
                 Permission.SALES_READ, Permission.SALES_WRITE, Permission.SALES_QUOTATION_VIEW, Permission.SALES_QUOTATION_CREATE
         ));
+        EnumSet<Permission> estimationPerms = EnumSet.of(
+                Permission.GLASS_ENGINEERING_MANAGE, Permission.SALES_READ, Permission.SALES_QUOTATION_VIEW, Permission.SALES_QUOTATION_CREATE
+        );
+        map.put(UserRole.ESTIMATOR, estimationPerms);
+        map.put(UserRole.ESTIMATION_ENGINEER, estimationPerms);
+
         map.put(UserRole.PROCUREMENT_MANAGER, EnumSet.of(
-                Permission.PROCUREMENT_READ, Permission.PROCUREMENT_WRITE,
+                Permission.PROCUREMENT_READ, Permission.PROCUREMENT_WRITE, Permission.PROCUREMENT_PURCHASE_ORDER_APPROVE,
                 Permission.INVENTORY_READ, Permission.INVENTORY_STOCK_VIEW, Permission.REPORTING_VIEW
         ));
-        map.put(UserRole.STORE_MANAGER, EnumSet.of(
-                Permission.INVENTORY_READ, Permission.INVENTORY_WRITE,
-                Permission.INVENTORY_STOCK_VIEW, Permission.INVENTORY_STOCK_ADJUST, Permission.INVENTORY_STOCK_TRANSFER,
-                Permission.PROCUREMENT_READ
+        map.put(UserRole.PROCUREMENT_EXECUTIVE, EnumSet.of(
+                Permission.PROCUREMENT_READ, Permission.PROCUREMENT_WRITE, Permission.INVENTORY_READ, Permission.INVENTORY_STOCK_VIEW
         ));
+
+        EnumSet<Permission> warehouseMgrPerms = EnumSet.of(
+                Permission.INVENTORY_READ, Permission.INVENTORY_WRITE,
+                Permission.INVENTORY_STOCK_VIEW, Permission.INVENTORY_STOCK_ADJUST, Permission.INVENTORY_STOCK_ADJUSTMENT_APPROVE,
+                Permission.INVENTORY_STOCK_TRANSFER, Permission.PROCUREMENT_READ, Permission.REPORTING_VIEW
+        );
+        map.put(UserRole.STORE_MANAGER, warehouseMgrPerms);
+        map.put(UserRole.WAREHOUSE_MANAGER, warehouseMgrPerms);
+        map.put(UserRole.WAREHOUSE_OPERATOR, EnumSet.of(
+                Permission.INVENTORY_READ, Permission.INVENTORY_WRITE, Permission.INVENTORY_STOCK_VIEW, Permission.INVENTORY_STOCK_TRANSFER
+        ));
+
         map.put(UserRole.PRODUCTION_MANAGER, EnumSet.of(
                 Permission.GLASS_ENGINEERING_MANAGE, Permission.PROJECTS_MANAGE,
-                Permission.PRODUCTION_EXECUTE, Permission.PRODUCTION_ORDER_VIEW, Permission.PRODUCTION_ORDER_CREATE, Permission.PRODUCTION_ORDER_UPDATE,
-                Permission.INVENTORY_READ, Permission.INVENTORY_STOCK_VIEW, Permission.REPORTING_VIEW
+                Permission.PRODUCTION_EXECUTE, Permission.PRODUCTION_ORDER_VIEW, Permission.PRODUCTION_ORDER_CREATE,
+                Permission.PRODUCTION_ORDER_UPDATE, Permission.PRODUCTION_JOB_CANCEL,
+                Permission.QUALITY_INSPECT, Permission.INVENTORY_READ, Permission.INVENTORY_STOCK_VIEW, Permission.REPORTING_VIEW
         ));
         map.put(UserRole.PRODUCTION_SUPERVISOR, EnumSet.of(
                 Permission.PRODUCTION_EXECUTE, Permission.PRODUCTION_ORDER_VIEW, Permission.PRODUCTION_ORDER_UPDATE,
@@ -155,11 +217,19 @@ public class PermissionService {
                 Permission.PRODUCTION_EXECUTE, Permission.PRODUCTION_ORDER_VIEW
         );
         map.put(UserRole.PRODUCTION_OPERATOR, operatorPerms);
+        map.put(UserRole.MACHINE_OPERATOR, EnumSet.of(Permission.PRODUCTION_EXECUTE, Permission.PRODUCTION_ORDER_VIEW));
         map.put(UserRole.OPERATOR, operatorPerms);
+        EnumSet<Permission> stationOperatorPerms = EnumSet.of(Permission.PRODUCTION_ORDER_VIEW, Permission.PRODUCTION_EXECUTE);
+        map.put(UserRole.CUTTING_OPERATOR, stationOperatorPerms);
+        map.put(UserRole.GRINDING_OPERATOR, stationOperatorPerms);
+        map.put(UserRole.TEMPERING_OPERATOR, stationOperatorPerms);
+        map.put(UserRole.IGU_ASSEMBLY_OPERATOR, stationOperatorPerms);
+        map.put(UserRole.ASSEMBLY_OPERATOR, stationOperatorPerms);
 
         map.put(UserRole.QUALITY_MANAGER, EnumSet.of(
                 Permission.PRODUCTION_ORDER_VIEW, Permission.PRODUCTION_EXECUTE,
-                Permission.QUALITY_INSPECT, Permission.QUALITY_INSPECTION_CREATE, Permission.QUALITY_INSPECTION_APPROVE,
+                Permission.QUALITY_INSPECT, Permission.QUALITY_INSPECTION_CREATE,
+                Permission.QUALITY_INSPECTION_APPROVE, Permission.QUALITY_NONCONFORMANCE_CLOSE,
                 Permission.REPORTING_VIEW
         ));
         EnumSet<Permission> qcPerms = EnumSet.of(
@@ -179,25 +249,51 @@ public class PermissionService {
 
         map.put(UserRole.DISPATCH_MANAGER, EnumSet.of(
                 Permission.SALES_READ, Permission.SALES_WRITE,
-                Permission.INVENTORY_READ, Permission.INVENTORY_STOCK_VIEW, Permission.INVENTORY_STOCK_TRANSFER,
-                Permission.PRODUCTION_ORDER_VIEW, Permission.REPORTING_VIEW
+                Permission.INVENTORY_READ, Permission.INVENTORY_WRITE, Permission.INVENTORY_STOCK_VIEW, Permission.INVENTORY_STOCK_TRANSFER,
+                Permission.DISPATCH_DELIVERY_CONFIRM, Permission.PRODUCTION_ORDER_VIEW, Permission.REPORTING_VIEW
         ));
+        map.put(UserRole.DISPATCH_OPERATOR, EnumSet.of(
+                Permission.INVENTORY_READ, Permission.INVENTORY_WRITE, Permission.INVENTORY_STOCK_VIEW, Permission.DISPATCH_DELIVERY_CONFIRM
+        ));
+
+        map.put(UserRole.PROJECT_MANAGER, EnumSet.of(
+                Permission.PROJECTS_MANAGE, Permission.PROJECTS_INSTALLATION_COMPLETE, Permission.SALES_READ, Permission.REPORTING_VIEW
+        ));
+        map.put(UserRole.SITE_ENGINEER, EnumSet.of(
+                Permission.PROJECTS_MANAGE, Permission.PROJECTS_INSTALLATION_COMPLETE
+        ));
+
         map.put(UserRole.ACCOUNTANT, EnumSet.of(
                 Permission.SALES_READ, Permission.PROCUREMENT_READ, Permission.FINANCE_READ, Permission.REPORTING_VIEW
         ));
         map.put(UserRole.FINANCE_MANAGER, EnumSet.of(
-                Permission.SALES_READ, Permission.PROCUREMENT_READ, Permission.FINANCE_READ,
-                Permission.REPORTING_VIEW, Permission.AUDIT_VIEW
+                Permission.SALES_READ, Permission.PROCUREMENT_READ, Permission.PROCUREMENT_PURCHASE_ORDER_APPROVE,
+                Permission.FINANCE_READ, Permission.FINANCE_INVOICE_APPROVE, Permission.FINANCE_PAYMENT_APPROVE,
+                Permission.FINANCE_JOURNAL_POST, Permission.ACCOUNTING_PERIOD_CLOSE,
+                Permission.REPORTING_VIEW, Permission.REPORTS_FINANCIAL_EXPORT, Permission.AUDIT_VIEW
+        ));
+        map.put(UserRole.FINANCE_VIEWER, EnumSet.of(
+                Permission.FINANCE_READ, Permission.REPORTING_VIEW
+        ));
+        map.put(UserRole.HR_MANAGER, EnumSet.of(
+                Permission.COMPANY_USER_VIEW, Permission.COMPANY_USER_CREATE, Permission.COMPANY_USER_UPDATE,
+                Permission.ORGANIZATION_MANAGE, Permission.REPORTING_VIEW
         ));
         map.put(UserRole.AUDITOR, EnumSet.of(
                 Permission.SALES_READ, Permission.PROCUREMENT_READ, Permission.INVENTORY_READ,
                 Permission.INVENTORY_STOCK_VIEW, Permission.CRM_CUSTOMER_VIEW,
                 Permission.PRODUCTION_ORDER_VIEW, Permission.FINANCE_READ,
-                Permission.REPORTING_VIEW, Permission.AUDIT_VIEW
+                Permission.REPORTING_VIEW, Permission.REPORTS_FINANCIAL_EXPORT, Permission.AUDIT_VIEW
         ));
         map.put(UserRole.VIEWER, EnumSet.of(
                 Permission.CRM_CUSTOMER_VIEW, Permission.SALES_READ, Permission.SALES_QUOTATION_VIEW,
                 Permission.INVENTORY_STOCK_VIEW, Permission.PRODUCTION_ORDER_VIEW, Permission.REPORTING_VIEW
+        ));
+        map.put(UserRole.CUSTOMER, EnumSet.of(
+                Permission.SALES_READ, Permission.SALES_QUOTATION_VIEW, Permission.FINANCE_READ
+        ));
+        map.put(UserRole.SUPPLIER, EnumSet.of(
+                Permission.PROCUREMENT_READ
         ));
 
         return Collections.unmodifiableMap(map);

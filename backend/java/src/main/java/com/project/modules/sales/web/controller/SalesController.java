@@ -121,4 +121,11 @@ public class SalesController {
     public SalesOrderEntity amendSalesOrder(@PathVariable UUID id, @Valid @RequestBody SalesOrderAmendRequest req) {
         return salesService.amendSalesOrder(id, req);
     }
+
+    @PostMapping("/sales-orders/{id}/release-to-production")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("@authz.allow(authentication, 'SALES.WRITE', 'SALES.QUOTATION')")
+    public java.util.Map<String, Object> releaseToProduction(@PathVariable UUID id) {
+        return salesService.releaseToProduction(id);
+    }
 }

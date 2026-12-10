@@ -4,24 +4,24 @@ dev-backend:
 	cd backend/java && ./mvnw spring-boot:run
 
 dev-web:
-	pnpm run dev:web
+	npm run dev:web
 
 dev-mobile:
-	pnpm run dev:mobile
+	npm run dev:mobile
 
 test-backend:
 	cd backend/java && ./mvnw test -B
 
 test-web:
-	pnpm run test:web
+	npm run test:web
 
 test-mobile:
-	pnpm run test:mobile
+	npm run test:mobile
 
 build:
 	cd backend/java && ./mvnw package -DskipTests -B
-	pnpm run build:packages
-	pnpm run build:web
+	npm run build:packages
+	npm run build:web
 
 docker-up:
 	docker compose up --build -d

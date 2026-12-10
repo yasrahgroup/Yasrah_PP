@@ -2,8 +2,8 @@ import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import { useAuth } from '../authentication/auth-context';
 import { usePermissions } from './PermissionContext';
 import { useFeatures } from '../features/FeatureContext';
-import { filterNavigationCategories, type NavCategory } from '../navigation/navigation';
-import { NAVIGATION_CATEGORIES } from '../navigation/navigation';
+import { filterNavigationCategories, NAVIGATION_CATEGORIES, type NavCategory } from '../navigation/navigation';
+import { canAccessPath as checkPathPermission } from './path-permissions';
 
 export interface RBACContextValue {
   userRole: string | null;
@@ -32,26 +32,26 @@ export function RBACProvider({ children }: { children: ReactNode }) {
     userId,
     tenantId,
     isPlatformRole,
+    isPlatformSuperAdmin,
     isLoading,
     hasAnyPermission,
     hasAllPermissions,
     refreshPermissions,
   } = usePermissions();
-  const { features: enabledFeatures } = useFeatures();
+  const { features: enabledFeatures, isFeatureEnabled } = useFeatures();
 
-  const canAccessPath = (_path: string): boolean => {
+  const canAccessPath = (path: string): boolean => {
     if (isLoading) return false;
-    if (isPlatformRole) return true;
-    // Path permission checking is done in navigation filtering
-    return true;
+    return checkPathPermission(path, userRole, user?.username);
   };
 
   const canAccessModule = (moduleKey: string): boolean => {
     if (isLoading) return false;
-    if (isPlatformRole) return true;
-    // Check if user has any permission for this module
+    const normalized = moduleKey.toUpperCase();
+    if (!isFeatureEnabled(normalized)) return false;
+    if (isPlatformSuperAdmin && normalized.startsWith('PLATFORM')) return true;
     for (const perm of userPermissions) {
-      if (perm.startsWith(moduleKey.toUpperCase() + '.')) {
+      if (perm.startsWith(`${normalized}.`) || perm.startsWith(`${normalized}:`)) {
         return true;
       }
     }
@@ -73,20 +73,25 @@ export function RBACProvider({ children }: { children: ReactNode }) {
     features: enabledFeatures,
     filteredNavigation,
     hasPermission: (permissionCode) => {
-      if (!permissionCode) return false;
-      if (isLoading) return false;
-      if (isPlatformRole) return true;
+      if (!permissionCode || isLoading) return false;
       const codes = Array.isArray(permissionCode) ? permissionCode : [permissionCode];
+      if (isPlatformSuperAdmin && codes.every((c) => c.toUpperCase().startsWith('PLATFORM.'))) {
+        return true;
+      }
       return hasAllPermissions(codes);
     },
     hasAnyPermission: (permissionCodes) => {
-      if (isLoading) return false;
-      if (isPlatformRole) return true;
+      if (isLoading || permissionCodes.length === 0) return false;
+      if (isPlatformSuperAdmin && permissionCodes.every((c) => c.toUpperCase().startsWith('PLATFORM.'))) {
+        return true;
+      }
       return hasAnyPermission(permissionCodes);
     },
     hasAllPermissions: (permissionCodes) => {
-      if (isLoading) return false;
-      if (isPlatformRole) return true;
+      if (isLoading || permissionCodes.length === 0) return false;
+      if (isPlatformSuperAdmin && permissionCodes.every((c) => c.toUpperCase().startsWith('PLATFORM.'))) {
+        return true;
+      }
       return hasAllPermissions(permissionCodes);
     },
     canAccessPath,

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Users, UserPlus, PhoneCall, MessageSquare, FileText, CheckCircle2, ArrowRight } from 'lucide-react';
 import { crmApi } from '../../../shared/api/endpoints';
@@ -178,7 +179,12 @@ export function CrmPage() {
                             Convert <ArrowRight className="w-3 h-3" />
                           </button>
                         ) : (
-                          <span className="badge-success">Converted</span>
+                          <div className="flex items-center gap-1.5">
+                            <span className="badge-success">Converted</span>
+                            <Link to={`/sales?tab=quotations&customerId=${l.convertedCustomerId}`} className="btn-secondary text-xs py-1 px-2">
+                              Quote <ArrowRight className="w-3 h-3" />
+                            </Link>
+                          </div>
                         )}
                       </td>
                     </tr>
@@ -227,7 +233,15 @@ export function CrmPage() {
                       Code: {customerHistory.customer.code || '—'} · TRN: {customerHistory.customer.trnNumber || '—'} · Payment Terms: {customerHistory.customer.paymentTermsDays} days
                     </p>
                   </div>
-                  <span className="badge-info">{customerHistory.customer.classification}</span>
+                  <div className="flex items-center gap-2">
+                    <Link to={`/sales?tab=quotations&customerId=${customerHistory.customer.id}`} className="btn-primary text-xs py-1.5 px-2.5">
+                      New Quotation <ArrowRight className="w-3 h-3" />
+                    </Link>
+                    <Link to="/estimation" className="btn-secondary text-xs py-1.5 px-2.5">
+                      Estimate
+                    </Link>
+                    <span className="badge-info">{customerHistory.customer.classification}</span>
+                  </div>
                 </div>
 
                 <div>
@@ -290,12 +304,25 @@ export function CrmPage() {
             <h2 className="text-base font-semibold mb-3">CRM Enquiries ({enquiries.length})</h2>
             <div className="table-container">
               <table className="table">
-                <thead><tr><th>Enquiry #</th><th>Subject</th><th>Priority</th><th>Status</th></tr></thead>
+                <thead><tr><th>Enquiry #</th><th>Subject</th><th>Priority</th><th>Status</th><th>Next Step</th></tr></thead>
                 <tbody>
                   {enquiries.map((e: any) => (
-                    <tr key={e.id}><td className="font-mono text-xs">{e.enquiryNo}</td><td>{e.subject}</td><td><span className="badge-neutral">{e.priority}</span></td><td><span className="badge-info">{e.status}</span></td></tr>
+                    <tr key={e.id}>
+                      <td className="font-mono text-xs">{e.enquiryNo}</td>
+                      <td>{e.subject}</td>
+                      <td><span className="badge-neutral">{e.priority}</span></td>
+                      <td><span className="badge-info">{e.status}</span></td>
+                      <td>
+                        <Link
+                          to={e.customerId ? `/sales?tab=quotations&customerId=${e.customerId}` : '/sales?tab=quotations'}
+                          className="btn-secondary text-xs py-1 px-2"
+                        >
+                          Quote <ArrowRight className="w-3 h-3" />
+                        </Link>
+                      </td>
+                    </tr>
                   ))}
-                  {enquiries.length === 0 && <tr><td colSpan={4} className="text-center text-[var(--color-text-muted)] py-6">No enquiries yet.</td></tr>}
+                  {enquiries.length === 0 && <tr><td colSpan={5} className="text-center text-[var(--color-text-muted)] py-6">No enquiries yet.</td></tr>}
                 </tbody>
               </table>
             </div>

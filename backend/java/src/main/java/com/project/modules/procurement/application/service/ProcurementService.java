@@ -252,6 +252,10 @@ public class ProcurementService implements ProcurementFacade {
         ensureFeatureEnabled();
         requirePermission(principal, Permission.PROCUREMENT_WRITE);
         PurchaseRequisitionEntity pr = getTenantRequisition(id);
+        if (pr.getRequestedBy() != null && pr.getRequestedBy().equals(principal.getId())) {
+            throw new org.springframework.security.access.AccessDeniedException(
+                    "Segregation of Duties violation: requisitioner cannot approve their own purchase requisition");
+        }
         prDomainService.approve(pr, principal.getId());
         PurchaseRequisitionEntity saved = requisitionRepository.save(pr);
         auditService.recordEvent(
@@ -482,6 +486,10 @@ public class ProcurementService implements ProcurementFacade {
         ensureFeatureEnabled();
         requirePermission(principal, Permission.PROCUREMENT_WRITE);
         PurchaseOrderEntity po = getTenantPo(purchaseOrderId);
+        if (po.getCreatedBy() != null && po.getCreatedBy().equals(principal.getId())) {
+            throw new org.springframework.security.access.AccessDeniedException(
+                    "Segregation of Duties violation: purchase order creator cannot approve their own purchase order");
+        }
         poDomainService.approve(po, principal.getId());
         PurchaseOrderEntity saved = purchaseOrderRepository.save(po);
 

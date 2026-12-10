@@ -21,6 +21,15 @@ export interface PlacedPart extends CuttingPart {
   rotated: boolean;
 }
 
+export interface RemnantCandidate {
+  sheetIndex: number;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  areaM2: number;
+}
+
 export interface OptimizedSheet {
   sheetIndex?: number;
   stockName?: string;
@@ -29,6 +38,7 @@ export interface OptimizedSheet {
   trimMargin?: number;
   kerf?: number;
   placements: PlacedPart[];
+  remnants?: RemnantCandidate[];
   usedArea: number;
   grossArea?: number;
   netArea?: number;
@@ -40,6 +50,7 @@ export interface OptimizedSheet {
 export interface CuttingPlan {
   sheets: OptimizedSheet[];
   unplaced: CuttingPart[];
+  usableRemnants?: RemnantCandidate[];
   totalParts: number;
   placedParts: number;
   utilization: number;
@@ -228,14 +239,37 @@ export function optimizeCutting(parts: CuttingPart[], sheet: SheetSize): Cutting
       break;
     }
 
+    // Extract non-overlapping usable offcuts (>= 300mm x 300mm) by greedily selecting largest area free rectangles
+    const MIN_REMNANT_DIM_MM = 300;
+    const sheetIndex = sheets.length + 1;
+    const sheetRemnants: RemnantCandidate[] = [];
+    let remnantPool: FreeRect[] = [...free];
+    while (remnantPool.length > 0) {
+      remnantPool.sort((a, b) => b.width * b.height - a.width * a.height);
+      const largest = remnantPool[0];
+      if (!largest || largest.width < MIN_REMNANT_DIM_MM || largest.height < MIN_REMNANT_DIM_MM) {
+        break;
+      }
+      sheetRemnants.push({
+        sheetIndex,
+        x: Math.round(largest.x),
+        y: Math.round(largest.y),
+        width: Math.floor(largest.width),
+        height: Math.floor(largest.height),
+        areaM2: Number(((largest.width * largest.height) / 1_000_000).toFixed(4)),
+      });
+      remnantPool = splitFreeRectangles(remnantPool.slice(1), largest);
+    }
+
     sheets.push({
-      sheetIndex: sheets.length + 1,
+      sheetIndex,
       stockName: sheet.name,
       sheetWidth: sheet.width,
       sheetHeight: sheet.height,
       trimMargin,
       kerf,
       placements,
+      remnants: sheetRemnants,
       usedArea,
       grossArea,
       netArea,
@@ -248,10 +282,12 @@ export function optimizeCutting(parts: CuttingPart[], sheet: SheetSize): Cutting
   const placedParts = sheets.reduce((sum, item) => sum + item.placements.length, 0);
   const totalGross = sheets.length * grossArea;
   const totalUsed = sheets.reduce((sum, item) => sum + item.usedArea, 0);
+  const usableRemnants = sheets.flatMap((item) => item.remnants || []);
 
   return {
     sheets,
     unplaced,
+    usableRemnants,
     totalParts,
     placedParts,
     utilization: totalGross > 0 ? totalUsed / totalGross : 0,
