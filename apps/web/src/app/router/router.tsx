@@ -24,6 +24,7 @@ import { StockAdjustmentsPage } from '../../modules/inventory/pages/StockAdjustm
 import { StockTransfersPage } from '../../modules/inventory/pages/StockTransfersPage';
 import { StockValuationPage } from '../../modules/inventory/pages/StockValuationPage';
 import { WarehouseRacksPage } from '../../modules/inventory/pages/WarehouseRacksPage';
+import { GlassRemnantsPage } from '../../modules/inventory/pages/GlassRemnantsPage';
 import { MaintenancePage } from '../../modules/production/pages/MaintenancePage';
 import { MasterDataPage } from '../../modules/organization/pages/MasterDataPage';
 import { ReportsPage } from '../../modules/reporting/pages/ReportsPage';
@@ -44,11 +45,11 @@ import RealTimeDashboard from '../../modules/glass3dstudio/pages/RealTimeDashboa
 import RealTimeStructuralDemo from '../../modules/glass3dstudio/pages/RealTimeStructuralDemo';
 import { useAuth } from '../../platform/authentication/auth-context';
 import { AuthGuard, PlatformAdminGuard, PermissionRouteGuard } from './guards';
+import { isPlatformRoleName } from '../../platform/authorization/permissions';
 
 function RootIndexRedirect() {
   const { user } = useAuth();
-  const role = user?.role?.toUpperCase() ?? '';
-  if (['PLATFORM_SUPER_ADMIN', 'PLATFORM_ADMIN', 'PLATFORM_SUPPORT', 'PLATFORM_SUPPORT_ADMIN'].includes(role)) {
+  if (isPlatformRoleName(user?.role)) {
     return <Navigate to="/platform-admin" replace />;
   }
   return <PermissionRouteGuard path="/dashboard"><DashboardPage /></PermissionRouteGuard>;
@@ -64,52 +65,54 @@ const router = createBrowserRouter(
           <Route path="dashboard" element={<PermissionRouteGuard path="/dashboard"><DashboardPage /></PermissionRouteGuard>} />
 
           {/* Sales & Customers */}
-          <Route path="crm" element={<PermissionRouteGuard path="/crm"><CrmPage /></PermissionRouteGuard>} />
-          <Route path="customers" element={<PermissionRouteGuard path="/customers"><CrmPage /></PermissionRouteGuard>} />
-          <Route path="sales" element={<PermissionRouteGuard path="/sales"><SalesManagementPage /></PermissionRouteGuard>} />
-          <Route path="quotations" element={<PermissionRouteGuard path="/quotations"><SalesManagementPage /></PermissionRouteGuard>} />
-          <Route path="sales-orders" element={<PermissionRouteGuard path="/sales-orders"><SalesManagementPage /></PermissionRouteGuard>} />
+          <Route path="crm" element={<PermissionRouteGuard path="/crm" featureKey="CRM"><CrmPage /></PermissionRouteGuard>} />
+          <Route path="customers" element={<PermissionRouteGuard path="/customers" featureKey="CRM"><CrmPage /></PermissionRouteGuard>} />
+          <Route path="sales" element={<PermissionRouteGuard path="/sales" featureKey="SALES"><SalesManagementPage /></PermissionRouteGuard>} />
+          <Route path="quotations" element={<PermissionRouteGuard path="/quotations" featureKey="SALES"><SalesManagementPage /></PermissionRouteGuard>} />
+          <Route path="sales-orders" element={<PermissionRouteGuard path="/sales-orders" featureKey="SALES"><SalesManagementPage /></PermissionRouteGuard>} />
           <Route path="site-surveys" element={<PermissionRouteGuard path="/site-surveys" featureKey="SITE_SURVEY"><SiteSurveyPage /></PermissionRouteGuard>} />
-          <Route path="estimations" element={<PermissionRouteGuard path="/estimations"><EstimationPage /></PermissionRouteGuard>} />
+          <Route path="estimations" element={<PermissionRouteGuard path="/estimations" featureKey="ESTIMATION"><EstimationPage /></PermissionRouteGuard>} />
 
           {/* Manufacturing Lifecycle */}
-          <Route path="orders" element={<PermissionRouteGuard path="/orders"><OrdersPage /></PermissionRouteGuard>} />
-          <Route path="job-cards" element={<PermissionRouteGuard path="/job-cards"><JobCardListPage /></PermissionRouteGuard>} />
-          <Route path="job-cards/:id" element={<PermissionRouteGuard path="/job-cards"><JobCardPage /></PermissionRouteGuard>} />
-          <Route path="scan" element={<PermissionRouteGuard path="/scan"><ScanPage /></PermissionRouteGuard>} />
-          <Route path="work-centers" element={<PermissionRouteGuard path="/work-centers"><ScanPage /></PermissionRouteGuard>} />
-          <Route path="work-centers/downtime" element={<PermissionRouteGuard path="/work-centers/downtime"><WorkCenterDowntimePage /></PermissionRouteGuard>} />
-          <Route path="shift-handovers" element={<PermissionRouteGuard path="/shift-handovers"><ShiftHandoverPage /></PermissionRouteGuard>} />
-          <Route path="cutting-optimization" element={<PermissionRouteGuard path="/cutting-optimization"><CuttingOptimizationPage /></PermissionRouteGuard>} />
-          <Route path="planning" element={<PermissionRouteGuard path="/planning"><ProductionPlanningPage /></PermissionRouteGuard>} />
-          <Route path="machines" element={<PermissionRouteGuard path="/machines"><ProductionPlanningPage /></PermissionRouteGuard>} />
-          <Route path="bom" element={<PermissionRouteGuard path="/bom"><InventoryPage defaultTab="glass-stock" /></PermissionRouteGuard>} />
-          <Route path="routings" element={<PermissionRouteGuard path="/routings"><WipTrackingPage /></PermissionRouteGuard>} />
-          <Route path="materials" element={<PermissionRouteGuard path="/materials"><MaterialIssuePage /></PermissionRouteGuard>} />
-          <Route path="wip" element={<PermissionRouteGuard path="/wip"><WipTrackingPage /></PermissionRouteGuard>} />
-          <Route path="production-reports" element={<PermissionRouteGuard path="/production-reports"><DashboardPage /></PermissionRouteGuard>} />
+          <Route path="orders" element={<PermissionRouteGuard path="/orders" featureKey="PRODUCTION"><OrdersPage /></PermissionRouteGuard>} />
+          <Route path="job-cards" element={<PermissionRouteGuard path="/job-cards" featureKey="PRODUCTION"><JobCardListPage /></PermissionRouteGuard>} />
+          <Route path="job-cards/:id" element={<PermissionRouteGuard path="/job-cards" featureKey="PRODUCTION"><JobCardPage /></PermissionRouteGuard>} />
+          <Route path="scan" element={<PermissionRouteGuard path="/scan" featureKey="PRODUCTION"><ScanPage /></PermissionRouteGuard>} />
+          <Route path="work-centers" element={<PermissionRouteGuard path="/work-centers" featureKey="PRODUCTION"><ScanPage /></PermissionRouteGuard>} />
+          <Route path="work-centers/downtime" element={<PermissionRouteGuard path="/work-centers/downtime" featureKey="PRODUCTION"><WorkCenterDowntimePage /></PermissionRouteGuard>} />
+          <Route path="shift-handovers" element={<PermissionRouteGuard path="/shift-handovers" featureKey="PRODUCTION"><ShiftHandoverPage /></PermissionRouteGuard>} />
+          <Route path="cutting-optimization" element={<PermissionRouteGuard path="/cutting-optimization" featureKey="PRODUCTION"><CuttingOptimizationPage /></PermissionRouteGuard>} />
+          <Route path="planning" element={<PermissionRouteGuard path="/planning" featureKey="PRODUCTION"><ProductionPlanningPage /></PermissionRouteGuard>} />
+          <Route path="machines" element={<PermissionRouteGuard path="/machines" featureKey="PRODUCTION"><ProductionPlanningPage /></PermissionRouteGuard>} />
+          <Route path="workflow" element={<PermissionRouteGuard path="/workflow" featureKey="PRODUCTION"><ProductionWorkflowPage /></PermissionRouteGuard>} />
+          <Route path="bom" element={<PermissionRouteGuard path="/bom" featureKey="INVENTORY"><InventoryPage defaultTab="glass-stock" /></PermissionRouteGuard>} />
+          <Route path="routings" element={<PermissionRouteGuard path="/routings" featureKey="INVENTORY"><WipTrackingPage /></PermissionRouteGuard>} />
+          <Route path="materials" element={<PermissionRouteGuard path="/materials" featureKey="INVENTORY"><MaterialIssuePage /></PermissionRouteGuard>} />
+          <Route path="wip" element={<PermissionRouteGuard path="/wip" featureKey="PRODUCTION"><WipTrackingPage /></PermissionRouteGuard>} />
+          <Route path="production-reports" element={<PermissionRouteGuard path="/production-reports" featureKey="REPORTS"><DashboardPage /></PermissionRouteGuard>} />
 
           {/* Supporting ERP Modules */}
-          <Route path="inventory" element={<PermissionRouteGuard path="/inventory"><InventoryPage /></PermissionRouteGuard>} />
-          <Route path="inventory/transfers" element={<PermissionRouteGuard path="/inventory/transfers"><StockTransfersPage /></PermissionRouteGuard>} />
-          <Route path="inventory/adjustments" element={<PermissionRouteGuard path="/inventory/adjustments"><StockAdjustmentsPage /></PermissionRouteGuard>} />
-          <Route path="inventory/scrap" element={<PermissionRouteGuard path="/inventory/scrap"><ScrapBreakagePage /></PermissionRouteGuard>} />
-          <Route path="inventory/valuation" element={<PermissionRouteGuard path="/inventory/valuation"><StockValuationPage /></PermissionRouteGuard>} />
-          <Route path="inventory/racks" element={<PermissionRouteGuard path="/inventory/racks"><WarehouseRacksPage /></PermissionRouteGuard>} />
-          <Route path="dispatch" element={<PermissionRouteGuard path="/dispatch"><DispatchPage /></PermissionRouteGuard>} />
-          <Route path="qc" element={<PermissionRouteGuard path="/qc"><QCPage /></PermissionRouteGuard>} />
-          <Route path="quality-control" element={<PermissionRouteGuard path="/quality-control"><QCPage /></PermissionRouteGuard>} />
+          <Route path="inventory" element={<PermissionRouteGuard path="/inventory" featureKey="INVENTORY"><InventoryPage /></PermissionRouteGuard>} />
+          <Route path="inventory/transfers" element={<PermissionRouteGuard path="/inventory/transfers" featureKey="INVENTORY"><StockTransfersPage /></PermissionRouteGuard>} />
+          <Route path="inventory/adjustments" element={<PermissionRouteGuard path="/inventory/adjustments" featureKey="INVENTORY"><StockAdjustmentsPage /></PermissionRouteGuard>} />
+          <Route path="inventory/scrap" element={<PermissionRouteGuard path="/inventory/scrap" featureKey="INVENTORY"><ScrapBreakagePage /></PermissionRouteGuard>} />
+          <Route path="inventory/valuation" element={<PermissionRouteGuard path="/inventory/valuation" featureKey="INVENTORY"><StockValuationPage /></PermissionRouteGuard>} />
+          <Route path="inventory/racks" element={<PermissionRouteGuard path="/inventory/racks" featureKey="INVENTORY"><WarehouseRacksPage /></PermissionRouteGuard>} />
+          <Route path="inventory/remnants" element={<PermissionRouteGuard path="/inventory/remnants" featureKey="INVENTORY"><GlassRemnantsPage /></PermissionRouteGuard>} />
+          <Route path="dispatch" element={<PermissionRouteGuard path="/dispatch" featureKey="INVENTORY"><DispatchPage /></PermissionRouteGuard>} />
+          <Route path="qc" element={<PermissionRouteGuard path="/qc" featureKey="QUALITY"><QCPage /></PermissionRouteGuard>} />
+          <Route path="quality-control" element={<PermissionRouteGuard path="/quality-control" featureKey="QUALITY"><QCPage /></PermissionRouteGuard>} />
           {procurementRoutes}
-          <Route path="maintenance" element={<PermissionRouteGuard path="/maintenance"><MaintenancePage /></PermissionRouteGuard>} />
-          <Route path="reports" element={<PermissionRouteGuard path="/reports"><ReportsPage /></PermissionRouteGuard>} />
-          <Route path="master-data" element={<PermissionRouteGuard path="/master-data"><MasterDataPage /></PermissionRouteGuard>} />
-          <Route path="settings" element={<PermissionRouteGuard path="/settings"><SettingsPage /></PermissionRouteGuard>} />
+          <Route path="maintenance" element={<PermissionRouteGuard path="/maintenance" featureKey="PRODUCTION"><MaintenancePage /></PermissionRouteGuard>} />
+          <Route path="reports" element={<PermissionRouteGuard path="/reports" featureKey="REPORTS"><ReportsPage /></PermissionRouteGuard>} />
+          <Route path="master-data" element={<PermissionRouteGuard path="/master-data" featureKey="ORGANIZATION"><MasterDataPage /></PermissionRouteGuard>} />
+          <Route path="settings" element={<PermissionRouteGuard path="/settings" featureKey="ORGANIZATION"><SettingsPage /></PermissionRouteGuard>} />
           <Route path="notifications" element={<PermissionRouteGuard path="/notifications"><NotificationsPage /></PermissionRouteGuard>} />
 
           <Route path="packing" element={<PermissionRouteGuard path="/packing" featureKey="PACKING.RACK_MANAGEMENT"><PackingPage /></PermissionRouteGuard>} />
-          <Route path="projects" element={<PermissionRouteGuard path="/projects"><ProjectsPage /></PermissionRouteGuard>} />
-          <Route path="finance" element={<PermissionRouteGuard path="/finance"><FinancePage /></PermissionRouteGuard>} />
-          <Route path="audit" element={<PermissionRouteGuard path="/audit"><AuditPage /></PermissionRouteGuard>} />
+          <Route path="projects" element={<PermissionRouteGuard path="/projects" featureKey="PROJECTS"><ProjectsPage /></PermissionRouteGuard>} />
+          <Route path="finance" element={<PermissionRouteGuard path="/finance" featureKey="FINANCE"><FinancePage /></PermissionRouteGuard>} />
+          <Route path="audit" element={<PermissionRouteGuard path="/audit" featureKey="REPORTS"><AuditPage /></PermissionRouteGuard>} />
           <Route path="platform-admin" element={<PlatformAdminGuard><PlatformAdminPage /></PlatformAdminGuard>} />
 
           {/* Glass 3D Studio */}

@@ -1,4 +1,4 @@
-import { hasModulePermission, type ModulePermission } from './permissions';
+import { hasModulePermission, isPlatformRoleName, resolveUserEffectiveRole, type ModulePermission } from './permissions';
 
 /**
  * Maps navigation paths to required permissions for RBAC enforcement.
@@ -57,6 +57,7 @@ export const PATH_PERMISSIONS: Record<string, ModulePermission> = {
   '/inventory/scrap': 'inventory:write',
   '/inventory/valuation': 'inventory:read',
   '/inventory/racks': 'inventory:read',
+  '/inventory/remnants': 'inventory:read',
   '/dispatch': 'inventory:write',
   '/materials': 'inventory:write',
   '/bom': 'inventory:read',
@@ -82,6 +83,18 @@ export const PATH_PERMISSIONS: Record<string, ModulePermission> = {
   '/projects': 'projects:manage',
   '/finance': 'finance:read',
   '/audit': 'reporting:view',
+};
+
+const PLATFORM_TAB_ROLES: Record<string, string[]> = {
+  companies: ['PLATFORM_SUPER_ADMIN', 'PLATFORM_ADMIN', 'PLATFORM_SUPPORT', 'PLATFORM_SUPPORT_ADMIN', 'PLATFORM_FINANCE_ADMIN'],
+  onboarding: ['PLATFORM_SUPER_ADMIN', 'PLATFORM_ADMIN'],
+  features: ['PLATFORM_SUPER_ADMIN', 'PLATFORM_ADMIN'],
+  registry: ['PLATFORM_SUPER_ADMIN', 'PLATFORM_ADMIN', 'PLATFORM_SUPPORT', 'PLATFORM_SUPPORT_ADMIN'],
+  users: ['PLATFORM_SUPER_ADMIN', 'PLATFORM_ADMIN', 'PLATFORM_SUPPORT', 'PLATFORM_SUPPORT_ADMIN'],
+  roles: ['PLATFORM_SUPER_ADMIN', 'PLATFORM_ADMIN'],
+  audit: ['PLATFORM_SUPER_ADMIN', 'PLATFORM_ADMIN', 'PLATFORM_SUPPORT', 'PLATFORM_SUPPORT_ADMIN', 'PLATFORM_AUDITOR'],
+  health: ['PLATFORM_SUPER_ADMIN', 'PLATFORM_ADMIN', 'PLATFORM_SUPPORT', 'PLATFORM_SUPPORT_ADMIN'],
+  billing: ['PLATFORM_SUPER_ADMIN', 'PLATFORM_ADMIN', 'PLATFORM_FINANCE_ADMIN'],
 };
 
 /**
@@ -125,11 +138,24 @@ export function canAccessPath(
     return effective ?? hasModulePermission(role, permission, username);
   };
   const [cleanPath, search] = path.split('?');
+  const effective = resolveUserEffectiveRole(role, username);
+  if (!effective) return false;
 
   // Platform administration paths
   if (cleanPath.startsWith('/platform-admin')) {
-    const normalized = (role ?? '').toUpperCase();
-    return ['PLATFORM_SUPER_ADMIN', 'PLATFORM_ADMIN', 'PLATFORM_SUPPORT', 'PLATFORM_SUPPORT_ADMIN'].includes(normalized);
+    if (!isPlatformRoleName(effective)) return false;
+    if (search) {
+      const tab = new URLSearchParams(search).get('tab');
+      if (tab && PLATFORM_TAB_ROLES[tab]) {
+        return PLATFORM_TAB_ROLES[tab].includes(effective);
+      }
+    }
+    return true;
+  }
+
+  // Platform roles are strictly segregated from tenant business pages unless explicit cross-tenant context is granted server-side
+  if (isPlatformRoleName(effective)) {
+    return false;
   }
 
   // Bare /scan endpoint: Allow plant managers OR station operators with at least one station permission
@@ -156,9 +182,19 @@ export function canAccessPath(
 
   // Production tracking and completed job cards: allow packing operators
   if (cleanPath === '/wip' || cleanPath === '/audit') {
-    const effective = (role ?? '').toUpperCase();
     if (['PACKING_OPERATOR', 'PACKING'].includes(effective)) {
       return true;
+    }
+  }
+
+  // Settings tabs: restrict user/role administration strictly to authorized tenant admin roles
+  if (cleanPath === '/settings' && search) {
+    const tab = new URLSearchParams(search).get('tab');
+    if (tab === 'roles') {
+      return ['ADMIN', 'MANAGER', 'COMPANY_OWNER', 'COMPANY_SUPER_ADMIN', 'COMPANY_ADMIN'].includes(effective);
+    }
+    if (tab === 'users') {
+      return ['ADMIN', 'MANAGER', 'COMPANY_OWNER', 'COMPANY_SUPER_ADMIN', 'COMPANY_ADMIN', 'HR_MANAGER', 'DEPARTMENT_MANAGER'].includes(effective);
     }
   }
 

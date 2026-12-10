@@ -12,6 +12,7 @@ import {
 import { notificationsApi, ordersApi } from '../api/endpoints';
 import { useFeatures } from '../../platform/features/FeatureContext';
 import { usePermissions } from '../../platform/authorization/PermissionContext';
+import { canAccessPath } from '../../platform/authorization/path-permissions';
 
 interface TopbarProps {
   user: { full_name: string; role: string; username?: string | null } | null;
@@ -23,14 +24,43 @@ interface TopbarProps {
 const ROLE_LABELS: Record<string, string> = {
   ADMIN: 'Admin',
   MANAGER: 'Manager',
+  COMPANY_OWNER: 'Company Owner',
+  COMPANY_ADMIN: 'Company Admin',
+  GENERAL_MANAGER: 'General Manager',
+  OPERATIONS_MANAGER: 'Operations Manager',
+  PRODUCTION_MANAGER: 'Production Manager',
+  PRODUCTION_SUPERVISOR: 'Production Supervisor',
   OPERATOR: 'Operator',
+  MACHINE_OPERATOR: 'Machine Operator',
   QC: 'Quality Control',
+  QC_INSPECTOR: 'Quality Inspector',
+  QUALITY_MANAGER: 'Quality Manager',
   PACKING: 'Packing',
+  PACKING_OPERATOR: 'Packing Operator',
+  WAREHOUSE_MANAGER: 'Warehouse Manager',
+  WAREHOUSE_OPERATOR: 'Warehouse Operator',
+  DISPATCH_MANAGER: 'Dispatch Manager',
+  DISPATCH_OPERATOR: 'Dispatch Operator',
+  SALES_MANAGER: 'Sales Manager',
+  SALES_EXECUTIVE: 'Sales Executive',
+  ESTIMATION_ENGINEER: 'Estimation Engineer',
+  PROCUREMENT_MANAGER: 'Procurement Manager',
+  PROCUREMENT_EXECUTIVE: 'Procurement Executive',
+  PROJECT_MANAGER: 'Project Manager',
+  SITE_ENGINEER: 'Site Engineer',
+  FINANCE_MANAGER: 'Finance Manager',
+  ACCOUNTANT: 'Accountant',
+  FINANCE_VIEWER: 'Finance Viewer',
+  HR_MANAGER: 'HR Manager',
   AUDITOR: 'Auditor',
+  CUSTOMER: 'Customer',
+  SUPPLIER: 'Supplier',
   PLATFORM_SUPER_ADMIN: 'Platform Super Admin',
   PLATFORM_ADMIN: 'Platform Admin',
   PLATFORM_SUPPORT: 'Platform Support',
   PLATFORM_SUPPORT_ADMIN: 'Platform Support Admin',
+  PLATFORM_FINANCE_ADMIN: 'Platform Finance Admin',
+  PLATFORM_AUDITOR: 'Platform Auditor',
 };
 
 export function Topbar({ user, onLogout, onOpenMobileMenu, mobileMenuOpen = false }: TopbarProps) {
@@ -71,19 +101,26 @@ export function Topbar({ user, onLogout, onOpenMobileMenu, mobileMenuOpen = fals
   const unreadCount = notificationsData?.unread_count ?? 0;
   const notifications = notificationsData?.items ?? [];
 
-  // Global search results: matching nav items + matching orders
+  // Global search results: matching nav items + matching orders (only for roles authorized to view orders)
   const trimmedQuery = searchQuery.trim();
+  const { features: enabledFeatures } = useFeatures();
+  const canSearchOrders = useMemo(
+    () =>
+      Boolean(user) &&
+      canAccessPath('/orders', user?.role, user?.username) &&
+      enabledFeatures.PRODUCTION !== false,
+    [user, enabledFeatures]
+  );
+
   const { data: orderSearchData } = useQuery({
-    queryKey: ['topbar-order-search', trimmedQuery],
+    queryKey: ['topbar-order-search', trimmedQuery, user?.role],
     queryFn: () => ordersApi.list({ search: trimmedQuery, page: 1, page_size: 5 }),
-    enabled: trimmedQuery.length >= 2 && searchOpen,
+    enabled: canSearchOrders && trimmedQuery.length >= 2 && searchOpen,
     staleTime: 15_000,
     retry: false,
   });
 
-  const { features: enabledFeatures } = useFeatures();
   const { checkModulePermission } = usePermissions();
-
   const searchResults = useMemo(() => {
     if (!trimmedQuery) return [];
     const items: Array<{ id: string; label: string; sublabel: string; path: string }> = [];
@@ -116,7 +153,7 @@ export function Topbar({ user, onLogout, onOpenMobileMenu, mobileMenuOpen = fals
       }
     }
 
-    const orders = orderSearchData?.items ?? [];
+    const orders = canSearchOrders ? (orderSearchData?.items ?? []) : [];
     for (const order of orders) {
       items.push({
         id: `order-${order.id}`,
@@ -127,7 +164,7 @@ export function Topbar({ user, onLogout, onOpenMobileMenu, mobileMenuOpen = fals
     }
 
     return items.slice(0, 10);
-  }, [trimmedQuery, user?.role, orderSearchData, checkModulePermission]);
+  }, [trimmedQuery, user?.role, user?.username, enabledFeatures, canSearchOrders, orderSearchData, checkModulePermission]);
 
   useEffect(() => {
     setSelectedSearchIdx(0);

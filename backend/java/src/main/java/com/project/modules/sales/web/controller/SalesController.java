@@ -127,4 +127,11 @@ public class SalesController {
     ) {
         return salesService.recalculateImpact(id, req);
     }
+
+    @PostMapping("/sales-orders/{id}/release-to-production")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("@authz.allow(authentication, 'SALES.WRITE', 'SALES.QUOTATION')")
+    public java.util.Map<String, Object> releaseToProduction(@PathVariable UUID id) {
+        return salesService.releaseToProduction(id);
+    }
 }

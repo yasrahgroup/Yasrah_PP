@@ -2,11 +2,13 @@ import { defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 import path from 'path'
 import { fileURLToPath } from 'url'
+import { mockApiPlugin } from './vite.mock-api'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
+const backendProxyUrl = process.env.BACKEND_PROXY_URL
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), ...(backendProxyUrl ? [] : [mockApiPlugin()])],
   resolve: {
     alias: [
       { find: '@', replacement: path.resolve(__dirname, 'src').replace(/\\/g, '/') },
@@ -17,12 +19,16 @@ export default defineConfig({
     port: 3000,
     host: '0.0.0.0',
     allowedHosts: true,
-    proxy: {
-      '/api': {
-        target: 'http://localhost:8080',
-        changeOrigin: true,
-      },
-    },
+    ...(backendProxyUrl
+      ? {
+          proxy: {
+            '/api': {
+              target: backendProxyUrl,
+              changeOrigin: true,
+            },
+          },
+        }
+      : {}),
   },
   test: {
     globals: true,

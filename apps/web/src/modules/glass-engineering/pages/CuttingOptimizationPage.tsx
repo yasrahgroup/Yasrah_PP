@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Boxes, Plus, RotateCw, Save, Scissors, Trash2 } from 'lucide-react';
-import { cuttingPatternsApi, type CuttingPattern } from '../../../shared/api/endpoints';
+import { Link } from 'react-router-dom';
+import { Boxes, Plus, Recycle, RotateCw, Save, Scissors, Trash2 } from 'lucide-react';
+import { cuttingPatternsApi, glassRemnantsApi, type CuttingPattern } from '../../../shared/api/endpoints';
 import { Button } from '../../../shared/components/ui/Button';
 import { useAppToast } from '../../../App';
 import { getApiErrorMessage } from '../../../shared/utilities/errors';
@@ -90,6 +91,38 @@ export function CuttingOptimizationPage() {
     },
     onError: (error: unknown) =>
       toast.error('Could not save pattern', getApiErrorMessage(error, 'Pattern catalog is unavailable.')),
+  });
+
+  const registerRemnantsMutation = useMutation({
+    mutationFn: () => {
+      const candidates = plan.usableRemnants || [];
+      if (candidates.length === 0) {
+        throw new Error('No usable remnants (>= 300 × 300 mm) extracted from this layout.');
+      }
+      return glassRemnantsApi.batchFromCutting({
+        glassType: glassSpec.trim() || `${sheet.thickness} mm float glass`,
+        thicknessMm: sheet.thickness,
+        rackCode: 'REM-R1',
+        location: 'REMNANT-ZONE',
+        autoRegister: true,
+        offcuts: candidates.map((rem) => ({
+          widthMm: rem.width,
+          heightMm: rem.height,
+          sourceSheetIndex: rem.sheetIndex,
+          notes: `Extracted from cutting pattern "${patternName.trim() || 'Layout'}" sheet #${rem.sheetIndex}`,
+        })),
+      });
+    },
+    onSuccess: (created: unknown[]) => {
+      void queryClient.invalidateQueries({ queryKey: ['glass-remnants'] });
+      void queryClient.invalidateQueries({ queryKey: ['glass-remnants-yield'] });
+      toast.success(
+        'Remnants registered to stock',
+        `${created.length} usable offcut(s) identified with QR tags and placed into REM-R1.`
+      );
+    },
+    onError: (error: unknown) =>
+      toast.error('Remnant registration failed', getApiErrorMessage(error, 'Could not register remnants.')),
   });
 
   const updatePart = (id: string, patch: Partial<CuttingPart>) =>
@@ -492,6 +525,31 @@ export function CuttingOptimizationPage() {
                     </g>
                   );
                 })}
+                {(selectedSheet.remnants || []).map((rem, idx) => (
+                  <g key={`rem-${idx}`}>
+                    <rect
+                      x={rem.x}
+                      y={rem.y}
+                      width={rem.width}
+                      height={rem.height}
+                      fill="#10b981"
+                      fillOpacity="0.12"
+                      stroke="#059669"
+                      strokeDasharray="18 12"
+                      strokeWidth={6}
+                    />
+                    <text
+                      x={rem.x + rem.width / 2}
+                      y={rem.y + rem.height / 2}
+                      textAnchor="middle"
+                      dominantBaseline="middle"
+                      fontSize={Math.max(24, Math.min(48, Math.min(rem.width, rem.height) / 6))}
+                      fill="#065f46"
+                    >
+                      REM {rem.width} × {rem.height}
+                    </text>
+                  </g>
+                ))}
               </svg>
             </div>
           ) : (
@@ -502,15 +560,44 @@ export function CuttingOptimizationPage() {
             </div>
           )}
           {selectedSheet && (
-            <div className="flex flex-wrap justify-between gap-2 text-sm text-[var(--color-text-secondary)]">
-              <span>
-                <RotateCw className="mr-1 inline h-3.5 w-3.5" />
-                Rotated parts shown with ↻
-              </span>
-              <span>
-                {selectedSheet.placements.length} pieces · {(selectedSheet.utilization * 100).toFixed(1)}% sheet area used (waste:{' '}
-                {((1 - selectedSheet.utilization) * 100).toFixed(1)}%)
-              </span>
+            <div className="space-y-3">
+              <div className="flex flex-wrap justify-between gap-2 text-sm text-[var(--color-text-secondary)]">
+                <span>
+                  <RotateCw className="mr-1 inline h-3.5 w-3.5" />
+                  Rotated parts shown with ↻ · Green dashed areas are reusable offcuts (&ge; 300 × 300 mm)
+                </span>
+                <span>
+                  {selectedSheet.placements.length} pieces · {(selectedSheet.utilization * 100).toFixed(1)}% sheet area used (waste:{' '}
+                  {((1 - selectedSheet.utilization) * 100).toFixed(1)}%)
+                </span>
+              </div>
+              {(plan.usableRemnants?.length || 0) > 0 && (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-emerald-200 bg-emerald-50/70 p-3">
+                  <div>
+                    <div className="text-sm font-semibold text-emerald-900">
+                      {plan.usableRemnants!.length} Usable Glass Remnant(s) Identified ({plan.usableRemnants!.reduce((s, r) => s + r.areaM2, 0).toFixed(2)} m²)
+                    </div>
+                    <div className="text-xs text-emerald-800">
+                      Register offcuts with QR codes into remnant rack stock for reservation and reuse on future orders.
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="primary"
+                      leftIcon={<Recycle className="h-3.5 w-3.5" />}
+                      loading={registerRemnantsMutation.isPending}
+                      onClick={() => registerRemnantsMutation.mutate()}
+                    >
+                      Register Remnants to Stock
+                    </Button>
+                    <Link to="/inventory/remnants" className="btn-secondary text-xs py-1.5 px-2.5">
+                      Open Remnants
+                    </Link>
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </section>

@@ -104,14 +104,14 @@ export const NAVIGATION_CATEGORIES: NavCategory[] = [
     id: 'platform-admin',
     label: 'Platform Administration',
     icon: ShieldAlert,
-    roles: ['PLATFORM_SUPER_ADMIN', 'PLATFORM_ADMIN', 'PLATFORM_SUPPORT', 'PLATFORM_SUPPORT_ADMIN'],
+    roles: ['PLATFORM_SUPER_ADMIN', 'PLATFORM_ADMIN', 'PLATFORM_SUPPORT', 'PLATFORM_SUPPORT_ADMIN', 'PLATFORM_FINANCE_ADMIN', 'PLATFORM_AUDITOR'],
     items: [
       {
         id: 'platform-dashboard',
         label: 'Platform Overview',
         path: '/platform-admin',
         icon: LayoutDashboard,
-        roles: ['PLATFORM_SUPER_ADMIN', 'PLATFORM_ADMIN', 'PLATFORM_SUPPORT', 'PLATFORM_SUPPORT_ADMIN'],
+        roles: ['PLATFORM_SUPER_ADMIN', 'PLATFORM_ADMIN', 'PLATFORM_SUPPORT', 'PLATFORM_SUPPORT_ADMIN', 'PLATFORM_FINANCE_ADMIN', 'PLATFORM_AUDITOR'],
         keywords: ['platform', 'super admin', 'companies', 'tenants'],
       },
       {
@@ -119,8 +119,8 @@ export const NAVIGATION_CATEGORIES: NavCategory[] = [
         label: 'Company Management',
         path: '/platform-admin?tab=companies',
         icon: Briefcase,
-        roles: ['PLATFORM_SUPER_ADMIN', 'PLATFORM_ADMIN', 'PLATFORM_SUPPORT', 'PLATFORM_SUPPORT_ADMIN'],
-        keywords: ['companies', 'management', 'tenants', 'demo'],
+        roles: ['PLATFORM_SUPER_ADMIN', 'PLATFORM_ADMIN', 'PLATFORM_SUPPORT', 'PLATFORM_SUPPORT_ADMIN', 'PLATFORM_FINANCE_ADMIN'],
+        keywords: ['companies', 'management', 'tenants', 'demo', 'subscriptions', 'billing'],
       },
       {
         id: 'platform-onboarding',
@@ -167,8 +167,8 @@ export const NAVIGATION_CATEGORIES: NavCategory[] = [
         label: 'Audit Logs',
         path: '/platform-admin?tab=audit',
         icon: ShieldCheck,
-        roles: ['PLATFORM_SUPER_ADMIN', 'PLATFORM_ADMIN', 'PLATFORM_SUPPORT', 'PLATFORM_SUPPORT_ADMIN'],
-        keywords: ['audit', 'cross-company', 'admins', 'security', 'logs'],
+        roles: ['PLATFORM_SUPER_ADMIN', 'PLATFORM_ADMIN', 'PLATFORM_SUPPORT', 'PLATFORM_SUPPORT_ADMIN', 'PLATFORM_AUDITOR'],
+        keywords: ['audit', 'cross-company', 'admins', 'security', 'logs', 'compliance'],
       },
       {
         id: 'platform-health',
@@ -184,7 +184,7 @@ export const NAVIGATION_CATEGORIES: NavCategory[] = [
     id: 'workspace',
     label: 'Workspace',
     icon: LayoutDashboard,
-    roles: ['ADMIN', 'MANAGER', 'PRODUCTION_OPERATOR', 'OPERATOR', 'CUTTING_OPERATOR', 'GRINDING_OPERATOR', 'TEMPERING_OPERATOR', 'IGU_ASSEMBLY_OPERATOR', 'PACKING_OPERATOR', 'PACKING', 'QC_INSPECTOR', 'QC', 'QUALITY_MANAGER', 'PRODUCTION_SUPERVISOR', 'SUPERVISOR', 'PRODUCTION_MANAGER', 'STORE_MANAGER', 'PROCUREMENT_MANAGER', 'DISPATCH_MANAGER', 'SALES_MANAGER', 'SALES_EXECUTIVE', 'EXECUTIVE', 'FINANCE_MANAGER', 'ACCOUNTANT', 'AUDITOR', 'VIEWER'],
+    roles: ['ADMIN', 'MANAGER', 'GENERAL_MANAGER', 'OPERATIONS_MANAGER', 'PRODUCTION_OPERATOR', 'OPERATOR', 'MACHINE_OPERATOR', 'CUTTING_OPERATOR', 'GRINDING_OPERATOR', 'TEMPERING_OPERATOR', 'IGU_ASSEMBLY_OPERATOR', 'ASSEMBLY_OPERATOR', 'PACKING_OPERATOR', 'PACKING', 'QC_INSPECTOR', 'QC', 'QUALITY_MANAGER', 'PRODUCTION_SUPERVISOR', 'SUPERVISOR', 'PRODUCTION_MANAGER', 'STORE_MANAGER', 'WAREHOUSE_MANAGER', 'WAREHOUSE_OPERATOR', 'PROCUREMENT_MANAGER', 'PROCUREMENT_EXECUTIVE', 'DISPATCH_MANAGER', 'DISPATCH_OPERATOR', 'SALES_MANAGER', 'SALES_EXECUTIVE', 'ESTIMATOR', 'ESTIMATION_ENGINEER', 'PROJECT_MANAGER', 'SITE_ENGINEER', 'EXECUTIVE', 'FINANCE_MANAGER', 'ACCOUNTANT', 'FINANCE_VIEWER', 'HR_MANAGER', 'AUDITOR', 'VIEWER', 'CUSTOMER', 'SUPPLIER'],
     items: [
       {
         id: 'dashboard',
@@ -193,7 +193,7 @@ export const NAVIGATION_CATEGORIES: NavCategory[] = [
         matchPaths: ['/', '/dashboard'],
         icon: LayoutDashboard,
         featureKey: 'REPORTS',
-        roles: ['ADMIN', 'MANAGER', 'PRODUCTION_OPERATOR', 'OPERATOR', 'CUTTING_OPERATOR', 'GRINDING_OPERATOR', 'TEMPERING_OPERATOR', 'IGU_ASSEMBLY_OPERATOR', 'PACKING_OPERATOR', 'PACKING', 'QC_INSPECTOR', 'QC', 'QUALITY_MANAGER', 'PRODUCTION_SUPERVISOR', 'SUPERVISOR', 'PRODUCTION_MANAGER', 'STORE_MANAGER', 'PROCUREMENT_MANAGER', 'DISPATCH_MANAGER', 'SALES_MANAGER', 'SALES_EXECUTIVE', 'EXECUTIVE', 'FINANCE_MANAGER', 'ACCOUNTANT', 'AUDITOR', 'VIEWER'],
+        roles: ['ADMIN', 'MANAGER', 'GENERAL_MANAGER', 'OPERATIONS_MANAGER', 'PRODUCTION_OPERATOR', 'OPERATOR', 'MACHINE_OPERATOR', 'CUTTING_OPERATOR', 'GRINDING_OPERATOR', 'TEMPERING_OPERATOR', 'IGU_ASSEMBLY_OPERATOR', 'ASSEMBLY_OPERATOR', 'PACKING_OPERATOR', 'PACKING', 'QC_INSPECTOR', 'QC', 'QUALITY_MANAGER', 'PRODUCTION_SUPERVISOR', 'SUPERVISOR', 'PRODUCTION_MANAGER', 'STORE_MANAGER', 'WAREHOUSE_MANAGER', 'WAREHOUSE_OPERATOR', 'PROCUREMENT_MANAGER', 'PROCUREMENT_EXECUTIVE', 'DISPATCH_MANAGER', 'DISPATCH_OPERATOR', 'SALES_MANAGER', 'SALES_EXECUTIVE', 'ESTIMATOR', 'ESTIMATION_ENGINEER', 'PROJECT_MANAGER', 'SITE_ENGINEER', 'EXECUTIVE', 'FINANCE_MANAGER', 'ACCOUNTANT', 'FINANCE_VIEWER', 'HR_MANAGER', 'AUDITOR', 'VIEWER', 'CUSTOMER', 'SUPPLIER'],
         keywords: ['home', 'overview', 'kpi', 'summary'],
       },
       {
@@ -202,7 +202,7 @@ export const NAVIGATION_CATEGORIES: NavCategory[] = [
         path: '/notifications',
         icon: Bell,
         featureKey: 'REPORTS',
-        roles: ['ADMIN', 'MANAGER', 'PRODUCTION_OPERATOR', 'OPERATOR', 'CUTTING_OPERATOR', 'GRINDING_OPERATOR', 'TEMPERING_OPERATOR', 'IGU_ASSEMBLY_OPERATOR', 'PACKING_OPERATOR', 'PACKING', 'QC_INSPECTOR', 'QC', 'QUALITY_MANAGER', 'PRODUCTION_SUPERVISOR', 'SUPERVISOR', 'PRODUCTION_MANAGER', 'STORE_MANAGER', 'PROCUREMENT_MANAGER', 'DISPATCH_MANAGER', 'SALES_MANAGER', 'SALES_EXECUTIVE', 'EXECUTIVE', 'FINANCE_MANAGER', 'ACCOUNTANT', 'AUDITOR', 'VIEWER'],
+        roles: ['ADMIN', 'MANAGER', 'GENERAL_MANAGER', 'OPERATIONS_MANAGER', 'PRODUCTION_OPERATOR', 'OPERATOR', 'MACHINE_OPERATOR', 'CUTTING_OPERATOR', 'GRINDING_OPERATOR', 'TEMPERING_OPERATOR', 'IGU_ASSEMBLY_OPERATOR', 'ASSEMBLY_OPERATOR', 'PACKING_OPERATOR', 'PACKING', 'QC_INSPECTOR', 'QC', 'QUALITY_MANAGER', 'PRODUCTION_SUPERVISOR', 'SUPERVISOR', 'PRODUCTION_MANAGER', 'STORE_MANAGER', 'WAREHOUSE_MANAGER', 'WAREHOUSE_OPERATOR', 'PROCUREMENT_MANAGER', 'PROCUREMENT_EXECUTIVE', 'DISPATCH_MANAGER', 'DISPATCH_OPERATOR', 'SALES_MANAGER', 'SALES_EXECUTIVE', 'ESTIMATOR', 'ESTIMATION_ENGINEER', 'PROJECT_MANAGER', 'SITE_ENGINEER', 'EXECUTIVE', 'FINANCE_MANAGER', 'ACCOUNTANT', 'FINANCE_VIEWER', 'HR_MANAGER', 'AUDITOR', 'VIEWER', 'CUSTOMER', 'SUPPLIER'],
         keywords: ['alerts', 'inbox', 'messages', 'updates'],
       },
     ],
@@ -211,7 +211,7 @@ export const NAVIGATION_CATEGORIES: NavCategory[] = [
     id: 'business-operations',
     label: 'Business Operations',
     icon: Briefcase,
-    roles: ['ADMIN', 'MANAGER', 'SALES_MANAGER', 'SALES_EXECUTIVE', 'EXECUTIVE', 'PROCUREMENT_MANAGER', 'CRM'],
+    roles: ['ADMIN', 'MANAGER', 'GENERAL_MANAGER', 'SALES_MANAGER', 'SALES_EXECUTIVE', 'ESTIMATOR', 'ESTIMATION_ENGINEER', 'EXECUTIVE', 'PROCUREMENT_MANAGER', 'PROCUREMENT_EXECUTIVE', 'PROJECT_MANAGER', 'SITE_ENGINEER', 'CRM', 'CUSTOMER', 'SUPPLIER'],
     items: [
       {
         id: 'crm',
@@ -220,7 +220,7 @@ export const NAVIGATION_CATEGORIES: NavCategory[] = [
         matchPaths: ['/crm', '/customers'],
         icon: Users,
         featureKey: 'CRM',
-        roles: ['ADMIN', 'MANAGER', 'SALES_MANAGER', 'SALES_EXECUTIVE', 'EXECUTIVE'],
+        roles: ['ADMIN', 'MANAGER', 'GENERAL_MANAGER', 'SALES_MANAGER', 'SALES_EXECUTIVE', 'EXECUTIVE'],
         keywords: ['customers', 'leads', 'enquiries', 'follow-ups', 'crm', 'clients'],
       },
       {
@@ -230,7 +230,7 @@ export const NAVIGATION_CATEGORIES: NavCategory[] = [
         matchPaths: ['/sales', '/quotations', '/sales-orders'],
         icon: TrendingUp,
         featureKey: 'SALES',
-        roles: ['ADMIN', 'MANAGER', 'SALES_MANAGER', 'SALES_EXECUTIVE', 'EXECUTIVE'],
+        roles: ['ADMIN', 'MANAGER', 'GENERAL_MANAGER', 'SALES_MANAGER', 'SALES_EXECUTIVE', 'ESTIMATOR', 'ESTIMATION_ENGINEER', 'EXECUTIVE', 'CUSTOMER'],
         keywords: ['quotations', 'sales orders', 'enquiries', 'pipeline'],
       },
       {
@@ -239,8 +239,8 @@ export const NAVIGATION_CATEGORIES: NavCategory[] = [
         path: '/site-surveys',
         matchPaths: ['/site-surveys'],
         icon: Ruler,
-        featureKey: 'SALES',
-        roles: ['ADMIN', 'MANAGER', 'SALES_MANAGER', 'SALES_EXECUTIVE', 'EXECUTIVE'],
+        featureKey: 'SITE_SURVEY',
+        roles: ['ADMIN', 'MANAGER', 'GENERAL_MANAGER', 'SALES_MANAGER', 'SALES_EXECUTIVE', 'ESTIMATOR', 'ESTIMATION_ENGINEER', 'PROJECT_MANAGER', 'SITE_ENGINEER', 'EXECUTIVE'],
         keywords: ['site survey', 'measurements', 'openings', 'drawings'],
       },
       {
@@ -250,7 +250,7 @@ export const NAVIGATION_CATEGORIES: NavCategory[] = [
         matchPaths: ['/estimations'],
         icon: Calculator,
         featureKey: 'ESTIMATION',
-        roles: ['ADMIN', 'MANAGER', 'SALES_MANAGER', 'SALES_EXECUTIVE', 'EXECUTIVE'],
+        roles: ['ADMIN', 'MANAGER', 'GENERAL_MANAGER', 'SALES_MANAGER', 'ESTIMATOR', 'ESTIMATION_ENGINEER', 'EXECUTIVE'],
         keywords: ['estimation', 'costing', 'area', 'vat', 'margin'],
       },
       {
@@ -260,7 +260,7 @@ export const NAVIGATION_CATEGORIES: NavCategory[] = [
         matchPaths: ['/purchasing', '/purchase'],
         icon: ShoppingCart,
         featureKey: 'PROCUREMENT',
-        roles: ['ADMIN', 'MANAGER', 'PROCUREMENT_MANAGER'],
+        roles: ['ADMIN', 'MANAGER', 'GENERAL_MANAGER', 'PROCUREMENT_MANAGER', 'PROCUREMENT_EXECUTIVE', 'SUPPLIER'],
         keywords: ['purchasing', 'purchase orders', 'suppliers', 'vendors'],
       },
     ],
@@ -271,7 +271,7 @@ export const NAVIGATION_CATEGORIES: NavCategory[] = [
     icon: Factory,
     variant: 'primary',
     badgeKey: 'inProduction',
-    roles: ['ADMIN', 'MANAGER', 'PRODUCTION_MANAGER', 'PRODUCTION_SUPERVISOR', 'SUPERVISOR', 'PRODUCTION_OPERATOR', 'OPERATOR', 'CUTTING_OPERATOR', 'GRINDING_OPERATOR', 'TEMPERING_OPERATOR', 'IGU_ASSEMBLY_OPERATOR', 'PACKING_OPERATOR', 'PACKING', 'QC_INSPECTOR', 'QC', 'QUALITY_MANAGER'],
+    roles: ['ADMIN', 'MANAGER', 'GENERAL_MANAGER', 'OPERATIONS_MANAGER', 'PRODUCTION_MANAGER', 'PRODUCTION_SUPERVISOR', 'SUPERVISOR', 'PRODUCTION_OPERATOR', 'OPERATOR', 'MACHINE_OPERATOR', 'CUTTING_OPERATOR', 'GRINDING_OPERATOR', 'TEMPERING_OPERATOR', 'IGU_ASSEMBLY_OPERATOR', 'ASSEMBLY_OPERATOR', 'PACKING_OPERATOR', 'PACKING', 'DISPATCH_MANAGER', 'DISPATCH_OPERATOR', 'QC_INSPECTOR', 'QC', 'QUALITY_MANAGER'],
     subgroups: [
       {
         id: 'mfg-planning',
@@ -310,7 +310,7 @@ export const NAVIGATION_CATEGORIES: NavCategory[] = [
             featureKey: 'PRODUCTION',
             workflowStep: 2,
             badgeKey: 'activeJobCards',
-            roles: ['ADMIN', 'MANAGER', 'PRODUCTION_MANAGER', 'PRODUCTION_SUPERVISOR', 'SUPERVISOR', 'PRODUCTION_OPERATOR', 'OPERATOR', 'CUTTING_OPERATOR', 'GRINDING_OPERATOR', 'TEMPERING_OPERATOR', 'IGU_ASSEMBLY_OPERATOR', 'PACKING_OPERATOR', 'QC_INSPECTOR'],
+            roles: ['ADMIN', 'MANAGER', 'GENERAL_MANAGER', 'OPERATIONS_MANAGER', 'PRODUCTION_MANAGER', 'PRODUCTION_SUPERVISOR', 'SUPERVISOR', 'PRODUCTION_OPERATOR', 'OPERATOR', 'MACHINE_OPERATOR', 'CUTTING_OPERATOR', 'GRINDING_OPERATOR', 'TEMPERING_OPERATOR', 'IGU_ASSEMBLY_OPERATOR', 'ASSEMBLY_OPERATOR', 'PACKING_OPERATOR', 'QC_INSPECTOR'],
             keywords: ['job cards', 'qr code', 'traveler', 'step 2'],
           },
         ],
@@ -458,7 +458,7 @@ export const NAVIGATION_CATEGORIES: NavCategory[] = [
     id: 'inventory-warehouse',
     label: 'Inventory & Warehouse',
     icon: Warehouse,
-    roles: ['STORE_MANAGER', 'PROCUREMENT_MANAGER', 'PRODUCTION_MANAGER', 'PACKING_OPERATOR', 'PACKING', 'PRODUCTION_OPERATOR', 'OPERATOR', 'CUTTING_OPERATOR', 'GRINDING_OPERATOR', 'TEMPERING_OPERATOR', 'IGU_ASSEMBLY_OPERATOR', 'ADMIN', 'MANAGER'],
+    roles: ['STORE_MANAGER', 'WAREHOUSE_MANAGER', 'WAREHOUSE_OPERATOR', 'PROCUREMENT_MANAGER', 'PRODUCTION_MANAGER', 'OPERATIONS_MANAGER', 'GENERAL_MANAGER', 'DISPATCH_MANAGER', 'DISPATCH_OPERATOR', 'PACKING_OPERATOR', 'PACKING', 'PRODUCTION_OPERATOR', 'OPERATOR', 'CUTTING_OPERATOR', 'GRINDING_OPERATOR', 'TEMPERING_OPERATOR', 'IGU_ASSEMBLY_OPERATOR', 'ADMIN', 'MANAGER'],
     items: [
       {
         id: 'inventory-management',
@@ -466,7 +466,7 @@ export const NAVIGATION_CATEGORIES: NavCategory[] = [
         path: '/inventory',
         icon: Package,
         featureKey: 'INVENTORY',
-        roles: ['STORE_MANAGER', 'PROCUREMENT_MANAGER', 'PRODUCTION_MANAGER', 'PACKING_OPERATOR', 'PACKING', 'PRODUCTION_OPERATOR', 'OPERATOR', 'ADMIN', 'MANAGER'],
+        roles: ['STORE_MANAGER', 'WAREHOUSE_MANAGER', 'WAREHOUSE_OPERATOR', 'PROCUREMENT_MANAGER', 'PRODUCTION_MANAGER', 'OPERATIONS_MANAGER', 'GENERAL_MANAGER', 'DISPATCH_MANAGER', 'PACKING_OPERATOR', 'PACKING', 'PRODUCTION_OPERATOR', 'OPERATOR', 'ADMIN', 'MANAGER'],
         keywords: ['inventory', 'stock', 'warehouse'],
       },
       {
@@ -475,7 +475,7 @@ export const NAVIGATION_CATEGORIES: NavCategory[] = [
         path: '/materials',
         icon: Box,
         featureKey: 'INVENTORY',
-        roles: ['STORE_MANAGER', 'PROCUREMENT_MANAGER', 'PRODUCTION_MANAGER', 'PACKING_OPERATOR', 'PACKING', 'PRODUCTION_OPERATOR', 'OPERATOR', 'CUTTING_OPERATOR', 'GRINDING_OPERATOR', 'TEMPERING_OPERATOR', 'IGU_ASSEMBLY_OPERATOR', 'ADMIN', 'MANAGER'],
+        roles: ['STORE_MANAGER', 'WAREHOUSE_MANAGER', 'WAREHOUSE_OPERATOR', 'PROCUREMENT_MANAGER', 'PRODUCTION_MANAGER', 'OPERATIONS_MANAGER', 'GENERAL_MANAGER', 'PACKING_OPERATOR', 'PACKING', 'PRODUCTION_OPERATOR', 'OPERATOR', 'CUTTING_OPERATOR', 'GRINDING_OPERATOR', 'TEMPERING_OPERATOR', 'IGU_ASSEMBLY_OPERATOR', 'ADMIN', 'MANAGER'],
         keywords: ['materials', 'issue', 'spacer', 'sealant', 'argon'],
       },
       {
@@ -484,7 +484,7 @@ export const NAVIGATION_CATEGORIES: NavCategory[] = [
         path: '/bom',
         icon: Layers3,
         featureKey: 'INVENTORY',
-        roles: ['STORE_MANAGER', 'PROCUREMENT_MANAGER', 'PRODUCTION_MANAGER', 'PRODUCTION_OPERATOR', 'OPERATOR', 'CUTTING_OPERATOR', 'GRINDING_OPERATOR', 'TEMPERING_OPERATOR', 'IGU_ASSEMBLY_OPERATOR', 'ADMIN', 'MANAGER'],
+        roles: ['STORE_MANAGER', 'WAREHOUSE_MANAGER', 'WAREHOUSE_OPERATOR', 'PROCUREMENT_MANAGER', 'PRODUCTION_MANAGER', 'OPERATIONS_MANAGER', 'GENERAL_MANAGER', 'PRODUCTION_OPERATOR', 'OPERATOR', 'CUTTING_OPERATOR', 'GRINDING_OPERATOR', 'TEMPERING_OPERATOR', 'IGU_ASSEMBLY_OPERATOR', 'ADMIN', 'MANAGER'],
         keywords: ['glass sheets', 'bom', 'float glass', 'low-e'],
       },
       {
@@ -493,7 +493,7 @@ export const NAVIGATION_CATEGORIES: NavCategory[] = [
         path: '/routings',
         icon: Clock3,
         featureKey: 'INVENTORY',
-        roles: ['STORE_MANAGER', 'PROCUREMENT_MANAGER', 'PRODUCTION_MANAGER', 'PRODUCTION_OPERATOR', 'OPERATOR', 'CUTTING_OPERATOR', 'GRINDING_OPERATOR', 'TEMPERING_OPERATOR', 'IGU_ASSEMBLY_OPERATOR', 'PACKING_OPERATOR', 'QC_INSPECTOR', 'ADMIN', 'MANAGER'],
+        roles: ['STORE_MANAGER', 'WAREHOUSE_MANAGER', 'WAREHOUSE_OPERATOR', 'PROCUREMENT_MANAGER', 'PRODUCTION_MANAGER', 'OPERATIONS_MANAGER', 'GENERAL_MANAGER', 'PRODUCTION_OPERATOR', 'OPERATOR', 'CUTTING_OPERATOR', 'GRINDING_OPERATOR', 'TEMPERING_OPERATOR', 'IGU_ASSEMBLY_OPERATOR', 'PACKING_OPERATOR', 'QC_INSPECTOR', 'ADMIN', 'MANAGER'],
         keywords: ['wip', 'routings', 'buffer', 'queue'],
       },
       {
@@ -502,7 +502,7 @@ export const NAVIGATION_CATEGORIES: NavCategory[] = [
         path: '/inventory?tab=finished-goods',
         icon: PackagePlus,
         featureKey: 'INVENTORY',
-        roles: ['STORE_MANAGER', 'PROCUREMENT_MANAGER', 'PRODUCTION_MANAGER', 'DISPATCH_MANAGER', 'PACKING_OPERATOR', 'PACKING', 'ADMIN', 'MANAGER'],
+        roles: ['STORE_MANAGER', 'WAREHOUSE_MANAGER', 'WAREHOUSE_OPERATOR', 'PROCUREMENT_MANAGER', 'PRODUCTION_MANAGER', 'OPERATIONS_MANAGER', 'GENERAL_MANAGER', 'DISPATCH_MANAGER', 'DISPATCH_OPERATOR', 'PACKING_OPERATOR', 'PACKING', 'ADMIN', 'MANAGER'],
         keywords: ['finished', 'units', 'dgu', 'ready'],
       },
       {
@@ -511,7 +511,7 @@ export const NAVIGATION_CATEGORIES: NavCategory[] = [
         path: '/materials?tab=return',
         icon: ArrowLeftRight,
         featureKey: 'INVENTORY',
-        roles: ['STORE_MANAGER', 'PROCUREMENT_MANAGER', 'PRODUCTION_MANAGER', 'PRODUCTION_OPERATOR', 'OPERATOR', 'ADMIN', 'MANAGER'],
+        roles: ['STORE_MANAGER', 'WAREHOUSE_MANAGER', 'WAREHOUSE_OPERATOR', 'PROCUREMENT_MANAGER', 'PRODUCTION_MANAGER', 'OPERATIONS_MANAGER', 'GENERAL_MANAGER', 'PRODUCTION_OPERATOR', 'OPERATOR', 'ADMIN', 'MANAGER'],
         keywords: ['movements', 'material return', 'transfers', 'issue'],
       },
       {
@@ -520,8 +520,17 @@ export const NAVIGATION_CATEGORIES: NavCategory[] = [
         path: '/inventory?tab=racks',
         icon: Grid3x3,
         featureKey: 'INVENTORY',
-        roles: ['STORE_MANAGER', 'PRODUCTION_MANAGER', 'PRODUCTION_OPERATOR', 'OPERATOR', 'PACKING_OPERATOR', 'PACKING', 'ADMIN', 'MANAGER'],
+        roles: ['STORE_MANAGER', 'WAREHOUSE_MANAGER', 'WAREHOUSE_OPERATOR', 'PRODUCTION_MANAGER', 'OPERATIONS_MANAGER', 'GENERAL_MANAGER', 'DISPATCH_MANAGER', 'DISPATCH_OPERATOR', 'PRODUCTION_OPERATOR', 'OPERATOR', 'PACKING_OPERATOR', 'PACKING', 'ADMIN', 'MANAGER'],
         keywords: ['racks', 'a-frame', 'd-14', 'storage'],
+      },
+      {
+        id: 'glass-remnants',
+        label: 'Glass Remnants',
+        path: '/inventory/remnants',
+        icon: Scissors,
+        featureKey: 'INVENTORY',
+        roles: ['STORE_MANAGER', 'WAREHOUSE_MANAGER', 'WAREHOUSE_OPERATOR', 'PRODUCTION_MANAGER', 'PRODUCTION_SUPERVISOR', 'SUPERVISOR', 'OPERATIONS_MANAGER', 'GENERAL_MANAGER', 'CUTTING_OPERATOR', 'ESTIMATOR', 'ESTIMATION_ENGINEER', 'ADMIN', 'MANAGER'],
+        keywords: ['remnants', 'offcuts', 'yield', 'reuse', 'glass'],
       },
     ],
   },
@@ -582,7 +591,7 @@ export const NAVIGATION_CATEGORIES: NavCategory[] = [
     id: 'insights-administration',
     label: 'Insights & Administration',
     icon: BarChart3,
-    roles: ['ADMIN', 'MANAGER', 'PRODUCTION_MANAGER', 'QUALITY_MANAGER', 'DISPATCH_MANAGER', 'FINANCE_MANAGER', 'ACCOUNTANT', 'AUDITOR', 'PROCUREMENT_MANAGER', 'STORE_MANAGER', 'SALES_MANAGER', 'EXECUTIVE'],
+    roles: ['ADMIN', 'MANAGER', 'GENERAL_MANAGER', 'OPERATIONS_MANAGER', 'PRODUCTION_MANAGER', 'QUALITY_MANAGER', 'DISPATCH_MANAGER', 'FINANCE_MANAGER', 'ACCOUNTANT', 'FINANCE_VIEWER', 'HR_MANAGER', 'PROJECT_MANAGER', 'SITE_ENGINEER', 'AUDITOR', 'PROCUREMENT_MANAGER', 'STORE_MANAGER', 'WAREHOUSE_MANAGER', 'SALES_MANAGER', 'EXECUTIVE', 'CUSTOMER'],
     items: [
       {
         id: 'reports-analytics',
@@ -592,7 +601,7 @@ export const NAVIGATION_CATEGORIES: NavCategory[] = [
         icon: BarChart3,
         featureKey: 'REPORTS',
         badgeKey: 'overdueOrders',
-        roles: ['ADMIN', 'MANAGER', 'PRODUCTION_MANAGER', 'QUALITY_MANAGER', 'DISPATCH_MANAGER', 'FINANCE_MANAGER', 'ACCOUNTANT', 'AUDITOR', 'PROCUREMENT_MANAGER', 'STORE_MANAGER', 'SALES_MANAGER', 'EXECUTIVE'],
+        roles: ['ADMIN', 'MANAGER', 'GENERAL_MANAGER', 'OPERATIONS_MANAGER', 'PRODUCTION_MANAGER', 'QUALITY_MANAGER', 'DISPATCH_MANAGER', 'FINANCE_MANAGER', 'ACCOUNTANT', 'FINANCE_VIEWER', 'AUDITOR', 'PROCUREMENT_MANAGER', 'STORE_MANAGER', 'WAREHOUSE_MANAGER', 'SALES_MANAGER', 'PROJECT_MANAGER', 'EXECUTIVE'],
         keywords: ['reports', 'analytics', 'kpi', 'production summary'],
       },
       {
@@ -610,7 +619,7 @@ export const NAVIGATION_CATEGORIES: NavCategory[] = [
         path: '/settings?tab=users',
         icon: Users,
         featureKey: 'ORGANIZATION',
-        roles: ['ADMIN', 'MANAGER', 'COMPANY_OWNER', 'COMPANY_SUPER_ADMIN', 'COMPANY_ADMIN', 'DEPARTMENT_MANAGER'],
+        roles: ['ADMIN', 'MANAGER', 'COMPANY_OWNER', 'COMPANY_SUPER_ADMIN', 'COMPANY_ADMIN', 'DEPARTMENT_MANAGER', 'HR_MANAGER'],
         keywords: ['users', 'operators', 'staff', 'accounts'],
       },
       {
@@ -636,8 +645,8 @@ export const NAVIGATION_CATEGORIES: NavCategory[] = [
         label: 'Projects & Installation',
         path: '/projects',
         icon: Briefcase,
-        featureKey: 'ORGANIZATION',
-        roles: ['ADMIN', 'MANAGER', 'PRODUCTION_MANAGER', 'PROJECTS_SITE', 'SALES_MANAGER', 'EXECUTIVE'],
+        featureKey: 'PROJECTS',
+        roles: ['ADMIN', 'MANAGER', 'GENERAL_MANAGER', 'OPERATIONS_MANAGER', 'PRODUCTION_MANAGER', 'PROJECT_MANAGER', 'SITE_ENGINEER', 'PROJECTS_SITE', 'SALES_MANAGER', 'EXECUTIVE'],
         keywords: ['projects', 'installation', 'site', 'snags', 'teams'],
       },
       {
@@ -646,7 +655,7 @@ export const NAVIGATION_CATEGORIES: NavCategory[] = [
         path: '/finance',
         icon: Calculator,
         featureKey: 'FINANCE',
-        roles: ['ADMIN', 'MANAGER', 'FINANCE_MANAGER', 'ACCOUNTANT', 'AUDITOR', 'DISPATCH_MANAGER'],
+        roles: ['ADMIN', 'MANAGER', 'COMPANY_OWNER', 'COMPANY_SUPER_ADMIN', 'FINANCE_MANAGER', 'ACCOUNTANT', 'FINANCE_VIEWER', 'AUDITOR', 'CUSTOMER'],
         keywords: ['finance', 'invoices', 'payments', 'expenses', 'vat', 'aed'],
       },
     ],
@@ -656,13 +665,13 @@ export const NAVIGATION_CATEGORIES: NavCategory[] = [
     label: 'Glass 3D Studio',
     icon: Box,
     featureKey: 'GLASS_3D_STUDIO',
-    roles: ['ADMIN', 'MANAGER', 'SALES_MANAGER', 'SALES_EXECUTIVE', 'ESTIMATOR', 'PRODUCTION_MANAGER', 'EXECUTIVE'],
+    roles: ['ADMIN', 'MANAGER', 'GENERAL_MANAGER', 'SALES_MANAGER', 'SALES_EXECUTIVE', 'ESTIMATOR', 'ESTIMATION_ENGINEER', 'PRODUCTION_MANAGER', 'EXECUTIVE'],
     subgroups: [
       {
         id: '3d-catalogue',
         label: 'Product Catalogue',
         icon: Library,
-        roles: ['ADMIN', 'MANAGER', 'SALES_MANAGER', 'SALES_EXECUTIVE', 'ESTIMATOR', 'PRODUCTION_MANAGER', 'EXECUTIVE'],
+        roles: ['ADMIN', 'MANAGER', 'GENERAL_MANAGER', 'SALES_MANAGER', 'SALES_EXECUTIVE', 'ESTIMATOR', 'ESTIMATION_ENGINEER', 'PRODUCTION_MANAGER', 'EXECUTIVE'],
         items: [
           {
             id: '3d-product-catalogue',
@@ -670,7 +679,7 @@ export const NAVIGATION_CATEGORIES: NavCategory[] = [
             path: '/glass3d/catalogue',
             icon: Library,
             featureKey: 'GLASS_3D_STUDIO',
-            roles: ['ADMIN', 'MANAGER', 'SALES_MANAGER', 'SALES_EXECUTIVE', 'ESTIMATOR', 'PRODUCTION_MANAGER', 'EXECUTIVE'],
+            roles: ['ADMIN', 'MANAGER', 'GENERAL_MANAGER', 'SALES_MANAGER', 'SALES_EXECUTIVE', 'ESTIMATOR', 'ESTIMATION_ENGINEER', 'PRODUCTION_MANAGER', 'EXECUTIVE'],
             keywords: ['3d', 'catalogue', 'products', 'glass', 'viewer'],
           },
         ],
@@ -679,7 +688,7 @@ export const NAVIGATION_CATEGORIES: NavCategory[] = [
         id: '3d-design',
         label: 'Design Studio',
         icon: Palette,
-        roles: ['ADMIN', 'MANAGER', 'SALES_MANAGER', 'SALES_EXECUTIVE', 'ESTIMATOR', 'PRODUCTION_MANAGER', 'EXECUTIVE'],
+        roles: ['ADMIN', 'MANAGER', 'GENERAL_MANAGER', 'SALES_MANAGER', 'SALES_EXECUTIVE', 'ESTIMATOR', 'ESTIMATION_ENGINEER', 'PRODUCTION_MANAGER', 'EXECUTIVE'],
         items: [
           {
             id: '3d-design-studio',
@@ -687,7 +696,7 @@ export const NAVIGATION_CATEGORIES: NavCategory[] = [
             path: '/glass3d/design-studio',
             icon: Palette,
             featureKey: 'GLASS_3D_STUDIO',
-            roles: ['ADMIN', 'MANAGER', 'SALES_MANAGER', 'SALES_EXECUTIVE', 'ESTIMATOR', 'PRODUCTION_MANAGER', 'EXECUTIVE'],
+            roles: ['ADMIN', 'MANAGER', 'GENERAL_MANAGER', 'SALES_MANAGER', 'SALES_EXECUTIVE', 'ESTIMATOR', 'ESTIMATION_ENGINEER', 'PRODUCTION_MANAGER', 'EXECUTIVE'],
             keywords: ['design', 'studio', 'custom', 'customize', 'glass'],
           },
         ],
@@ -696,7 +705,7 @@ export const NAVIGATION_CATEGORIES: NavCategory[] = [
         id: '3d-structural',
         label: 'Structural Visualizer',
         icon: Microscope,
-        roles: ['ADMIN', 'MANAGER', 'ESTIMATOR', 'PRODUCTION_MANAGER', 'EXECUTIVE'],
+        roles: ['ADMIN', 'MANAGER', 'GENERAL_MANAGER', 'ESTIMATOR', 'ESTIMATION_ENGINEER', 'PRODUCTION_MANAGER', 'EXECUTIVE'],
         items: [
           {
             id: '3d-structural-visualizer',
@@ -704,7 +713,7 @@ export const NAVIGATION_CATEGORIES: NavCategory[] = [
             path: '/glass3d/structural',
             icon: Microscope,
             featureKey: 'GLASS_3D_STUDIO',
-            roles: ['ADMIN', 'MANAGER', 'ESTIMATOR', 'PRODUCTION_MANAGER', 'EXECUTIVE'],
+            roles: ['ADMIN', 'MANAGER', 'GENERAL_MANAGER', 'ESTIMATOR', 'ESTIMATION_ENGINEER', 'PRODUCTION_MANAGER', 'EXECUTIVE'],
             keywords: ['structural', 'cross-section', 'layers', 'assembly', 'technical'],
           },
         ],
@@ -713,7 +722,7 @@ export const NAVIGATION_CATEGORIES: NavCategory[] = [
         id: '3d-configurator',
         label: 'Configurator',
         icon: Sliders,
-        roles: ['ADMIN', 'MANAGER', 'SALES_MANAGER', 'SALES_EXECUTIVE', 'ESTIMATOR', 'EXECUTIVE'],
+        roles: ['ADMIN', 'MANAGER', 'GENERAL_MANAGER', 'SALES_MANAGER', 'SALES_EXECUTIVE', 'ESTIMATOR', 'ESTIMATION_ENGINEER', 'EXECUTIVE'],
         items: [
           {
             id: '3d-glass-configurator',
@@ -721,7 +730,7 @@ export const NAVIGATION_CATEGORIES: NavCategory[] = [
             path: '/glass3d/configurator',
             icon: Sliders,
             featureKey: 'GLASS_3D_STUDIO',
-            roles: ['ADMIN', 'MANAGER', 'SALES_MANAGER', 'SALES_EXECUTIVE', 'ESTIMATOR', 'EXECUTIVE'],
+            roles: ['ADMIN', 'MANAGER', 'GENERAL_MANAGER', 'SALES_MANAGER', 'SALES_EXECUTIVE', 'ESTIMATOR', 'ESTIMATION_ENGINEER', 'EXECUTIVE'],
             keywords: ['configurator', 'configure', 'specifications', 'custom'],
           },
         ],
@@ -730,7 +739,7 @@ export const NAVIGATION_CATEGORIES: NavCategory[] = [
         id: '3d-library',
         label: 'Model Library',
         icon: Database,
-        roles: ['ADMIN', 'MANAGER', 'PRODUCTION_MANAGER'],
+        roles: ['ADMIN', 'MANAGER', 'GENERAL_MANAGER', 'PRODUCTION_MANAGER'],
         items: [
           {
             id: '3d-model-library',
@@ -738,7 +747,7 @@ export const NAVIGATION_CATEGORIES: NavCategory[] = [
             path: '/glass3d/library',
             icon: Database,
             featureKey: 'GLASS_3D_STUDIO',
-            roles: ['ADMIN', 'MANAGER', 'PRODUCTION_MANAGER'],
+            roles: ['ADMIN', 'MANAGER', 'GENERAL_MANAGER', 'PRODUCTION_MANAGER'],
             keywords: ['library', 'models', 'upload', 'manage', 'assets'],
           },
         ],
@@ -747,7 +756,7 @@ export const NAVIGATION_CATEGORIES: NavCategory[] = [
         id: '3d-realtime',
         label: 'Real-Time Monitoring',
         icon: Activity,
-        roles: ['ADMIN', 'MANAGER', 'PRODUCTION_MANAGER', 'PRODUCTION_SUPERVISOR', 'SUPERVISOR', 'PRODUCTION_OPERATOR', 'OPERATOR'],
+        roles: ['ADMIN', 'MANAGER', 'GENERAL_MANAGER', 'PRODUCTION_MANAGER', 'PRODUCTION_SUPERVISOR', 'SUPERVISOR', 'PRODUCTION_OPERATOR', 'OPERATOR'],
         items: [
           {
             id: '3d-realtime-dashboard',
@@ -755,7 +764,7 @@ export const NAVIGATION_CATEGORIES: NavCategory[] = [
             path: '/glass3d/realtime',
             icon: Activity,
             featureKey: 'GLASS_3D_STUDIO',
-            roles: ['ADMIN', 'MANAGER', 'PRODUCTION_MANAGER', 'PRODUCTION_SUPERVISOR', 'SUPERVISOR', 'PRODUCTION_OPERATOR', 'OPERATOR'],
+            roles: ['ADMIN', 'MANAGER', 'GENERAL_MANAGER', 'PRODUCTION_MANAGER', 'PRODUCTION_SUPERVISOR', 'SUPERVISOR', 'PRODUCTION_OPERATOR', 'OPERATOR'],
             keywords: ['realtime', 'live', 'sensors', 'iot', 'monitoring', 'dashboard'],
           },
           {
@@ -764,7 +773,7 @@ export const NAVIGATION_CATEGORIES: NavCategory[] = [
             path: '/glass3d/structural-realtime',
             icon: Microscope,
             featureKey: 'GLASS_3D_STUDIO',
-            roles: ['ADMIN', 'MANAGER', 'ESTIMATOR', 'PRODUCTION_MANAGER', 'EXECUTIVE'],
+            roles: ['ADMIN', 'MANAGER', 'GENERAL_MANAGER', 'ESTIMATOR', 'ESTIMATION_ENGINEER', 'PRODUCTION_MANAGER', 'EXECUTIVE'],
             keywords: ['structural', 'layers', 'stress', 'strain', 'defects', 'live'],
           },
         ],

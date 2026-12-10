@@ -11,6 +11,7 @@ import com.project.modules.authorization.infrastructure.repository.UserBranchAss
 import com.project.modules.featuremanagement.application.service.FeatureAccessService;
 import com.project.modules.identity.domain.model.UserRole;
 import com.project.modules.security.api.UserPrincipal;
+import com.project.modules.subscriptionmanagement.application.service.SubscriptionValidationService;
 import com.project.modules.tenancy.api.TenantContext;
 import com.project.modules.tenancy.domain.model.TenantEntity;
 import com.project.modules.tenancy.infrastructure.repository.TenantRepository;
@@ -26,10 +27,11 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Centralized permission evaluation service enforcing:
- * 1. Active company & tenant scope valid
+ * 1. Active company, active subscription, and valid tenant scope
  * 2. Requested feature enabled for that company
- * 3. Authenticated user has the required granular permission
+ * 3. Authenticated user has the required granular permission (deny-by-default)
  * 4. Record-level authorization (company, branch, department, assigned-record, own-record)
+ * 5. Maker-Checker Segregation of Duties (approver != initiator)
  *
  * Includes cache invalidation for immediate permission refresh after role changes.
  */
@@ -42,6 +44,7 @@ public class AuthorizationEvaluator {
     private final BranchRepository branchRepository;
     private final RbacUserRoleRepository userRoleRepository;
     private final UserBranchAssignmentRepository branchAssignmentRepository;
+    private final SubscriptionValidationService subscriptionValidationService;
 
     // Permission cache with TTL support
     private final Map<String, CachedPermission> permissionCache = new ConcurrentHashMap<>();
@@ -62,7 +65,7 @@ public class AuthorizationEvaluator {
             FeatureAccessService featureAccessService,
             TenantRepository tenantRepository
     ) {
-        this(featureAccessService, tenantRepository, null, null, null, null);
+        this(featureAccessService, tenantRepository, null, null, null, null, null);
     }
 
     @Autowired
@@ -72,7 +75,8 @@ public class AuthorizationEvaluator {
             ObjectProvider<DepartmentRepository> departmentRepository,
             ObjectProvider<BranchRepository> branchRepository,
             ObjectProvider<RbacUserRoleRepository> userRoleRepository,
-            ObjectProvider<UserBranchAssignmentRepository> branchAssignmentRepository
+            ObjectProvider<UserBranchAssignmentRepository> branchAssignmentRepository,
+            ObjectProvider<SubscriptionValidationService> subscriptionValidationProvider
     ) {
         this.featureAccessService = featureAccessService;
         this.tenantRepository = tenantRepository;
@@ -80,10 +84,11 @@ public class AuthorizationEvaluator {
         this.branchRepository = branchRepository != null ? branchRepository.getIfAvailable() : null;
         this.userRoleRepository = userRoleRepository != null ? userRoleRepository.getIfAvailable() : null;
         this.branchAssignmentRepository = branchAssignmentRepository != null ? branchAssignmentRepository.getIfAvailable() : null;
+        this.subscriptionValidationService = subscriptionValidationProvider != null ? subscriptionValidationProvider.getIfAvailable() : null;
     }
 
     /**
-     * Full authorization check including feature enablement and tenant scope.
+     * Full authorization check including active subscription, feature enablement, and tenant scope.
      */
     public boolean allow(Authentication authentication, String permissionCode, String featureKey) {
         if (!hasPermission(authentication, permissionCode)) {
@@ -110,6 +115,11 @@ public class AuthorizationEvaluator {
             }
         }
 
+        // Subscription must be active for non-platform business operations
+        if (!principal.isPlatformRole() && subscriptionValidationService != null && !subscriptionValidationService.isActive()) {
+            return false;
+        }
+
         // Requested feature is enabled for that company
         if (featureKey != null && !featureKey.isBlank()) {
             return featureAccessService.isEnabledForTenant(tenantId, featureKey);
@@ -119,7 +129,7 @@ public class AuthorizationEvaluator {
     }
 
     /**
-     * Granular permission check with caching.
+     * Granular permission check with caching (fail-closed on null/blank permission codes).
      */
     public boolean hasPermission(Authentication authentication, String permissionCode) {
         if (authentication == null || !authentication.isAuthenticated()) {
@@ -132,9 +142,9 @@ public class AuthorizationEvaluator {
             return false;
         }
         if (permissionCode == null || permissionCode.isBlank()) {
-            return true;
+            return false;
         }
-        if (principal.isPlatformSuperAdmin()) {
+        if (principal.isPlatformSuperAdmin() && permissionCode.toUpperCase().startsWith("PLATFORM.")) {
             return true;
         }
         String cacheKey = principal.getId() + ":" + permissionCode;
@@ -155,6 +165,23 @@ public class AuthorizationEvaluator {
     }
 
     /**
+     * Centralized Maker-Checker Segregation of Duties check.
+     * Ensures the approver possesses the required approval permission and is not the creator/initiator.
+     */
+    public boolean canApproveMakerChecker(Authentication authentication, String approvalPermissionCode, UUID initiatorUserId) {
+        if (!hasPermission(authentication, approvalPermissionCode)) {
+            return false;
+        }
+        if (!(authentication.getPrincipal() instanceof UserPrincipal principal)) {
+            return false;
+        }
+        if (initiatorUserId != null && initiatorUserId.equals(principal.getId())) {
+            return false;
+        }
+        return true;
+    }
+
+    /**
      * Record-level authorization check.
      * Evaluates if user has access to a specific record based on scope rules.
      */
@@ -171,13 +198,14 @@ public class AuthorizationEvaluator {
         UUID userTenantId = principal.getTenantId();
         UUID userId = principal.getId();
 
-        // Platform roles have cross-tenant access
+        // Platform roles may only access a tenant record when TenantContext was explicitly bound via an active grant
         if (principal.isPlatformRole()) {
-            return true;
+            UUID grantedTenantId = TenantContext.getTenantId();
+            return grantedTenantId != null && recordTenantId != null && grantedTenantId.equals(recordTenantId);
         }
 
         // Tenant isolation - user can only access records in their tenant
-        if (userTenantId != null && recordTenantId != null && !userTenantId.equals(recordTenantId)) {
+        if (userTenantId == null || recordTenantId == null || !userTenantId.equals(recordTenantId)) {
             return false;
         }
 
@@ -188,7 +216,7 @@ public class AuthorizationEvaluator {
             case DEPARTMENT -> recordDepartmentId != null && hasDepartmentAccess(principal, recordDepartmentId);
             case ASSIGNED -> recordAssignedToId != null && recordAssignedToId.equals(userId);
             case OWN -> recordOwnerId != null && recordOwnerId.equals(userId);
-            case NONE -> true;
+            case NONE -> false;
         };
     }
 

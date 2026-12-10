@@ -4,6 +4,7 @@ import { Loading } from '../../shared/components/Loading';
 import { useAuth } from '../../platform/authentication/auth-context';
 import { useFeatures } from '../../platform/features/FeatureContext';
 import { canAccessPath } from '../../platform/authorization/path-permissions';
+import { isPlatformRoleName } from '../../platform/authorization/permissions';
 import { usePermissions } from '../../platform/authorization/PermissionContext';
 
 export function AuthGuard() {
@@ -40,9 +41,20 @@ export function FeatureRouteGuard({ featureKey, children }: { featureKey: string
 
 export function PlatformAdminGuard({ children }: { children: ReactNode }) {
   const { user } = useAuth();
-  const role = user?.role?.toUpperCase() ?? '';
-  if (!['PLATFORM_SUPER_ADMIN', 'PLATFORM_ADMIN', 'PLATFORM_SUPPORT', 'PLATFORM_SUPPORT_ADMIN'].includes(role)) {
+  const location = useLocation();
+  if (!isPlatformRoleName(user?.role)) {
     return <Navigate to="/dashboard" replace />;
+  }
+  const effectivePath = location.search ? `${location.pathname}${location.search}` : location.pathname;
+  if (!canAccessPath(effectivePath, user?.role, user?.username)) {
+    return (
+      <div className="bg-white border border-slate-200 rounded-xl p-8 text-center max-w-lg mx-auto mt-12">
+        <h2 className="text-lg font-semibold text-slate-900">Access Denied</h2>
+        <p className="text-sm text-slate-500 mt-2">
+          Your platform role does not have permission to access <span className="font-mono text-xs">{effectivePath}</span>.
+        </p>
+      </div>
+    );
   }
   return <>{children}</>;
 }

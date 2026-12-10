@@ -1,6 +1,9 @@
 package com.project.modules.sales.application.service;
 
+import com.project.modules.authorization.application.service.AuthorizationEvaluator;
 import com.project.modules.crm.api.OpportunitySalesOrderPort;
+import com.project.modules.glassengineering.infrastructure.repository.ProductRepository;
+import com.project.modules.platformsettings.domain.exception.BusinessRuleException;
 import com.project.modules.platformsettings.domain.exception.ConflictException;
 import com.project.modules.platformsettings.domain.exception.ResourceNotFoundException;
 import com.project.modules.sales.application.dto.SalesDtos.*;
@@ -8,6 +11,7 @@ import com.project.modules.sales.domain.model.*;
 import com.project.modules.sales.infrastructure.repository.*;
 import com.project.modules.subscriptionmanagement.api.EntitlementPort;
 import com.project.modules.tenancy.api.TenantContext;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
@@ -19,6 +23,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @Service
@@ -30,6 +35,9 @@ public class SalesService implements OpportunitySalesOrderPort {
     private final SalesOrderRepository salesOrderRepo;
     private final SalesOrderAmendmentRepository amendmentRepo;
     private final EntitlementPort entitlementPort;
+    private final ProductionOrderRepository productionOrderRepo;
+    private final ProductRepository productRepo;
+    private final AuthorizationEvaluator authorizationEvaluator;
 
     public SalesService(
             SalesEnquiryRepository enquiryRepo,
@@ -37,7 +45,10 @@ public class SalesService implements OpportunitySalesOrderPort {
             QuotationItemRepository quotationItemRepo,
             SalesOrderRepository salesOrderRepo,
             SalesOrderAmendmentRepository amendmentRepo,
-            org.springframework.beans.factory.ObjectProvider<EntitlementPort> entitlementPortProvider
+            org.springframework.beans.factory.ObjectProvider<EntitlementPort> entitlementPortProvider,
+            ProductionOrderRepository productionOrderRepo,
+            ProductRepository productRepo,
+            AuthorizationEvaluator authorizationEvaluator
     ) {
         this.enquiryRepo = enquiryRepo;
         this.quotationRepo = quotationRepo;
@@ -45,6 +56,9 @@ public class SalesService implements OpportunitySalesOrderPort {
         this.salesOrderRepo = salesOrderRepo;
         this.amendmentRepo = amendmentRepo;
         this.entitlementPort = entitlementPortProvider != null ? entitlementPortProvider.getIfAvailable() : null;
+        this.productionOrderRepo = productionOrderRepo;
+        this.productRepo = productRepo;
+        this.authorizationEvaluator = authorizationEvaluator;
     }
 
     private void consumeQuota(UUID tenantId, String quotaCode, String idempotencyKey, String resourceType) {
@@ -186,6 +200,9 @@ public class SalesService implements OpportunitySalesOrderPort {
     public QuotationResponse submitForApproval(UUID id) {
         QuotationEntity q = quotationRepo.findByIdAndTenantId(id, TenantContext.currentOrDefault())
                 .orElseThrow(() -> new ResourceNotFoundException("Quotation not found"));
+        if (!"DRAFT".equals(q.getStatus())) {
+            throw new ConflictException("Only DRAFT quotations can be submitted for approval (current: " + q.getStatus() + ")");
+        }
         q.setStatus("PENDING_APPROVAL");
         return toQuotationResponse(quotationRepo.save(q));
     }
@@ -194,8 +211,15 @@ public class SalesService implements OpportunitySalesOrderPort {
     public QuotationResponse approveQuotation(UUID id) {
         QuotationEntity q = quotationRepo.findByIdAndTenantId(id, TenantContext.currentOrDefault())
                 .orElseThrow(() -> new ResourceNotFoundException("Quotation not found"));
+        if (!"PENDING_APPROVAL".equals(q.getStatus())) {
+            throw new ConflictException("Quotation must be in PENDING_APPROVAL state before approval (current: " + q.getStatus() + ")");
+        }
         if (q.getCreatedBy() != null && q.getCreatedBy().equalsIgnoreCase(actor())) {
             throw new ConflictException("Self-approval is not permitted: the quotation creator must be different from the approver");
+        }
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (!authorizationEvaluator.canApproveMakerChecker(auth, q.getCreatedBy())) {
+            throw new AccessDeniedException("Segregation of Duties violation: quotation creator cannot approve their own quotation");
         }
         q.setStatus("APPROVED");
         q.setApprovedBy(actor());
@@ -207,8 +231,8 @@ public class SalesService implements OpportunitySalesOrderPort {
     public QuotationResponse sendQuotation(UUID id) {
         QuotationEntity q = quotationRepo.findByIdAndTenantId(id, TenantContext.currentOrDefault())
                 .orElseThrow(() -> new ResourceNotFoundException("Quotation not found"));
-        if (!"APPROVED".equals(q.getStatus()) && !"DRAFT".equals(q.getStatus())) {
-            throw new ConflictException("Quotation must be approved before sending");
+        if (!"APPROVED".equals(q.getStatus())) {
+            throw new ConflictException("Quotation must be APPROVED before sending to customer (current: " + q.getStatus() + ")");
         }
         q.setStatus("SENT");
         return toQuotationResponse(quotationRepo.save(q));
@@ -218,6 +242,9 @@ public class SalesService implements OpportunitySalesOrderPort {
     public QuotationResponse acceptQuotation(UUID id, AcceptQuotationRequest req) {
         QuotationEntity q = quotationRepo.findByIdAndTenantId(id, TenantContext.currentOrDefault())
                 .orElseThrow(() -> new ResourceNotFoundException("Quotation not found"));
+        if (!"SENT".equals(q.getStatus()) && !"APPROVED".equals(q.getStatus())) {
+            throw new ConflictException("Quotation must be SENT before customer acceptance (current: " + q.getStatus() + ")");
+        }
         q.setStatus("ACCEPTED");
         if (req != null) {
             q.setCustomerPoNumber(req.customerPoNumber());
@@ -233,6 +260,9 @@ public class SalesService implements OpportunitySalesOrderPort {
                 .orElseThrow(() -> new ResourceNotFoundException("Quotation not found"));
         if ("CONVERTED".equals(q.getStatus())) {
             throw new ConflictException("Quotation already converted to sales order");
+        }
+        if (!"ACCEPTED".equals(q.getStatus())) {
+            throw new ConflictException("Quotation must be ACCEPTED with customer confirmation before converting to Sales Order");
         }
         SalesOrderEntity so = new SalesOrderEntity();
         so.setTenantId(tenantId);
@@ -311,6 +341,53 @@ public class SalesService implements OpportunitySalesOrderPort {
                 saved.getCreatedAt(),
                 saved.getUpdatedAt()
         );
+    }
+
+    @Transactional
+    public Map<String, Object> releaseToProduction(UUID salesOrderId) {
+        UUID tenantId = TenantContext.currentOrDefault();
+        SalesOrderEntity so = salesOrderRepo.findByIdAndTenantId(salesOrderId, tenantId)
+                .orElseThrow(() -> new ResourceNotFoundException("Sales order not found"));
+        if (so.getProductionOrderId() != null) {
+            throw new ConflictException("Sales order has already been released to production order " + so.getProductionOrderId());
+        }
+
+        List<QuotationItemEntity> items = so.getQuotationId() != null
+                ? quotationItemRepo.findByQuotationIdAndRevisionNoOrderByLineNoAsc(so.getQuotationId(), 1)
+                : List.of();
+        QuotationItemEntity primary = items.isEmpty() ? null : items.get(0);
+
+        UUID productId = productRepo.findAll().stream()
+                .findFirst()
+                .map(p -> p.getId())
+                .orElseThrow(() -> new BusinessRuleException("At least one active product specification is required to release production order"));
+
+        ProductionOrderEntity po = new ProductionOrderEntity();
+        po.setOrderNo(nextNo("PO-MFG"));
+        po.setCustomerId(so.getCustomerId());
+        po.setProjectId(so.getProjectId());
+        po.setProductId(productId);
+        po.setGlassSpec(primary != null && primary.getGlassType() != null
+                ? (primary.getThicknessMm() != null ? primary.getThicknessMm().stripTrailingZeros().toPlainString() + "mm " : "") + primary.getGlassType()
+                : "10mm Tempered Clear Glass");
+        po.setWidthMm(primary != null && primary.getWidthMm() != null ? primary.getWidthMm() : BigDecimal.valueOf(1200));
+        po.setHeightMm(primary != null && primary.getHeightMm() != null ? primary.getHeightMm() : BigDecimal.valueOf(2400));
+        int totalQty = items.isEmpty() ? 1 : items.stream().mapToInt(QuotationItemEntity::getQuantity).sum();
+        po.setQuantity(Math.max(1, totalQty));
+        BigDecimal totalArea = items.isEmpty()
+                ? po.getWidthMm().multiply(po.getHeightMm()).divide(BigDecimal.valueOf(1_000_000L), 3, RoundingMode.HALF_UP)
+                : items.stream().map(QuotationItemEntity::getAreaM2).reduce(BigDecimal.ZERO, BigDecimal::add).setScale(3, RoundingMode.HALF_UP);
+        po.setAreaM2(totalArea.compareTo(BigDecimal.ZERO) > 0 ? totalArea : BigDecimal.ONE);
+        po.setDeliveryDate(so.getDeliveryDate() != null ? so.getDeliveryDate() : LocalDate.now().plusDays(14));
+        po.setInstructions("Released from Sales Order " + so.getSalesOrderNo() + (so.getCustomerPoNumber() != null ? " (PO: " + so.getCustomerPoNumber() + ")" : ""));
+        po.setStatus(OrderStatus.CONFIRMED);
+        ProductionOrderEntity savedPo = productionOrderRepo.saveAndFlush(po);
+
+        so.setProductionOrderId(savedPo.getId());
+        so.setStatus("IN_PRODUCTION");
+        SalesOrderEntity savedSo = salesOrderRepo.saveAndFlush(so);
+
+        return Map.of("salesOrder", savedSo, "productionOrder", savedPo);
     }
 
     public List<SalesOrderResponse> listSalesOrders() {

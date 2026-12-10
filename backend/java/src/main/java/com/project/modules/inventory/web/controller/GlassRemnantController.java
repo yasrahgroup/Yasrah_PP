@@ -2,13 +2,14 @@ package com.project.modules.inventory.web.controller;
 
 import com.project.modules.inventory.application.dto.GlassRemnantDtos.*;
 import com.project.modules.inventory.application.service.GlassRemnantService;
+import com.project.modules.inventory.domain.model.GlassRemnantEventEntity;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
-import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @RestController
@@ -23,42 +24,79 @@ public class GlassRemnantController {
 
     @GetMapping
     @PreAuthorize("@authz.allow(authentication, 'INVENTORY.READ', 'INVENTORY.STOCK_MANAGEMENT')")
-    public List<GlassRemnantResponse> list(
+    public List<RemnantResponse> list(
             @RequestParam(required = false) String status,
-            @RequestParam(required = false) BigDecimal thicknessMm,
-            @RequestParam(required = false) String glassType
+            @RequestParam(required = false) String glassType,
+            @RequestParam(required = false) String rackCode
     ) {
-        return remnantService.list(status, thicknessMm, glassType);
+        return remnantService.listRemnants(status, glassType, rackCode);
     }
 
-    @GetMapping("/{id}")
+    @GetMapping("/yield-report")
     @PreAuthorize("@authz.allow(authentication, 'INVENTORY.READ', 'INVENTORY.STOCK_MANAGEMENT')")
-    public GlassRemnantResponse get(@PathVariable UUID id) {
-        return remnantService.get(id);
+    public RemnantYieldReport yieldReport() {
+        return remnantService.getYieldReport();
+    }
+
+    @GetMapping("/{identifier}")
+    @PreAuthorize("@authz.allow(authentication, 'INVENTORY.READ', 'INVENTORY.STOCK_MANAGEMENT')")
+    public RemnantResponse getByCodeOrId(@PathVariable String identifier) {
+        return remnantService.getByCodeOrId(identifier);
+    }
+
+    @GetMapping("/{id}/events")
+    @PreAuthorize("@authz.allow(authentication, 'INVENTORY.READ', 'INVENTORY.STOCK_MANAGEMENT')")
+    public List<GlassRemnantEventEntity> events(@PathVariable UUID id) {
+        return remnantService.getEvents(id);
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("@authz.allow(authentication, 'INVENTORY.WRITE', 'INVENTORY.STOCK_MANAGEMENT')")
-    public GlassRemnantResponse create(@Valid @RequestBody GlassRemnantCreateRequest req) {
-        return remnantService.create(req);
+    public RemnantResponse create(@Valid @RequestBody CreateRemnantRequest req) {
+        return remnantService.createRemnant(req);
+    }
+
+    @PostMapping("/from-cutting")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("@authz.allow(authentication, 'INVENTORY.WRITE', 'INVENTORY.STOCK_MANAGEMENT')")
+    public List<RemnantResponse> batchFromCutting(@Valid @RequestBody BatchCreateRemnantsRequest req) {
+        return remnantService.batchCreateFromCutting(req);
+    }
+
+    @PostMapping("/{id}/register")
+    @PreAuthorize("@authz.allow(authentication, 'INVENTORY.WRITE', 'INVENTORY.STOCK_MANAGEMENT')")
+    public RemnantResponse register(@PathVariable UUID id, @Valid @RequestBody RegisterRemnantRequest req) {
+        return remnantService.registerToStock(id, req);
     }
 
     @PostMapping("/{id}/reserve")
     @PreAuthorize("@authz.allow(authentication, 'INVENTORY.WRITE', 'INVENTORY.STOCK_MANAGEMENT')")
-    public GlassRemnantResponse reserve(
-            @PathVariable UUID id,
-            @RequestBody(required = false) GlassRemnantActionRequest req
-    ) {
+    public RemnantResponse reserve(@PathVariable UUID id, @Valid @RequestBody ReserveRemnantRequest req) {
         return remnantService.reserve(id, req);
     }
 
-    @PostMapping("/{id}/consume")
+    @PostMapping("/{id}/release")
     @PreAuthorize("@authz.allow(authentication, 'INVENTORY.WRITE', 'INVENTORY.STOCK_MANAGEMENT')")
-    public GlassRemnantResponse consume(
-            @PathVariable UUID id,
-            @RequestBody(required = false) GlassRemnantActionRequest req
-    ) {
-        return remnantService.consume(id, req);
+    public RemnantResponse release(@PathVariable UUID id, @RequestBody(required = false) Map<String, String> body) {
+        return remnantService.releaseReservation(id, body != null ? body.get("notes") : null);
+    }
+
+    @PostMapping("/{id}/reuse")
+    @PreAuthorize("@authz.allow(authentication, 'INVENTORY.WRITE', 'INVENTORY.STOCK_MANAGEMENT')")
+    public RemnantResponse reuse(@PathVariable UUID id, @Valid @RequestBody ReuseRemnantRequest req) {
+        return remnantService.markReused(id, req);
+    }
+
+    @PostMapping("/{id}/scrap")
+    @PreAuthorize("@authz.allow(authentication, 'INVENTORY.WRITE', 'INVENTORY.STOCK_MANAGEMENT')")
+    public RemnantResponse scrap(@PathVariable UUID id, @Valid @RequestBody ScrapRemnantRequest req) {
+        return remnantService.scrap(id, req);
+    }
+
+    @PostMapping("/match")
+    @PreAuthorize("@authz.allow(authentication, 'INVENTORY.READ', 'INVENTORY.STOCK_MANAGEMENT')")
+    public List<RemnantMatchResult> match(@Valid @RequestBody MatchRemnantRequest req) {
+        return remnantService.matchAvailableRemnants(req);
     }
 }
