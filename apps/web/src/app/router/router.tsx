@@ -46,6 +46,7 @@ import RealTimeStructuralDemo from '../../modules/glass3dstudio/pages/RealTimeSt
 import { useAuth } from '../../platform/authentication/auth-context';
 import { AuthGuard, PlatformAdminGuard, PermissionRouteGuard } from './guards';
 import { isPlatformRoleName } from '../../platform/authorization/permissions';
+import { ProductionWorkflowPage } from '../../modules/production/components/production-workflow/ProductionWorkflowPage';
 
 function RootIndexRedirect() {
   const { user } = useAuth();

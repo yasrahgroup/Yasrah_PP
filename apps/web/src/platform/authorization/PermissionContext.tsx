@@ -242,7 +242,7 @@ export function PermissionProvider({ children }: { children: ReactNode }) {
     hasPermission,
     hasAnyPermission,
     hasAllPermissions,
-<    checkModulePermission,
+    checkModulePermission,
     canApproveOperation,
     canAccessRecord,
     refreshPermissions,
