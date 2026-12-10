@@ -57,7 +57,7 @@ public class TestDataHelper {
         return userRepository.findByUsername(username).orElseGet(() -> {
             UserEntity u = new UserEntity();
             if (!role.isPlatformRole()) {
-                u.setTenantId(TenantContext.DEFAULT_TENANT_ID);
+                u.setTenantId(TenantContext.currentOrDefault());
             }
             u.setUsername(username);
             u.setFullName(fullName);
@@ -69,8 +69,10 @@ public class TestDataHelper {
     }
 
     public CustomerEntity ensureCustomer(String code, String name) {
-        return customerRepository.findByCode(code).orElseGet(() -> {
+        UUID tenantId = TenantContext.currentOrDefault();
+        return customerRepository.findByTenantIdAndCode(tenantId, code).orElseGet(() -> {
             CustomerEntity c = new CustomerEntity();
+            c.setTenantId(tenantId);
             c.setCode(code);
             c.setName(name);
             return customerRepository.saveAndFlush(c);
@@ -79,6 +81,7 @@ public class TestDataHelper {
 
     public ProjectEntity ensureProject(CustomerEntity customer, String code, String name) {
         ProjectEntity p = new ProjectEntity();
+        p.setTenantId(TenantContext.currentOrDefault());
         p.setCustomerId(customer.getId());
         p.setCode(code);
         p.setName(name);
@@ -92,6 +95,7 @@ public class TestDataHelper {
     public ProductEntity ensureProductEntity(String code, String name, String productType, int litesPerUnit) {
         ProductEntity p = productRepository.findByCode(code).orElseGet(() -> {
             ProductEntity prod = new ProductEntity();
+            prod.setTenantId(TenantContext.currentOrDefault());
             prod.setCode(code);
             prod.setName(name);
             prod.setProductType(productType);

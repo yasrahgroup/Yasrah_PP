@@ -64,6 +64,7 @@ public class OrderService {
     private final NotificationService notificationService;
     private final AppProperties properties;
     private final ApprovedDesignRevisionPort designRevisionPort;
+    private final com.project.modules.subscriptionmanagement.api.EntitlementPort entitlementPort;
 
     public OrderService(
             ProductionOrderRepository orderRepository,
@@ -78,6 +79,26 @@ public class OrderService {
             AppProperties properties,
             ApprovedDesignRevisionPort designRevisionPort
     ) {
+        this(orderRepository, customerRepository, projectRepository, productRepository, jobCardRepository,
+                workCenterRepository, routingStepRepository, syncChangePublisher, notificationService,
+                properties, designRevisionPort, null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public OrderService(
+            ProductionOrderRepository orderRepository,
+            CustomerRepository customerRepository,
+            ProjectRepository projectRepository,
+            ProductRepository productRepository,
+            JobCardRepository jobCardRepository,
+            WorkCenterRepository workCenterRepository,
+            RoutingStepRepository routingStepRepository,
+            SyncChangePublisher syncChangePublisher,
+            NotificationService notificationService,
+            AppProperties properties,
+            ApprovedDesignRevisionPort designRevisionPort,
+            org.springframework.beans.factory.ObjectProvider<com.project.modules.subscriptionmanagement.api.EntitlementPort> entitlementPortProvider
+    ) {
         this.orderRepository = orderRepository;
         this.customerRepository = customerRepository;
         this.projectRepository = projectRepository;
@@ -89,6 +110,7 @@ public class OrderService {
         this.notificationService = notificationService;
         this.properties = properties;
         this.designRevisionPort = designRevisionPort;
+        this.entitlementPort = entitlementPortProvider != null ? entitlementPortProvider.getIfAvailable() : null;
     }
 
     @Transactional
@@ -303,6 +325,12 @@ public class OrderService {
 
         JobCardEntity jobCard = new JobCardEntity();
         jobCard.setJobCardNo(generateJobCardNo());
+        if (entitlementPort != null) {
+            // Active-job quota: only counts OPEN/IN_PRODUCTION cards, so
+            // completing a job releases capacity automatically.
+            entitlementPort.consumeQuota(order.getTenantId(), "PRODUCTION_ACTIVE_JOBS",
+                    "job-card:" + jobCard.getJobCardNo(), "JOB_CARD");
+        }
         jobCard.setProductionOrderId(order.getId());
         jobCard.setQrToken(UUID.randomUUID());
         int ttlHours = (properties != null && properties.getQrTokenTtlHours() > 0) ? properties.getQrTokenTtlHours() : 72;

@@ -11,8 +11,8 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 @RestController
@@ -29,16 +29,36 @@ public class InventoryExtensionController {
 
     public record RackCreateRequest(UUID warehouseId, @NotBlank String rackCode, String zone, BigDecimal capacityQty, String notes) {}
 
+    public record WarehouseRackResponse(
+            UUID id,
+            UUID tenantId,
+            UUID warehouseId,
+            String rackCode,
+            String zone,
+            BigDecimal capacityQty,
+            BigDecimal currentQty,
+            String notes,
+            Instant createdAt
+    ) {}
+
+    public record InventoryValuationResponse(
+            long totalSkus,
+            BigDecimal totalQtyOnHand,
+            BigDecimal totalQtyReserved,
+            BigDecimal totalValuation
+    ) {}
+
     @GetMapping("/racks")
     @PreAuthorize("@authz.allow(authentication, 'INVENTORY.READ', 'INVENTORY.STOCK_MANAGEMENT')")
-    public List<WarehouseRackEntity> listRacks() {
-        return rackRepo.findByTenantIdOrderByRackCodeAsc(TenantContext.currentOrDefault());
+    public List<WarehouseRackResponse> listRacks() {
+        return rackRepo.findByTenantIdOrderByRackCodeAsc(TenantContext.currentOrDefault())
+                .stream().map(InventoryExtensionController::toResponse).toList();
     }
 
     @PostMapping("/racks")
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("@authz.allow(authentication, 'INVENTORY.WRITE', 'INVENTORY.STOCK_MANAGEMENT')")
-    public WarehouseRackEntity createRack(@Valid @RequestBody RackCreateRequest req) {
+    public WarehouseRackResponse createRack(@Valid @RequestBody RackCreateRequest req) {
         WarehouseRackEntity r = new WarehouseRackEntity();
         r.setTenantId(TenantContext.currentOrDefault());
         r.setWarehouseId(req.warehouseId());
@@ -46,12 +66,12 @@ public class InventoryExtensionController {
         r.setZone(req.zone());
         r.setCapacityQty(req.capacityQty() != null ? req.capacityQty() : BigDecimal.ZERO);
         r.setNotes(req.notes());
-        return rackRepo.save(r);
+        return toResponse(rackRepo.save(r));
     }
 
     @GetMapping("/valuation")
     @PreAuthorize("@authz.allow(authentication, 'INVENTORY.READ', 'INVENTORY.STOCK_MANAGEMENT')")
-    public Map<String, Object> valuation() {
+    public InventoryValuationResponse valuation() {
         UUID tenantId = TenantContext.currentOrDefault();
         Object[] row = (Object[]) entityManager.createNativeQuery(
                 "SELECT COUNT(DISTINCT rm.id), COALESCE(SUM(s.quantity_on_hand), 0), COALESCE(SUM(s.quantity_reserved), 0), " +
@@ -59,11 +79,32 @@ public class InventoryExtensionController {
                 "FROM raw_materials rm LEFT JOIN raw_material_stock s ON s.material_id = rm.id " +
                 "WHERE rm.tenant_id = :tid"
         ).setParameter("tid", tenantId).getSingleResult();
-        return Map.of(
-                "totalSkus", ((Number) row[0]).longValue(),
-                "totalQtyOnHand", row[1],
-                "totalQtyReserved", row[2],
-                "totalValuation", row[3]
+        return new InventoryValuationResponse(
+                ((Number) row[0]).longValue(),
+                toBigDecimal(row[1]),
+                toBigDecimal(row[2]),
+                toBigDecimal(row[3])
+        );
+    }
+
+    private static BigDecimal toBigDecimal(Object val) {
+        if (val == null) return BigDecimal.ZERO;
+        if (val instanceof BigDecimal bd) return bd;
+        if (val instanceof Number n) return BigDecimal.valueOf(n.doubleValue());
+        return new BigDecimal(val.toString());
+    }
+
+    private static WarehouseRackResponse toResponse(WarehouseRackEntity r) {
+        return new WarehouseRackResponse(
+                r.getId(),
+                r.getTenantId(),
+                r.getWarehouseId(),
+                r.getRackCode(),
+                r.getZone(),
+                r.getCapacityQty(),
+                r.getCurrentQty(),
+                r.getNotes(),
+                r.getCreatedAt()
         );
     }
 }

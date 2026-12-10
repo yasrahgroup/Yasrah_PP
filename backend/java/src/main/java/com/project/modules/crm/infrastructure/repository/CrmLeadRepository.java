@@ -10,4 +10,6 @@ public interface CrmLeadRepository extends JpaRepository<CrmLeadEntity, UUID> {
     List<CrmLeadEntity> findByTenantIdOrderByCreatedAtDesc(UUID tenantId);
     List<CrmLeadEntity> findByTenantIdAndStatusOrderByCreatedAtDesc(UUID tenantId, String status);
     Optional<CrmLeadEntity> findByIdAndTenantId(UUID id, UUID tenantId);
+    long countByTenantId(java.util.UUID tenantId);
+
 }

@@ -10,6 +10,7 @@ import { syncManager } from '../src/offline-sync/engine/sync-manager';
 import { useAppStore } from '../src/shared/useAppStore';
 import { Colors } from '../src/shared/tokens';
 import { MobilePermissionProvider } from '../src/platform/authorization/PermissionContext';
+import { resolveMobileLanguage } from '../src/shared/language';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -49,6 +50,12 @@ export default function RootLayout() {
       router.replace('/(tabs)/dashboard');
     }
   }, [isAuthenticated, isRestoring, router, segments]);
+
+  useEffect(() => {
+    if (isAuthenticated) {
+      void resolveMobileLanguage();
+    }
+  }, [isAuthenticated]);
 
   if (isRestoring) {
     return (

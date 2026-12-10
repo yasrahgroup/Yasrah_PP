@@ -7,10 +7,14 @@ import com.project.modules.procurement.domain.event.ProcurementGoodsAcceptedEven
 import com.project.modules.tenancy.api.TenantContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.event.TransactionPhase;
+import org.springframework.transaction.event.TransactionalEventListener;
 
 import java.math.BigDecimal;
+import java.util.UUID;
 
 @Component
 public class ProcurementInventoryEventListener {
@@ -27,14 +31,17 @@ public class ProcurementInventoryEventListener {
         this.rawMaterialService = rawMaterialService;
     }
 
-    @EventListener
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void onGoodsAccepted(ProcurementGoodsAcceptedEvent event) {
         if (event.acceptedQty() == null || event.acceptedQty().compareTo(BigDecimal.ZERO) <= 0) {
             return;
         }
-        java.util.UUID tenantId = event.tenantId() != null ? event.tenantId() : TenantContext.currentOrDefault();
-        rawMaterialRepository.findByTenantIdAndCode(tenantId, event.materialCode()).ifPresentOrElse(material -> {
-            try {
+        UUID tenantId = event.tenantId() != null ? event.tenantId() : TenantContext.currentOrDefault();
+        UUID previousTenant = TenantContext.getTenantId();
+        TenantContext.setTenantId(tenantId);
+        try {
+            rawMaterialRepository.findByTenantIdAndCode(tenantId, event.materialCode()).ifPresentOrElse(material -> {
                 rawMaterialService.createMovement(new RawMaterialMovementCreate(
                         material.getId(),
                         null,
@@ -49,9 +56,17 @@ public class ProcurementInventoryEventListener {
                         event.batchNo(),
                         "Auto-received from Procurement GRN " + event.grnNumber()
                 ), event.actorId());
-            } catch (Exception ex) {
-                log.warn("Failed to auto-post inventory receipt for GRN {}: {}", event.grnNumber(), ex.getMessage());
+            }, () -> log.debug("Material code {} not found in raw_materials; skipping auto-receipt for GRN {}",
+                    event.materialCode(), event.grnNumber()));
+        } catch (RuntimeException ex) {
+            log.error("Failed to auto-post inventory receipt for GRN {}: {}", event.grnNumber(), ex.getMessage(), ex);
+            throw ex;
+        } finally {
+            if (previousTenant != null) {
+                TenantContext.setTenantId(previousTenant);
+            } else {
+                TenantContext.clear();
             }
-        }, () -> log.debug("Material code {} not found in raw_materials; skipping auto-receipt for GRN {}", event.materialCode(), event.grnNumber()));
+        }
     }
 }

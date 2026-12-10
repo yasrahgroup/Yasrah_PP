@@ -8,6 +8,10 @@ import com.project.modules.featuremanagement.application.service.FeatureAccessSe
 import com.project.modules.identity.domain.model.UserEntity;
 import com.project.modules.identity.domain.model.UserRole;
 import com.project.modules.identity.infrastructure.repository.UserRepository;
+import com.project.modules.subscriptionmanagement.application.service.SubscriptionLifecycleService;
+import com.project.modules.subscriptionmanagement.application.service.SubscriptionLifecycleService.CreateSubscriptionRequest;
+import com.project.modules.subscriptionmanagement.domain.model.SubscriptionPlanEntity;
+import com.project.modules.subscriptionmanagement.infrastructure.repository.SubscriptionPlanRepository;
 import com.project.modules.tenancy.domain.model.CrossCompanyAccessGrantEntity;
 import com.project.modules.tenancy.domain.model.TenantEntity;
 import com.project.modules.tenancy.infrastructure.repository.CrossCompanyAccessGrantRepository;
@@ -67,6 +71,7 @@ public class PlatformAdminService {
             String slug,
             String name,
             String subscriptionTier,
+            String planCode,
             boolean isDemo,
             String contactEmail,
             String customDomain,
@@ -97,6 +102,8 @@ public class PlatformAdminService {
     private final FeatureAccessService featureAccessService;
     private final SecurityAuditService securityAuditService;
     private final PasswordEncoder passwordEncoder;
+    private final SubscriptionPlanRepository subscriptionPlanRepository;
+    private final SubscriptionLifecycleService subscriptionLifecycleService;
 
     public PlatformAdminService(
             TenantRepository tenantRepository,
@@ -105,7 +112,9 @@ public class PlatformAdminService {
             CrossCompanyAccessGrantRepository grantRepository,
             FeatureAccessService featureAccessService,
             SecurityAuditService securityAuditService,
-            PasswordEncoder passwordEncoder
+            PasswordEncoder passwordEncoder,
+            SubscriptionPlanRepository subscriptionPlanRepository,
+            SubscriptionLifecycleService subscriptionLifecycleService
     ) {
         this.tenantRepository = tenantRepository;
         this.userRepository = userRepository;
@@ -114,6 +123,8 @@ public class PlatformAdminService {
         this.featureAccessService = featureAccessService;
         this.securityAuditService = securityAuditService;
         this.passwordEncoder = passwordEncoder;
+        this.subscriptionPlanRepository = subscriptionPlanRepository;
+        this.subscriptionLifecycleService = subscriptionLifecycleService;
     }
 
     public PlatformDashboardView getDashboard() {
@@ -151,12 +162,49 @@ public class PlatformAdminService {
             throw new IllegalArgumentException("Company slug already exists: " + normalizedSlug);
         }
 
+        // Resolve the explicitly requested onboarding plan. planCode wins;
+        // subscriptionTier is kept as a legacy alias. There is no implicit
+        // plan: an unresolvable code fails the whole onboarding transaction.
+        String requestedPlan = (req.planCode() != null && !req.planCode().isBlank())
+                ? req.planCode().trim()
+                : (req.subscriptionTier() != null && !req.subscriptionTier().isBlank()
+                        ? req.subscriptionTier().trim() : null);
+        SubscriptionPlanEntity plan = requestedPlan == null ? null
+                : subscriptionPlanRepository.findByPlanCodeIgnoreCase(requestedPlan)
+                        .filter(p -> "ACTIVE".equalsIgnoreCase(p.getStatus()))
+                        .orElseThrow(() -> new com.project.modules.platformsettings.domain.exception
+                                .BusinessRuleException("SUBSCRIPTION_PLAN_INVALID",
+                                        "Unknown or inactive subscription plan: " + requestedPlan));
+        if (plan == null) {
+            throw new com.project.modules.platformsettings.domain.exception
+                    .BusinessRuleException("SUBSCRIPTION_PLAN_INVALID",
+                            "A subscription plan is required to onboard a company");
+        }
+
+        // Generate the tenant id up front and run the whole onboarding under the
+        // NEW tenant's context: the connection-level RLS session variable is
+        // fixed at checkout, so subscription/user inserts for the new tenant
+        // would otherwise violate the tenant_isolation_policy WITH CHECK.
+        UUID newTenantId = java.util.UUID.randomUUID();
+        UUID previousTenantContext = com.project.modules.tenancy.api.TenantContext.getTenantId();
+        com.project.modules.tenancy.api.TenantContext.setTenantId(newTenantId);
+        try {
+            return doCreateCompany(req, actorId, actorUsername, newTenantId, normalizedSlug, plan);
+        } finally {
+            com.project.modules.tenancy.api.TenantContext.setTenantId(previousTenantContext);
+        }
+    }
+
+    private CompanySummaryView doCreateCompany(
+            CreateCompanyRequest req, UUID actorId, String actorUsername,
+            UUID newTenantId, String normalizedSlug, SubscriptionPlanEntity plan
+    ) {
         TenantEntity tenant = new TenantEntity();
+        tenant.setId(newTenantId);
         tenant.setSlug(normalizedSlug);
         tenant.setName(req.name().trim());
         tenant.setStatus(req.isDemo() ? "TRIAL" : "ACTIVE");
-        tenant.setSubscriptionTier(req.subscriptionTier() != null && !req.subscriptionTier().isBlank()
-                ? req.subscriptionTier().trim().toUpperCase() : "ENTERPRISE");
+        tenant.setSubscriptionTier(plan.getPlanCode());
         tenant.setDemo(req.isDemo());
         if (req.customDomain() != null && !req.customDomain().isBlank()) {
             String domain = req.customDomain().trim().toLowerCase();
@@ -172,6 +220,14 @@ public class PlatformAdminService {
         tenant.setConfigVersion(1);
         tenant.setUpdatedBy(actorId);
         TenantEntity saved = tenantRepository.save(tenant);
+
+        // Provision the subscription from the selected plan before creating the
+        // company administrator, so the admin user counts against the plan's
+        // user quota from the start. All steps share this transaction.
+        subscriptionLifecycleService.createSubscription(saved.getId(),
+                new CreateSubscriptionRequest(plan.getPlanCode(), "ACTIVE", req.isDemo(),
+                        false, null, "Tenant onboarding"),
+                actorId, actorUsername);
 
         if (req.adminUsername() != null && !req.adminUsername().isBlank()
                 && req.adminPassword() != null && !req.adminPassword().isBlank()) {

@@ -27,8 +27,7 @@ class ArchitectureTest {
             "platformsettings", "observability",
             "organization", "crm", "sales", "procurement", "inventory",
             "glassengineering", "production", "projects", "qualitymanagement",
-            "finance", "reporting", "estimation", "glass3dstudio", "sitesurvey",
-            "infrastructure"
+            "finance", "reporting", "estimation", "glass3dstudio", "sitesurvey"
     );
 
     @Test

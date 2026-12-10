@@ -1,5 +1,6 @@
 package com.project.modules.qualitymanagement.domain.model;
 
+import com.project.modules.tenancy.api.TenantContext;
 import jakarta.persistence.*;
 import java.time.Instant;
 import java.util.UUID;
@@ -11,6 +12,9 @@ public class QcInspectionEntity {
     @Id
     @Column(columnDefinition = "uuid")
     private UUID id;
+
+    @Column(name = "tenant_id", nullable = false, columnDefinition = "uuid")
+    private UUID tenantId;
 
     @Column(name = "routing_step_id", nullable = false, columnDefinition = "uuid")
     private UUID routingStepId;
@@ -43,6 +47,7 @@ public class QcInspectionEntity {
     @PrePersist
     void onCreate() {
         if (id == null) id = UUID.randomUUID();
+        if (tenantId == null) tenantId = TenantContext.currentOrDefault();
         Instant now = Instant.now();
         if (inspectedAt == null) inspectedAt = now;
         updatedAt = now;
@@ -55,6 +60,8 @@ public class QcInspectionEntity {
 
     public UUID getId() { return id; }
     public void setId(UUID id) { this.id = id; }
+    public UUID getTenantId() { return tenantId; }
+    public void setTenantId(UUID tenantId) { this.tenantId = tenantId; }
     public UUID getRoutingStepId() { return routingStepId; }
     public void setRoutingStepId(UUID routingStepId) { this.routingStepId = routingStepId; }
     public UUID getInspectorId() { return inspectorId; }

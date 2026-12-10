@@ -9,4 +9,6 @@ import java.util.UUID;
 public interface QuotationRepository extends JpaRepository<QuotationEntity, UUID> {
     List<QuotationEntity> findByTenantIdOrderByCreatedAtDesc(UUID tenantId);
     Optional<QuotationEntity> findByIdAndTenantId(UUID id, UUID tenantId);
+    long countByTenantId(java.util.UUID tenantId);
+
 }

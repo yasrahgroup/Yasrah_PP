@@ -1,5 +1,6 @@
 package com.project.modules.estimation.application.service;
 
+import com.project.modules.estimation.application.dto.EstimationDtos.*;
 import com.project.modules.estimation.domain.model.BoqItemEntity;
 import com.project.modules.estimation.domain.model.BoqRecordEntity;
 import com.project.modules.estimation.infrastructure.repository.BoqItemRepository;
@@ -182,5 +183,54 @@ public class BoqService {
         saved.setTotalAmount(previous.getTotalAmount());
         saved = boqRepository.save(saved);
         return new BoqDetail(saved, itemRepository.findByTenantIdAndBoqIdOrderByLineNoAsc(tenantId, saved.getId()));
+    }
+
+    public List<BoqRecordResponse> listDtos(UUID projectId) {
+        return list(projectId).stream().map(this::toBoqDto).toList();
+    }
+
+    public BoqDetailResponse getDto(UUID boqId) {
+        return toBoqDetailDto(get(boqId));
+    }
+
+    @Transactional
+    public BoqDetailResponse createDto(BoqCreateRequest request) {
+        return toBoqDetailDto(create(request));
+    }
+
+    @Transactional
+    public BoqRecordResponse approveDto(UUID boqId, BoqApprovalRequest request) {
+        return toBoqDto(approve(boqId, request));
+    }
+
+    @Transactional
+    public BoqDetailResponse supersedeDto(UUID boqId, String notes) {
+        return toBoqDetailDto(supersede(boqId, notes));
+    }
+
+    private BoqRecordResponse toBoqDto(BoqRecordEntity b) {
+        return new BoqRecordResponse(
+                b.getId(), b.getTenantId(), b.getBoqNo(), b.getProjectId(), b.getCustomerId(),
+                b.getEstimationId(), b.getQuotationId(), b.getDesignId(), b.getDesignVersionId(),
+                b.getRevisionNo(), b.getStatus(), b.getTotalAreaM2(), b.getTotalAmount(),
+                b.getApprovedBy(), b.getApprovedAt(), b.getSupersededBy(), b.getNotes(),
+                b.getCreatedBy(), b.getCreatedAt(), b.getUpdatedAt()
+        );
+    }
+
+    private BoqItemResponse toBoqItemDto(BoqItemEntity i) {
+        return new BoqItemResponse(
+                i.getId(), i.getTenantId(), i.getBoqId(), i.getLineNo(), i.getItemCode(),
+                i.getDescription(), i.getGlassType(), i.getThicknessMm(), i.getWidthMm(),
+                i.getHeightMm(), i.getQuantity(), i.getAreaM2(), i.getWastagePercent(),
+                i.getUnitCost(), i.getLineTotal(), i.getCreatedAt()
+        );
+    }
+
+    private BoqDetailResponse toBoqDetailDto(BoqDetail detail) {
+        return new BoqDetailResponse(
+                toBoqDto(detail.boq()),
+                detail.items().stream().map(this::toBoqItemDto).toList()
+        );
     }
 }

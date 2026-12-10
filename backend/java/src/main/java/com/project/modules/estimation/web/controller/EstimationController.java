@@ -1,9 +1,8 @@
 package com.project.modules.estimation.web.controller;
 
+import com.project.modules.estimation.application.dto.EstimationDtos.*;
 import com.project.modules.estimation.application.service.EstimationService;
 import com.project.modules.estimation.application.service.EstimationService.*;
-import com.project.modules.estimation.domain.model.EstimationRecordEntity;
-import com.project.modules.estimation.domain.model.TaxConfigurationEntity;
 import com.project.modules.sales.application.dto.SalesDtos.QuotationDetailResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -35,39 +34,39 @@ public class EstimationController {
 
     @GetMapping("/tax-configs")
     @PreAuthorize("@authz.allow(authentication, 'GLASS_ENGINEERING.MANAGE', 'SALES.READ')")
-    public List<TaxConfigurationEntity> listTaxConfigs() {
-        return estimationService.listTaxConfigs();
+    public List<TaxConfigurationResponse> listTaxConfigs() {
+        return estimationService.listTaxConfigDtos();
     }
 
     @PostMapping("/tax-configs")
     @PreAuthorize("@authz.allow(authentication, 'COMPANY.ADMIN', 'GLASS_ENGINEERING.MANAGE')")
-    public TaxConfigurationEntity upsertTaxConfig(@Valid @RequestBody TaxUpsertRequest req) {
-        return estimationService.upsertTaxConfig(req.taxCode(), req.taxName(), req.countryCode(), req.ratePercent(), req.isDefault());
+    public TaxConfigurationResponse upsertTaxConfig(@Valid @RequestBody TaxUpsertRequest req) {
+        return estimationService.upsertTaxConfigDto(req.taxCode(), req.taxName(), req.countryCode(), req.ratePercent(), req.isDefault());
     }
 
     @GetMapping
     @PreAuthorize("@authz.allow(authentication, 'GLASS_ENGINEERING.MANAGE', 'SALES.READ')")
-    public List<EstimationRecordEntity> list() {
-        return estimationService.listEstimations();
+    public List<EstimationRecordResponse> list() {
+        return estimationService.listEstimationDtos();
     }
 
     @GetMapping("/{id}")
     @PreAuthorize("@authz.allow(authentication, 'GLASS_ENGINEERING.MANAGE', 'SALES.READ')")
-    public EstimationDetail get(@PathVariable UUID id) {
-        return estimationService.getEstimation(id);
+    public EstimationDetailResponse get(@PathVariable UUID id) {
+        return estimationService.getEstimationDto(id);
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("@authz.allow(authentication, 'GLASS_ENGINEERING.MANAGE', 'SALES.WRITE')")
-    public EstimationDetail create(@Valid @RequestBody EstimationCreateRequest req) {
-        return estimationService.createEstimation(req);
+    public EstimationDetailResponse create(@Valid @RequestBody EstimationCreateRequest req) {
+        return estimationService.createEstimationDto(req);
     }
 
     @PostMapping("/{id}/approve")
     @PreAuthorize("@authz.allow(authentication, 'SALES.QUOTATION.APPROVE', 'GLASS_ENGINEERING.MANAGE')")
-    public EstimationRecordEntity approve(@PathVariable UUID id) {
-        return estimationService.approveEstimation(id);
+    public EstimationRecordResponse approve(@PathVariable UUID id) {
+        return estimationService.approveEstimationDto(id);
     }
 
     @PostMapping("/{id}/convert-to-quotation")

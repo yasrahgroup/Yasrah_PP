@@ -54,6 +54,7 @@ public class ProcurementService implements ProcurementFacade {
     private final PermissionService permissionService;
     private final SecurityAuditService auditService;
     private final ApplicationEventPublisher eventPublisher;
+    private final com.project.modules.subscriptionmanagement.api.EntitlementPort entitlementPort;
 
     public ProcurementService(
             SupplierRepository supplierRepository,
@@ -71,7 +72,8 @@ public class ProcurementService implements ProcurementFacade {
             FeatureAccessService featureAccessService,
             PermissionService permissionService,
             SecurityAuditService auditService,
-            ApplicationEventPublisher eventPublisher
+            ApplicationEventPublisher eventPublisher,
+            org.springframework.beans.factory.ObjectProvider<com.project.modules.subscriptionmanagement.api.EntitlementPort> entitlementPortProvider
     ) {
         this.supplierRepository = supplierRepository;
         this.purchaseOrderRepository = purchaseOrderRepository;
@@ -89,6 +91,7 @@ public class ProcurementService implements ProcurementFacade {
         this.permissionService = permissionService;
         this.auditService = auditService;
         this.eventPublisher = eventPublisher;
+        this.entitlementPort = entitlementPortProvider != null ? entitlementPortProvider.getIfAvailable() : null;
     }
 
     // ============ SUMMARY ============
@@ -968,6 +971,10 @@ public class ProcurementService implements ProcurementFacade {
             throw new ConflictException("Warehouse code already exists for tenant: " + normalizedCode);
         }
 
+        if (entitlementPort != null) {
+            entitlementPort.consumeQuota(tenantId, "INVENTORY_WAREHOUSES",
+                    "inventory-warehouse:" + normalizedCode, "INVENTORY_WAREHOUSE");
+        }
         WarehouseEntity warehouse = new WarehouseEntity();
         warehouse.setTenantId(tenantId);
         warehouse.setCode(normalizedCode);

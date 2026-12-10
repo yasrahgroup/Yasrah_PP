@@ -116,6 +116,7 @@ class OrderWorkflowIntegrationTest {
 
         // 2. Manager creates valid order with approved design revision -> area = 86.400 m2
         // First create an approved design revision
+        TenantContext.setTenantId(tenantId);
         EngineeringDesignRevisionEntity approvedRevision = helper.ensureApprovedDesignRevision(null);
         UUID revisionId = approvedRevision.getId();
 

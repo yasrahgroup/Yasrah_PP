@@ -62,10 +62,16 @@ class Phase3IntegrationTest {
         UUID tenantId = UUID.randomUUID();
         TenantContext.setTenantId(tenantId);
 
-        SubscriptionStatus created = subscriptionService.getStatusForCurrentTenant();
-        assertThat(created.tenantId()).isEqualTo(tenantId);
-        assertThat(created.planCode()).isEqualTo("ENTERPRISE");
-        assertThat(created.status()).isEqualTo("ACTIVE");
+        // A GET / read must never create or activate a subscription.
+        SubscriptionStatus untouched = subscriptionService.getStatusForCurrentTenant();
+        assertThat(untouched.tenantId()).isEqualTo(tenantId);
+        assertThat(untouched.planCode()).isEqualTo(SubscriptionValidationService.STATUS_NONE);
+        assertThat(untouched.status()).isEqualTo(SubscriptionValidationService.STATUS_NONE);
+        assertThat(subscriptionService.getStatusForCurrentTenant().status())
+                .as("GET must be side-effect free")
+                .isEqualTo(SubscriptionValidationService.STATUS_NONE);
+        assertThat(subscriptionService.isActive()).isFalse();
+        assertThat(subscriptionService.canAddUser(tenantId, 0)).isFalse();
 
         SubscriptionStatus updated = subscriptionService.upsertSubscription(
                 tenantId,

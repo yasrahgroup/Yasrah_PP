@@ -187,7 +187,7 @@ export function Topbar({ user, onLogout, onOpenMobileMenu, mobileMenuOpen = fals
           <button
             type="button"
             onClick={onOpenMobileMenu}
-            className="md:hidden p-2 -ml-1 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-primary)] hover:text-[var(--color-text-primary)] transition-colors focus-ring"
+            className="md:hidden p-2 -ml-1 min-w-[var(--touch-target-min)] min-h-[var(--touch-target-min)] flex items-center justify-center rounded-lg text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-primary)] hover:text-[var(--color-text-primary)] transition-colors duration-[var(--transition-fast)] focus-ring"
             aria-label="Open navigation menu"
             aria-expanded={mobileMenuOpen}
             aria-controls="mobile-navigation"
@@ -213,7 +213,7 @@ export function Topbar({ user, onLogout, onOpenMobileMenu, mobileMenuOpen = fals
 
       <div className="flex items-center gap-3 ml-auto">
         <div ref={searchContainerRef} className="relative hidden sm:block">
-          <div className="flex items-center w-[280px] h-9 border border-[var(--color-border-default)] rounded-md px-3 bg-[var(--color-bg-primary)] focus-within:border-[var(--color-border-focus)]">
+          <div className="flex items-center w-[var(--topbar-search-width)] h-input rounded-md px-3 bg-[var(--color-bg-primary)] border border-[var(--color-border-default)] focus-within:border-[var(--color-border-focus)]">
             <Search className="w-4 h-4 text-[var(--color-text-muted)] flex-shrink-0" aria-hidden="true" />
             <input
               ref={searchInputRef}
@@ -237,7 +237,7 @@ export function Topbar({ user, onLogout, onOpenMobileMenu, mobileMenuOpen = fals
                   handleSelectResult(searchResults[selectedSearchIdx].path);
                 }
               }}
-              className="ml-2 w-full text-xs text-[var(--color-text-primary)] outline-none bg-transparent placeholder-[var(--color-text-muted)]"
+              className="ml-2 w-full text-body-sm text-[var(--color-text-primary)] outline-none bg-transparent placeholder-[var(--color-text-muted)]"
               placeholder="Search"
               aria-label="Global search"
               aria-expanded={searchOpen && trimmedQuery.length > 0}
@@ -247,7 +247,7 @@ export function Topbar({ user, onLogout, onOpenMobileMenu, mobileMenuOpen = fals
 
           {searchOpen && trimmedQuery.length > 0 && (
             <div
-              className="absolute right-0 mt-1.5 w-[340px] bg-[var(--color-bg-surface)] border border-[var(--color-border-default)] rounded-lg shadow-xl overflow-hidden z-[var(--z-dropdown)]"
+              className="absolute right-0 mt-1.5 w-[var(--topbar-dropdown-width-sm)] bg-[var(--color-bg-surface)] border border-[var(--color-border-default)] rounded-lg shadow-xl overflow-hidden z-[var(--z-dropdown)]"
               role="listbox"
               aria-label="Search results"
             >
@@ -269,7 +269,7 @@ export function Topbar({ user, onLogout, onOpenMobileMenu, mobileMenuOpen = fals
                       >
                         <div className="min-w-0">
                           <div className="text-xs font-semibold truncate">{res.label}</div>
-                          <div className="text-[11px] text-[var(--color-text-muted)] truncate">{res.sublabel}</div>
+                          <div className="text-caption text-[var(--color-text-muted)] truncate">{res.sublabel}</div>
                         </div>
                         <ArrowRight className="w-3.5 h-3.5 flex-shrink-0 text-[var(--color-text-muted)]" aria-hidden="true" />
                       </button>
@@ -277,7 +277,7 @@ export function Topbar({ user, onLogout, onOpenMobileMenu, mobileMenuOpen = fals
                   ))}
                 </ul>
               ) : (
-                <div className="px-4 py-6 text-center text-xs text-[var(--color-text-muted)]">
+                <div className="px-4 py-6 text-center text-caption text-[var(--color-text-muted)]">
                   No modules or orders match "{trimmedQuery}"
                 </div>
               )}
@@ -289,7 +289,7 @@ export function Topbar({ user, onLogout, onOpenMobileMenu, mobileMenuOpen = fals
           <button
             type="button"
             onClick={() => setNotificationsOpen((prev) => !prev)}
-            className="relative p-2 text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-bg-primary)] rounded-lg transition-colors focus-ring"
+            className="relative p-2 text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-bg-primary)] rounded-lg transition-colors duration-[var(--transition-fast)] focus-ring"
             aria-label={unreadCount > 0 ? `Notifications (${unreadCount} unread)` : 'Notifications'}
             aria-haspopup="dialog"
             aria-expanded={notificationsOpen}
@@ -297,8 +297,9 @@ export function Topbar({ user, onLogout, onOpenMobileMenu, mobileMenuOpen = fals
             <Bell className="w-5 h-5" aria-hidden="true" />
             {unreadCount > 0 && (
               <span
-                className="absolute right-0.5 top-0.5 min-w-4 h-4 px-1 rounded-full bg-[var(--color-status-danger-text)] text-white text-[9px] leading-4 font-bold"
+                className="absolute right-0.5 top-0.5 min-w-[var(--badge-height-sm)] h-[var(--badge-height-sm)] px-1 rounded-full bg-[var(--color-status-danger-text)] text-white text-caption leading-4 font-bold"
                 aria-label={`${unreadCount} unread notifications`}
+                aria-hidden="true"
               >
                 {unreadCount > 99 ? '99+' : unreadCount}
               </span>
@@ -309,19 +310,19 @@ export function Topbar({ user, onLogout, onOpenMobileMenu, mobileMenuOpen = fals
             <div
               role="dialog"
               aria-label="Notifications"
-              className="absolute right-0 mt-1.5 w-80 sm:w-96 bg-[var(--color-bg-surface)] border border-[var(--color-border-default)] rounded-lg shadow-xl overflow-hidden z-[var(--z-dropdown)]"
+              className="absolute right-0 mt-1.5 w-[var(--topbar-dropdown-width-md)] bg-[var(--color-bg-surface)] border border-[var(--color-border-default)] rounded-lg shadow-xl overflow-hidden z-[var(--z-dropdown)]"
             >
               <div className="px-4 py-3 border-b border-[var(--color-border-subtle)] flex items-center justify-between">
-                <span className="text-sm font-semibold text-[var(--color-text-primary)]">Notifications</span>
+                <span className="text-body-sm font-semibold text-[var(--color-text-primary)]">Notifications</span>
                 {unreadCount > 0 && (
-                  <span className="text-xs font-medium text-[var(--color-brand-primary-text)]">
+                  <span className="text-caption font-medium text-[var(--color-brand-primary-text)]">
                     {unreadCount} unread
                   </span>
                 )}
               </div>
               <div className="max-h-80 overflow-y-auto divide-y divide-[var(--color-border-subtle)]">
                 {notifications.length === 0 ? (
-                  <div className="px-4 py-8 text-center text-xs text-[var(--color-text-muted)]">
+                  <div className="px-4 py-8 text-center text-caption text-[var(--color-text-muted)]">
                     No notifications yet
                   </div>
                 ) : (
@@ -343,13 +344,13 @@ export function Topbar({ user, onLogout, onOpenMobileMenu, mobileMenuOpen = fals
                         }}
                         className="text-left flex-1 min-w-0"
                       >
-                        <div className="text-xs font-semibold text-[var(--color-text-primary)] truncate">
+                        <div className="text-body-sm font-semibold text-[var(--color-text-primary)] truncate">
                           {n.title}
                         </div>
-                        <div className="text-xs text-[var(--color-text-secondary)] mt-0.5 line-clamp-2">
+                        <div className="text-body-sm text-[var(--color-text-secondary)] mt-0.5 line-clamp-2">
                           {n.body}
                         </div>
-                        <div className="text-[10px] text-[var(--color-text-muted)] mt-1">
+                        <div className="text-caption text-[var(--color-text-muted)] mt-1">
                           {formatDistanceToNow(new Date(n.created_at), { addSuffix: true })}
                         </div>
                       </button>
@@ -357,7 +358,7 @@ export function Topbar({ user, onLogout, onOpenMobileMenu, mobileMenuOpen = fals
                         <button
                           type="button"
                           onClick={() => markReadMutation.mutate(n.id)}
-                          className="p-1 rounded text-[var(--color-text-muted)] hover:text-[var(--color-brand-primary-text)]"
+                          className="p-1 rounded text-[var(--color-text-muted)] hover:text-[var(--color-brand-primary-text)] transition-colors duration-[var(--transition-fast)]"
                           title="Mark as read"
                           aria-label="Mark notification as read"
                         >
@@ -373,14 +374,14 @@ export function Topbar({ user, onLogout, onOpenMobileMenu, mobileMenuOpen = fals
         </div>
 
         <div className="hidden sm:flex sm:items-center gap-3">
-          <div className="w-8 h-8 rounded-full bg-[var(--color-brand-primary-light)] flex items-center justify-center text-[var(--color-brand-primary-text)] text-xs font-bold flex-shrink-0" aria-hidden="true">
+          <div className="w-[var(--topbar-avatar-size)] h-[var(--topbar-avatar-size)] rounded-full bg-[var(--color-brand-primary-light)] flex items-center justify-center text-[var(--color-brand-primary-text)] text-caption font-bold flex-shrink-0" aria-hidden="true">
             {initials}
           </div>
           <div className="leading-tight text-right">
-            <div className="text-xs font-semibold text-[var(--color-text-primary)]">
+            <div className="text-body-sm font-semibold text-[var(--color-text-primary)]">
               {user?.full_name || 'User'}
             </div>
-            <div className="text-[10px] text-[var(--color-text-muted)] capitalize">{roleLabel.toLowerCase()}</div>
+            <div className="text-caption text-[var(--color-text-muted)] capitalize">{roleLabel.toLowerCase()}</div>
           </div>
         </div>
 
@@ -388,7 +389,7 @@ export function Topbar({ user, onLogout, onOpenMobileMenu, mobileMenuOpen = fals
           <button
             type="button"
             onClick={onLogout}
-            className="w-full h-full flex items-center justify-center rounded-lg text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-bg-primary)] transition-colors focus-ring"
+            className="w-full h-full flex items-center justify-center rounded-lg text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-bg-primary)] transition-colors duration-[var(--transition-fast)] focus-ring"
             aria-label={`Sign out ${user?.full_name || 'User'}`}
             title="Sign out"
           >

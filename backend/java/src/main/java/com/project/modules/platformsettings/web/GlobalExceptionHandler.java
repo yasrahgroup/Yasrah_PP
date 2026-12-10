@@ -5,24 +5,29 @@ import com.project.modules.platformsettings.domain.exception.BusinessRuleExcepti
 import com.project.modules.platformsettings.domain.exception.ConflictException;
 import com.project.modules.platformsettings.domain.exception.ResourceNotFoundException;
 import com.project.modules.platformsettings.domain.exception.TooManyRequestsException;
+import com.project.modules.tenancy.api.TenantContext;
 
 import jakarta.validation.ConstraintViolationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
-import org.springframework.web.servlet.resource.NoResourceFoundException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.UUID;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -34,8 +39,8 @@ public class GlobalExceptionHandler {
         return buildError(HttpStatus.NOT_FOUND, "NOT_FOUND", ex.getMessage(), null);
     }
 
-    @ExceptionHandler(NoResourceFoundException.class)
-    public ResponseEntity<Map<String, Object>> handleNoResourceFound(NoResourceFoundException ex) {
+    @ExceptionHandler(org.springframework.web.servlet.resource.NoResourceFoundException.class)
+    public ResponseEntity<Map<String, Object>> handleNoResourceFound(org.springframework.web.servlet.resource.NoResourceFoundException ex) {
         return buildError(HttpStatus.NOT_FOUND, "NOT_FOUND", "The requested endpoint does not exist", null);
     }
 
@@ -46,6 +51,7 @@ public class GlobalExceptionHandler {
         body.put("code", "CONFLICT");
         body.put("message", ex.getMessage());
         body.put("timestamp", Instant.now().toString());
+        attachTraceContext(body);
         if (ex.getConflictDetails() != null) {
             body.put("conflict", ex.getConflictDetails());
         }
@@ -101,7 +107,26 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<Map<String, Object>> handleAccessDenied(AccessDeniedException ex) {
-        return buildError(HttpStatus.FORBIDDEN, "FORBIDDEN", "Insufficient permissions for this operation", null);
+        // Check if this is a cross-tenant access denial vs genuine permission failure
+        // Cross-tenant → 404 Not Found; genuine permission failure → 403 Forbidden
+        boolean crossTenant = isCrossTenantAccessDenied(ex);
+        HttpStatus status = crossTenant ? HttpStatus.NOT_FOUND : HttpStatus.FORBIDDEN;
+        String detail = crossTenant ? "RESOURCE_NOT_FOUND" : "FORBIDDEN";
+        String message = crossTenant ? "Insufficient permissions for this operation" : "Insufficient permissions for this operation";
+        return buildError(status, detail, message, null);
+    }
+
+    private boolean isCrossTenantAccessDenied(AccessDeniedException ex) {
+        // Check SecurityContext for tenant context to determine if this is cross-tenant
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || !(auth.getPrincipal() instanceof com.project.modules.security.api.UserPrincipal principal)) {
+            return false;
+        }
+        UUID userTenantId = principal.getTenantId();
+        UUID currentTenantId = TenantContext.currentOrDefault();
+        // Cross-tenant: user's tenant ≠ current tenant AND user doesn't have platform role
+        return userTenantId != null && !currentTenantId.equals(userTenantId)
+                && !principal.isPlatformRole();
     }
 
     @ExceptionHandler(AuthenticationException.class)
@@ -126,9 +151,21 @@ public class GlobalExceptionHandler {
         body.put("code", code);
         body.put("message", detail);
         body.put("timestamp", Instant.now().toString());
+        attachTraceContext(body);
         if (fieldErrors != null && !fieldErrors.isEmpty()) {
             body.put("field_errors", fieldErrors);
         }
         return ResponseEntity.status(status).body(body);
+    }
+
+    private void attachTraceContext(Map<String, Object> body) {
+        String correlationId = MDC.get("correlationId");
+        if (correlationId != null && !correlationId.isBlank()) {
+            body.put("correlation_id", correlationId);
+        }
+        UUID tenantId = TenantContext.getTenantId();
+        if (tenantId != null) {
+            body.put("tenant_id", tenantId.toString());
+        }
     }
 }

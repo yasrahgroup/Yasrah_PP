@@ -1,10 +1,12 @@
 package com.project.modules.sales.application.service;
 
+import com.project.modules.crm.api.OpportunitySalesOrderPort;
 import com.project.modules.platformsettings.domain.exception.ConflictException;
 import com.project.modules.platformsettings.domain.exception.ResourceNotFoundException;
 import com.project.modules.sales.application.dto.SalesDtos.*;
 import com.project.modules.sales.domain.model.*;
 import com.project.modules.sales.infrastructure.repository.*;
+import com.project.modules.subscriptionmanagement.api.EntitlementPort;
 import com.project.modules.tenancy.api.TenantContext;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -14,31 +16,41 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
 @Service
-public class SalesService {
+public class SalesService implements OpportunitySalesOrderPort {
 
     private final SalesEnquiryRepository enquiryRepo;
     private final QuotationRepository quotationRepo;
     private final QuotationItemRepository quotationItemRepo;
     private final SalesOrderRepository salesOrderRepo;
     private final SalesOrderAmendmentRepository amendmentRepo;
+    private final EntitlementPort entitlementPort;
 
     public SalesService(
             SalesEnquiryRepository enquiryRepo,
             QuotationRepository quotationRepo,
             QuotationItemRepository quotationItemRepo,
             SalesOrderRepository salesOrderRepo,
-            SalesOrderAmendmentRepository amendmentRepo
+            SalesOrderAmendmentRepository amendmentRepo,
+            org.springframework.beans.factory.ObjectProvider<EntitlementPort> entitlementPortProvider
     ) {
         this.enquiryRepo = enquiryRepo;
         this.quotationRepo = quotationRepo;
         this.quotationItemRepo = quotationItemRepo;
         this.salesOrderRepo = salesOrderRepo;
         this.amendmentRepo = amendmentRepo;
+        this.entitlementPort = entitlementPortProvider != null ? entitlementPortProvider.getIfAvailable() : null;
+    }
+
+    private void consumeQuota(UUID tenantId, String quotaCode, String idempotencyKey, String resourceType) {
+        if (entitlementPort != null) {
+            entitlementPort.consumeQuota(tenantId, quotaCode, idempotencyKey, resourceType);
+        }
     }
 
     private String actor() {
@@ -50,12 +62,13 @@ public class SalesService {
         return prefix + "-" + Long.toString(System.currentTimeMillis(), 36).toUpperCase();
     }
 
-    public List<SalesEnquiryEntity> listEnquiries() {
-        return enquiryRepo.findByTenantIdOrderByCreatedAtDesc(TenantContext.currentOrDefault());
+    public List<SalesEnquiryResponse> listEnquiries() {
+        return enquiryRepo.findByTenantIdOrderByCreatedAtDesc(TenantContext.currentOrDefault())
+                .stream().map(this::toEnquiryResponse).toList();
     }
 
     @Transactional
-    public SalesEnquiryEntity createEnquiry(SalesEnquiryCreateRequest req) {
+    public SalesEnquiryResponse createEnquiry(SalesEnquiryCreateRequest req) {
         SalesEnquiryEntity e = new SalesEnquiryEntity();
         e.setTenantId(TenantContext.currentOrDefault());
         e.setEnquiryNo(nextNo("SE"));
@@ -65,26 +78,27 @@ public class SalesService {
         e.setRequiredByDate(req.requiredByDate());
         e.setProductRequirements(req.productRequirements());
         e.setNotes(req.notes());
-        return enquiryRepo.save(e);
+        return toEnquiryResponse(enquiryRepo.save(e));
     }
 
     @Transactional
-    public SalesEnquiryEntity updateEnquiryStatus(UUID id, String status) {
+    public SalesEnquiryResponse updateEnquiryStatus(UUID id, String status) {
         SalesEnquiryEntity e = enquiryRepo.findByIdAndTenantId(id, TenantContext.currentOrDefault())
                 .orElseThrow(() -> new ResourceNotFoundException("Sales enquiry not found"));
         e.setStatus(status);
-        return enquiryRepo.save(e);
+        return toEnquiryResponse(enquiryRepo.save(e));
     }
 
-    public List<QuotationEntity> listQuotations() {
-        return quotationRepo.findByTenantIdOrderByCreatedAtDesc(TenantContext.currentOrDefault());
+    public List<QuotationResponse> listQuotations() {
+        return quotationRepo.findByTenantIdOrderByCreatedAtDesc(TenantContext.currentOrDefault())
+                .stream().map(this::toQuotationResponse).toList();
     }
 
     public QuotationDetailResponse getQuotation(UUID id) {
         QuotationEntity q = quotationRepo.findByIdAndTenantId(id, TenantContext.currentOrDefault())
                 .orElseThrow(() -> new ResourceNotFoundException("Quotation not found"));
         List<QuotationItemEntity> items = quotationItemRepo.findByQuotationIdAndRevisionNoOrderByLineNoAsc(q.getId(), q.getRevisionNo());
-        return new QuotationDetailResponse(q, items);
+        return new QuotationDetailResponse(toQuotationResponse(q), items.stream().map(this::toQuotationItemResponse).toList());
     }
 
     @Transactional
@@ -93,6 +107,7 @@ public class SalesService {
         QuotationEntity q = new QuotationEntity();
         q.setTenantId(tenantId);
         q.setQuotationNo(nextNo("QT"));
+        consumeQuota(tenantId, "SALES_QUOTATIONS", "sales-quotation:" + q.getQuotationNo(), "SALES_QUOTATION");
         q.setCustomerId(req.customerId());
         q.setProjectId(req.projectId());
         q.setSalesEnquiryId(req.salesEnquiryId());
@@ -106,7 +121,7 @@ public class SalesService {
         QuotationEntity saved = quotationRepo.saveAndFlush(q);
 
         List<QuotationItemEntity> savedItems = saveItemsAndRecalc(saved, req.items());
-        return new QuotationDetailResponse(saved, savedItems);
+        return new QuotationDetailResponse(toQuotationResponse(saved), savedItems.stream().map(this::toQuotationItemResponse).toList());
     }
 
     @Transactional
@@ -121,7 +136,7 @@ public class SalesService {
         if (req.notes() != null) q.setNotes(req.notes());
         QuotationEntity saved = quotationRepo.saveAndFlush(q);
         List<QuotationItemEntity> savedItems = saveItemsAndRecalc(saved, req.items());
-        return new QuotationDetailResponse(saved, savedItems);
+        return new QuotationDetailResponse(toQuotationResponse(saved), savedItems.stream().map(this::toQuotationItemResponse).toList());
     }
 
     private List<QuotationItemEntity> saveItemsAndRecalc(QuotationEntity q, List<QuotationItemInput> inputs) {
@@ -168,40 +183,39 @@ public class SalesService {
     }
 
     @Transactional
-    public QuotationEntity submitForApproval(UUID id) {
+    public QuotationResponse submitForApproval(UUID id) {
         QuotationEntity q = quotationRepo.findByIdAndTenantId(id, TenantContext.currentOrDefault())
                 .orElseThrow(() -> new ResourceNotFoundException("Quotation not found"));
         q.setStatus("PENDING_APPROVAL");
-        return quotationRepo.save(q);
+        return toQuotationResponse(quotationRepo.save(q));
     }
 
     @Transactional
-    public QuotationEntity approveQuotation(UUID id) {
+    public QuotationResponse approveQuotation(UUID id) {
         QuotationEntity q = quotationRepo.findByIdAndTenantId(id, TenantContext.currentOrDefault())
                 .orElseThrow(() -> new ResourceNotFoundException("Quotation not found"));
-        // Maker-checker: the quotation creator cannot approve their own quotation
         if (q.getCreatedBy() != null && q.getCreatedBy().equalsIgnoreCase(actor())) {
             throw new ConflictException("Self-approval is not permitted: the quotation creator must be different from the approver");
         }
         q.setStatus("APPROVED");
         q.setApprovedBy(actor());
         q.setApprovedAt(Instant.now());
-        return quotationRepo.save(q);
+        return toQuotationResponse(quotationRepo.save(q));
     }
 
     @Transactional
-    public QuotationEntity sendQuotation(UUID id) {
+    public QuotationResponse sendQuotation(UUID id) {
         QuotationEntity q = quotationRepo.findByIdAndTenantId(id, TenantContext.currentOrDefault())
                 .orElseThrow(() -> new ResourceNotFoundException("Quotation not found"));
         if (!"APPROVED".equals(q.getStatus()) && !"DRAFT".equals(q.getStatus())) {
             throw new ConflictException("Quotation must be approved before sending");
         }
         q.setStatus("SENT");
-        return quotationRepo.save(q);
+        return toQuotationResponse(quotationRepo.save(q));
     }
 
     @Transactional
-    public QuotationEntity acceptQuotation(UUID id, AcceptQuotationRequest req) {
+    public QuotationResponse acceptQuotation(UUID id, AcceptQuotationRequest req) {
         QuotationEntity q = quotationRepo.findByIdAndTenantId(id, TenantContext.currentOrDefault())
                 .orElseThrow(() -> new ResourceNotFoundException("Quotation not found"));
         q.setStatus("ACCEPTED");
@@ -209,11 +223,11 @@ public class SalesService {
             q.setCustomerPoNumber(req.customerPoNumber());
             q.setCustomerPoDate(req.customerPoDate());
         }
-        return quotationRepo.save(q);
+        return toQuotationResponse(quotationRepo.save(q));
     }
 
     @Transactional
-    public SalesOrderEntity convertToSalesOrder(UUID quotationId) {
+    public SalesOrderResponse convertToSalesOrder(UUID quotationId) {
         UUID tenantId = TenantContext.currentOrDefault();
         QuotationEntity q = quotationRepo.findByIdAndTenantId(quotationId, tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Quotation not found"));
@@ -223,6 +237,7 @@ public class SalesService {
         SalesOrderEntity so = new SalesOrderEntity();
         so.setTenantId(tenantId);
         so.setSalesOrderNo(nextNo("SO"));
+        consumeQuota(tenantId, "SALES_ORDERS", "sales-order:" + so.getSalesOrderNo(), "SALES_ORDER");
         so.setCustomerId(q.getCustomerId());
         so.setProjectId(q.getProjectId());
         so.setQuotationId(q.getId());
@@ -237,21 +252,83 @@ public class SalesService {
 
         q.setStatus("CONVERTED");
         quotationRepo.save(q);
-        return saved;
+        return toSalesOrderResponse(saved);
     }
 
-    public List<SalesOrderEntity> listSalesOrders() {
-        return salesOrderRepo.findByTenantIdOrderByCreatedAtDesc(TenantContext.currentOrDefault());
+    @Override
+    @Transactional
+    public CreatedSalesOrder createFromOpportunity(
+            UUID customerId,
+            UUID projectId,
+            BigDecimal expectedValue,
+            String currencyCode,
+            BigDecimal taxPercent,
+            LocalDate deliveryDate,
+            String notes
+    ) {
+        UUID tenantId = TenantContext.currentOrDefault();
+        BigDecimal subtotal = expectedValue != null ? expectedValue.setScale(2, RoundingMode.HALF_UP) : BigDecimal.ZERO;
+        BigDecimal effectiveTaxPct = taxPercent != null ? taxPercent : BigDecimal.valueOf(5.00);
+        BigDecimal taxAmt = subtotal.multiply(effectiveTaxPct).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+        BigDecimal totalAmt = subtotal.add(taxAmt);
+
+        SalesOrderEntity so = new SalesOrderEntity();
+        so.setTenantId(tenantId);
+        so.setSalesOrderNo(nextNo("SO"));
+        consumeQuota(tenantId, "SALES_ORDERS", "sales-order:" + so.getSalesOrderNo(), "SALES_ORDER");
+        so.setCustomerId(customerId);
+        so.setProjectId(projectId);
+        so.setStatus("CONFIRMED");
+        so.setCurrencyCode(currencyCode != null && !currencyCode.isBlank() ? currencyCode.trim().toUpperCase() : "AED");
+        so.setSubtotal(subtotal);
+        so.setDiscountAmount(BigDecimal.ZERO);
+        so.setTaxPercent(effectiveTaxPct);
+        so.setTaxAmount(taxAmt);
+        so.setTotalAmount(totalAmt);
+        so.setDeliveryDate(deliveryDate);
+        so.setNotes(notes);
+        SalesOrderEntity saved = salesOrderRepo.saveAndFlush(so);
+
+        return new CreatedSalesOrder(
+                saved.getId(),
+                saved.getTenantId(),
+                saved.getSalesOrderNo(),
+                saved.getCustomerId(),
+                saved.getProjectId(),
+                saved.getQuotationId(),
+                saved.getCustomerPoNumber(),
+                saved.getStatus(),
+                saved.getCurrencyCode(),
+                saved.getSubtotal(),
+                saved.getDiscountAmount(),
+                saved.getTaxPercent(),
+                saved.getTaxAmount(),
+                saved.getTotalAmount(),
+                saved.getDeliveryDate(),
+                saved.getAmendmentCount(),
+                saved.getProductionOrderId(),
+                saved.getNotes(),
+                saved.getCreatedAt(),
+                saved.getUpdatedAt()
+        );
+    }
+
+    public List<SalesOrderResponse> listSalesOrders() {
+        return salesOrderRepo.findByTenantIdOrderByCreatedAtDesc(TenantContext.currentOrDefault())
+                .stream().map(this::toSalesOrderResponse).toList();
     }
 
     public SalesOrderDetailResponse getSalesOrder(UUID id) {
         SalesOrderEntity so = salesOrderRepo.findByIdAndTenantId(id, TenantContext.currentOrDefault())
                 .orElseThrow(() -> new ResourceNotFoundException("Sales order not found"));
-        return new SalesOrderDetailResponse(so, amendmentRepo.findBySalesOrderIdOrderByAmendmentNoDesc(id));
+        return new SalesOrderDetailResponse(
+                toSalesOrderResponse(so),
+                amendmentRepo.findBySalesOrderIdOrderByAmendmentNoDesc(id).stream().map(this::toAmendmentResponse).toList()
+        );
     }
 
     @Transactional
-    public SalesOrderEntity amendSalesOrder(UUID id, SalesOrderAmendRequest req) {
+    public SalesOrderResponse amendSalesOrder(UUID id, SalesOrderAmendRequest req) {
         UUID tenantId = TenantContext.currentOrDefault();
         SalesOrderEntity so = salesOrderRepo.findByIdAndTenantId(id, tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Sales order not found"));
@@ -270,7 +347,99 @@ public class SalesService {
         so.setTotalAmount(req.newTotal());
         so.setStatus("AMENDED");
         if (req.deliveryDate() != null) so.setDeliveryDate(req.deliveryDate());
-        return salesOrderRepo.save(so);
+        return toSalesOrderResponse(salesOrderRepo.save(so));
+    }
+
+    @Transactional
+    public SalesOrderImpactResponse recalculateImpact(UUID id, SalesOrderImpactRequest req) {
+        UUID tenantId = TenantContext.currentOrDefault();
+        SalesOrderEntity so = salesOrderRepo.findByIdAndTenantId(id, tenantId)
+                .orElseThrow(() -> new ResourceNotFoundException("Sales order not found"));
+
+        BigDecimal previousTotal = so.getTotalAmount() != null ? so.getTotalAmount() : BigDecimal.ZERO;
+        BigDecimal totalAreaM2 = BigDecimal.ZERO;
+        BigDecimal quotationSubtotal = null;
+
+        if (so.getQuotationId() != null) {
+            QuotationEntity q = quotationRepo.findByIdAndTenantId(so.getQuotationId(), tenantId).orElse(null);
+            if (q != null) {
+                List<QuotationItemEntity> items = quotationItemRepo
+                        .findByQuotationIdAndRevisionNoOrderByLineNoAsc(q.getId(), q.getRevisionNo());
+                if (!items.isEmpty()) {
+                    totalAreaM2 = items.stream()
+                            .map(i -> i.getAreaM2() != null ? i.getAreaM2() : BigDecimal.ZERO)
+                            .reduce(BigDecimal.ZERO, BigDecimal::add);
+                    quotationSubtotal = items.stream()
+                            .map(i -> i.getLineTotal() != null ? i.getLineTotal() : BigDecimal.ZERO)
+                            .reduce(BigDecimal.ZERO, BigDecimal::add);
+                }
+            }
+        }
+
+        BigDecimal subtotal = (req != null && req.newSubtotal() != null)
+                ? req.newSubtotal().setScale(2, RoundingMode.HALF_UP)
+                : (quotationSubtotal != null && quotationSubtotal.compareTo(BigDecimal.ZERO) > 0
+                        ? quotationSubtotal.setScale(2, RoundingMode.HALF_UP)
+                        : so.getSubtotal());
+        BigDecimal discount = (req != null && req.discountAmount() != null)
+                ? req.discountAmount().setScale(2, RoundingMode.HALF_UP)
+                : so.getDiscountAmount();
+        BigDecimal taxPct = (req != null && req.taxPercent() != null)
+                ? req.taxPercent()
+                : so.getTaxPercent();
+
+        BigDecimal net = subtotal.subtract(discount).max(BigDecimal.ZERO);
+        BigDecimal taxAmt = net.multiply(taxPct).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+        BigDecimal newTotal = net.add(taxAmt);
+        BigDecimal delta = newTotal.subtract(previousTotal);
+
+        so.setSubtotal(subtotal);
+        so.setDiscountAmount(discount);
+        so.setTaxPercent(taxPct);
+        so.setTaxAmount(taxAmt);
+        so.setTotalAmount(newTotal);
+
+        if (delta.compareTo(BigDecimal.ZERO) != 0 && req != null && req.reason() != null && !req.reason().isBlank()) {
+            int nextAmend = so.getAmendmentCount() + 1;
+            SalesOrderAmendmentEntity amend = new SalesOrderAmendmentEntity();
+            amend.setTenantId(tenantId);
+            amend.setSalesOrderId(so.getId());
+            amend.setAmendmentNo(nextAmend);
+            amend.setReason(req.reason());
+            amend.setPreviousTotal(previousTotal);
+            amend.setNewTotal(newTotal);
+            amend.setAmendedBy(actor());
+            amendmentRepo.save(amend);
+            so.setAmendmentCount(nextAmend);
+            so.setStatus("AMENDED");
+        }
+
+        SalesOrderEntity saved = salesOrderRepo.saveAndFlush(so);
+
+        BigDecimal estimatedCost = (req != null && req.estimatedCost() != null)
+                ? req.estimatedCost().setScale(2, RoundingMode.HALF_UP)
+                : BigDecimal.ZERO;
+        BigDecimal marginAmount = net.subtract(estimatedCost).setScale(2, RoundingMode.HALF_UP);
+        BigDecimal marginPct = net.compareTo(BigDecimal.ZERO) > 0
+                ? marginAmount.multiply(BigDecimal.valueOf(100)).divide(net, 2, RoundingMode.HALF_UP)
+                : BigDecimal.ZERO;
+
+        return new SalesOrderImpactResponse(
+                saved.getId(),
+                saved.getSalesOrderNo(),
+                previousTotal,
+                saved.getSubtotal(),
+                saved.getDiscountAmount(),
+                saved.getTaxAmount(),
+                saved.getTotalAmount(),
+                delta,
+                totalAreaM2,
+                estimatedCost,
+                marginAmount,
+                marginPct,
+                saved.getAmendmentCount(),
+                Instant.now()
+        );
     }
 
     public PipelineSummaryResponse getPipelineSummary() {
@@ -297,5 +466,41 @@ public class SalesService {
                 pipelineVal,
                 wonVal
         );
+    }
+
+    private SalesEnquiryResponse toEnquiryResponse(SalesEnquiryEntity e) {
+        return new SalesEnquiryResponse(e.getId(), e.getTenantId(), e.getEnquiryNo(), e.getCustomerId(),
+                e.getProjectId(), e.getCrmEnquiryId(), e.getStatus(), e.getRequiredByDate(),
+                e.getProductRequirements(), e.getNotes(), e.getCreatedAt(), e.getUpdatedAt());
+    }
+
+    private QuotationResponse toQuotationResponse(QuotationEntity q) {
+        return new QuotationResponse(q.getId(), q.getTenantId(), q.getQuotationNo(), q.getCustomerId(),
+                q.getProjectId(), q.getSalesEnquiryId(), q.getEstimationId(), q.getRevisionNo(),
+                q.getStatus(), q.getCurrencyCode(), q.getSubtotal(), q.getDiscountAmount(),
+                q.getTaxPercent(), q.getTaxAmount(), q.getTotalAmount(), q.getValidUntil(),
+                q.getCustomerPoNumber(), q.getCustomerPoDate(), q.getApprovedBy(), q.getApprovedAt(),
+                q.getNotes(), q.getCreatedBy(), q.getCreatedAt(), q.getUpdatedAt());
+    }
+
+    private QuotationItemResponse toQuotationItemResponse(QuotationItemEntity i) {
+        return new QuotationItemResponse(i.getId(), i.getTenantId(), i.getQuotationId(), i.getRevisionNo(),
+                i.getLineNo(), i.getDescription(), i.getGlassType(), i.getThicknessMm(),
+                i.getWidthMm(), i.getHeightMm(), i.getAreaM2(), i.getQuantity(),
+                i.getUnitPrice(), i.getLineTotal(), i.getGlass3dConfigurationId(), i.getGlass3dModelId());
+    }
+
+    private SalesOrderResponse toSalesOrderResponse(SalesOrderEntity s) {
+        return new SalesOrderResponse(s.getId(), s.getTenantId(), s.getSalesOrderNo(), s.getCustomerId(),
+                s.getProjectId(), s.getQuotationId(), s.getCustomerPoNumber(), s.getStatus(),
+                s.getCurrencyCode(), s.getSubtotal(), s.getDiscountAmount(), s.getTaxPercent(),
+                s.getTaxAmount(), s.getTotalAmount(), s.getDeliveryDate(), s.getAmendmentCount(),
+                s.getProductionOrderId(), s.getNotes(), s.getCreatedAt(), s.getUpdatedAt());
+    }
+
+    private SalesOrderAmendmentResponse toAmendmentResponse(SalesOrderAmendmentEntity a) {
+        return new SalesOrderAmendmentResponse(a.getId(), a.getTenantId(), a.getSalesOrderId(),
+                a.getAmendmentNo(), a.getReason(), a.getPreviousTotal(), a.getNewTotal(),
+                a.getAmendedBy(), a.getAmendedAt());
     }
 }

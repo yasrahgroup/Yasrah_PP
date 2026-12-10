@@ -27,4 +27,5 @@ public class CompanyController {
     public CompanySettingsService.CompanySettingsView updateSettings(@RequestBody UpdateCompanySettingsRequest req) {
         return companySettingsService.updateCurrentSettings(req.companyName(), req.timezone(), req.currencyCode());
     }
+
 }

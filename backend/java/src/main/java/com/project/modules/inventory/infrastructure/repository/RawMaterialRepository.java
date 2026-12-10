@@ -12,4 +12,6 @@ public interface RawMaterialRepository extends JpaRepository<RawMaterialEntity, 
     Optional<RawMaterialEntity> findByIdAndTenantId(UUID id, UUID tenantId);
     Optional<RawMaterialEntity> findByTenantIdAndCode(UUID tenantId, String code);
     List<RawMaterialEntity> findByTenantIdAndActiveTrueAndDeletedAtIsNullOrderByCodeAsc(UUID tenantId);
+    long countByTenantIdAndActiveTrueAndDeletedAtIsNull(java.util.UUID tenantId);
+
 }

@@ -65,6 +65,7 @@ class RbacSecurityIntegrationTest {
         mockMvc.perform(get("/api/v1/orders/" + UUID.randomUUID() + "/certificate.pdf"))
                 .andExpect(status().isUnauthorized());
 
+        TenantContext.setTenantId(TenantContext.DEFAULT_TENANT_ID);
         UserEntity operator = new UserEntity();
         operator.setTenantId(TenantContext.DEFAULT_TENANT_ID);
         operator.setUsername("op_" + UUID.randomUUID().toString().substring(0, 8));
@@ -72,7 +73,7 @@ class RbacSecurityIntegrationTest {
         operator.setPasswordHash(passwordEncoder.encode("Secret123!"));
         operator.setRole(UserRole.OPERATOR);
         operator.setActive(true);
-        operator = userRepository.save(operator);
+        operator = userRepository.saveAndFlush(operator);
 
         String operatorToken = jwtService.createAccessToken(
                 operator.getId(),
@@ -122,6 +123,7 @@ class RbacSecurityIntegrationTest {
 
     @Test
     void adminCanPublishRetrySafeIntegrationEvents() throws Exception {
+        TenantContext.setTenantId(TenantContext.DEFAULT_TENANT_ID);
         UserEntity admin = new UserEntity();
         admin.setTenantId(TenantContext.DEFAULT_TENANT_ID);
         admin.setUsername("admin_" + UUID.randomUUID().toString().substring(0, 8));
@@ -129,7 +131,7 @@ class RbacSecurityIntegrationTest {
         admin.setPasswordHash(passwordEncoder.encode("Secret123!"));
         admin.setRole(UserRole.ADMIN);
         admin.setActive(true);
-        admin = userRepository.save(admin);
+        admin = userRepository.saveAndFlush(admin);
         String adminToken = jwtService.createAccessToken(
                 admin.getId(), admin.getUsername(), admin.getRole().name());
 

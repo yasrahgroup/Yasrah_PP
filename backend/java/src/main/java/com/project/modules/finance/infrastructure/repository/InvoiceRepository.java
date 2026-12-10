@@ -11,4 +11,6 @@ public interface InvoiceRepository extends JpaRepository<InvoiceEntity, UUID> {
     List<InvoiceEntity> findByTenantIdOrderByIssueDateDescCreatedAtDesc(UUID tenantId);
     List<InvoiceEntity> findByTenantIdAndStatusOrderByIssueDateDescCreatedAtDesc(UUID tenantId, String status);
     Optional<InvoiceEntity> findByIdAndTenantId(UUID id, UUID tenantId);
+    long countByTenantId(java.util.UUID tenantId);
+
 }

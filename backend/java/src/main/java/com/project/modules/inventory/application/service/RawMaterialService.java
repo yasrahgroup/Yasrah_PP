@@ -40,6 +40,7 @@ public class RawMaterialService {
     private final GlassCuttingPatternRepository patternRepository;
     private final UserRepository userRepository;
     private final SyncChangePublisher syncChangePublisher;
+    private final com.project.modules.subscriptionmanagement.api.EntitlementPort entitlementPort;
 
     public RawMaterialService(
             RawMaterialRepository materialRepository,
@@ -47,7 +48,8 @@ public class RawMaterialService {
             RawMaterialMovementRepository movementRepository,
             GlassCuttingPatternRepository patternRepository,
             UserRepository userRepository,
-            SyncChangePublisher syncChangePublisher
+            SyncChangePublisher syncChangePublisher,
+            org.springframework.beans.factory.ObjectProvider<com.project.modules.subscriptionmanagement.api.EntitlementPort> entitlementPortProvider
     ) {
         this.materialRepository = materialRepository;
         this.stockRepository = stockRepository;
@@ -55,6 +57,7 @@ public class RawMaterialService {
         this.patternRepository = patternRepository;
         this.userRepository = userRepository;
         this.syncChangePublisher = syncChangePublisher;
+        this.entitlementPort = entitlementPortProvider != null ? entitlementPortProvider.getIfAvailable() : null;
     }
 
     @Transactional
@@ -62,6 +65,10 @@ public class RawMaterialService {
         UUID tenantId = TenantContext.currentOrDefault();
         if (materialRepository.findByTenantIdAndCode(tenantId, req.code()).isPresent()) {
             throw new BusinessRuleException("Material code already exists");
+        }
+        if (entitlementPort != null) {
+            entitlementPort.consumeQuota(tenantId, "INVENTORY_SKUS",
+                    "inventory-sku:" + req.code(), "INVENTORY_SKU");
         }
         RawMaterialEntity entity = new RawMaterialEntity();
         entity.setTenantId(tenantId);
@@ -203,6 +210,10 @@ public class RawMaterialService {
                 .orElseThrow(() -> new ResourceNotFoundException("Stock entry not found"));
         RawMaterialEntity material = materialRepository.findByIdAndTenantId(stock.getMaterialId(), TenantContext.currentOrDefault())
                 .orElseThrow(() -> new ResourceNotFoundException("Stock entry not found"));
+        if (req.expectedVersion() != null && !req.expectedVersion().equals(stock.getVersion())) {
+            throw new com.project.modules.platformsettings.domain.exception.ConflictException(
+                    "Stock entry version conflict (expected " + req.expectedVersion() + ", current " + stock.getVersion() + ")");
+        }
         if (req.quantityOnHand() != null) stock.setQuantityOnHand(req.quantityOnHand());
         if (req.quantityReserved() != null) stock.setQuantityReserved(req.quantityReserved());
         if (req.unitCost() != null) stock.setUnitCost(req.unitCost());
@@ -244,7 +255,7 @@ public class RawMaterialService {
         movement.setNotes(req.notes());
         RawMaterialMovementEntity saved = movementRepository.saveAndFlush(movement);
 
-        UserEntity performer = userRepository.findById(userId).orElse(null);
+        UserEntity performer = userId != null ? userRepository.findById(userId).orElse(null) : null;
         return new RawMaterialMovementResponse(
                 saved.getId(),
                 saved.getMaterialId(),

@@ -172,7 +172,11 @@ public class RbacPermissionEngine {
             case SALES_MANAGER -> allowActions(matrix, RbacModule.SALES_CRM, RecordScope.DEPARTMENT, PermissionAction.VIEW, PermissionAction.CREATE, PermissionAction.EDIT, PermissionAction.APPROVE, PermissionAction.REJECT, PermissionAction.EXPORT, PermissionAction.PRINT, PermissionAction.ASSIGN);
             case PROCUREMENT_MANAGER -> allowActions(matrix, RbacModule.PROCUREMENT, RecordScope.COMPANY, PermissionAction.VIEW, PermissionAction.CREATE, PermissionAction.EDIT, PermissionAction.APPROVE, PermissionAction.REJECT, PermissionAction.EXPORT, PermissionAction.PRINT);
             case STORE_MANAGER -> allowActions(matrix, RbacModule.INVENTORY, RecordScope.BRANCH, PermissionAction.VIEW, PermissionAction.CREATE, PermissionAction.EDIT, PermissionAction.APPROVE, PermissionAction.EXPORT, PermissionAction.PRINT);
-            case PRODUCTION_MANAGER -> allowActions(matrix, RbacModule.PRODUCTION, RecordScope.COMPANY, PermissionAction.VIEW, PermissionAction.CREATE, PermissionAction.EDIT, PermissionAction.APPROVE, PermissionAction.ASSIGN, PermissionAction.EXPORT, PermissionAction.PRINT);
+            case PRODUCTION_MANAGER -> {
+                allowActions(matrix, RbacModule.PRODUCTION, RecordScope.COMPANY, PermissionAction.VIEW, PermissionAction.CREATE, PermissionAction.EDIT, PermissionAction.APPROVE, PermissionAction.ASSIGN, PermissionAction.EXPORT, PermissionAction.PRINT);
+                allowActions(matrix, RbacModule.GLASS_ENGINEERING, RecordScope.COMPANY, PermissionAction.VIEW, PermissionAction.CREATE, PermissionAction.EDIT, PermissionAction.EXECUTE, PermissionAction.EXPORT, PermissionAction.MANAGE);
+            }
+            case ESTIMATOR -> allowActions(matrix, RbacModule.GLASS_ENGINEERING, RecordScope.COMPANY, PermissionAction.VIEW, PermissionAction.CREATE, PermissionAction.EDIT, PermissionAction.EXECUTE, PermissionAction.EXPORT);
             case QUALITY_MANAGER -> allowActions(matrix, RbacModule.QUALITY, RecordScope.COMPANY, PermissionAction.VIEW, PermissionAction.CREATE, PermissionAction.EDIT, PermissionAction.APPROVE, PermissionAction.REJECT, PermissionAction.EXPORT, PermissionAction.PRINT);
             case DISPATCH_MANAGER -> allowActions(matrix, RbacModule.DISPATCH_LOGISTICS, RecordScope.COMPANY, PermissionAction.VIEW, PermissionAction.CREATE, PermissionAction.EDIT, PermissionAction.APPROVE, PermissionAction.ASSIGN, PermissionAction.PRINT);
             case FINANCE_MANAGER, ACCOUNTANT -> allowActions(matrix, RbacModule.FINANCE, RecordScope.COMPANY, PermissionAction.VIEW, PermissionAction.CREATE, PermissionAction.EDIT, PermissionAction.APPROVE, PermissionAction.EXPORT, PermissionAction.PRINT);
@@ -186,6 +190,7 @@ public class RbacPermissionEngine {
             // Production Station-Specific Roles (Granular Access)
             case CUTTING_OPERATOR -> {
                 allowActions(matrix, RbacModule.PRODUCTION, RecordScope.ASSIGNED, PermissionAction.VIEW, PermissionAction.EDIT);
+                allowActions(matrix, RbacModule.GLASS_ENGINEERING, RecordScope.ASSIGNED, PermissionAction.VIEW, PermissionAction.EXPORT);
                 allowActions(matrix, RbacModule.INVENTORY, RecordScope.ASSIGNED, PermissionAction.VIEW);
                 allowActions(matrix, RbacModule.NOTIFICATIONS, RecordScope.OWN, PermissionAction.VIEW);
             }

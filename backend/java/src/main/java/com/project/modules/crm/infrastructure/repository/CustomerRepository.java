@@ -16,4 +16,6 @@ public interface CustomerRepository extends JpaRepository<CustomerEntity, UUID> 
     List<CustomerEntity> findByDeletedAtIsNullAndNameContainingIgnoreCaseOrderByNameAsc(String search);
     List<CustomerEntity> findByTenantIdAndDeletedAtIsNullOrderByNameAsc(UUID tenantId);
     List<CustomerEntity> findByTenantIdAndDeletedAtIsNullAndNameContainingIgnoreCaseOrderByNameAsc(UUID tenantId, String search);
+    long countByTenantIdAndDeletedAtIsNull(java.util.UUID tenantId);
+
 }

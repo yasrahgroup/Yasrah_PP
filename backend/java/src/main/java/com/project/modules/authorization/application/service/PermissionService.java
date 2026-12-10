@@ -104,16 +104,19 @@ public class PermissionService {
                 Permission.SALES_READ, Permission.SALES_WRITE, Permission.SALES_QUOTATION_VIEW, Permission.SALES_QUOTATION_CREATE, Permission.SALES_QUOTATION_APPROVE,
                 Permission.PROCUREMENT_READ, Permission.PROCUREMENT_WRITE,
                 Permission.INVENTORY_READ, Permission.INVENTORY_WRITE, Permission.INVENTORY_STOCK_VIEW, Permission.INVENTORY_STOCK_ADJUST, Permission.INVENTORY_STOCK_TRANSFER,
-                Permission.GLASS_ENGINEERING_MANAGE, Permission.GLASS3D_VIEW, Permission.GLASS3D_MANAGE,
+                Permission.GLASS_ENGINEERING_MANAGE, Permission.GLASS_CONFIG_MANAGE, Permission.CUTTING_OPTIMIZE, Permission.CUTTING_EXPORT,
+                Permission.GLASS3D_VIEW, Permission.GLASS3D_MANAGE,
                 Permission.PRODUCTION_EXECUTE, Permission.PRODUCTION_ORDER_VIEW, Permission.PRODUCTION_ORDER_CREATE, Permission.PRODUCTION_ORDER_UPDATE,
+                Permission.PLANNING_SCHEDULE, Permission.PASSPORT_VIEW, Permission.PASSPORT_TRACE,
                 Permission.PROJECTS_MANAGE, Permission.PROJECTS_VIEW, Permission.PROJECTS_WRITE,
-                Permission.QUALITY_INSPECT, Permission.QUALITY_INSPECTION_CREATE, Permission.QUALITY_INSPECTION_APPROVE,
-                Permission.FINANCE_READ, Permission.REPORTING_VIEW
+                Permission.QUALITY_INSPECT, Permission.QUALITY_INSPECTION_CREATE, Permission.QUALITY_INSPECTION_APPROVE, Permission.QUALITY_NCR_MANAGE,
+                Permission.FINANCE_READ, Permission.COST_INTELLIGENCE_VIEW, Permission.APPROVAL_DECIDE, Permission.REPORTING_VIEW
         );
         map.put(UserRole.MANAGER, managerPerms);
         map.put(UserRole.DEPARTMENT_MANAGER, managerPerms);
         map.put(UserRole.SUPERVISOR, EnumSet.of(
                 Permission.PRODUCTION_EXECUTE, Permission.PRODUCTION_ORDER_VIEW, Permission.PRODUCTION_ORDER_UPDATE,
+                Permission.PLANNING_SCHEDULE, Permission.PASSPORT_VIEW, Permission.PASSPORT_TRACE,
                 Permission.INVENTORY_READ, Permission.INVENTORY_STOCK_VIEW, Permission.QUALITY_INSPECT,
                 Permission.PROJECTS_VIEW, Permission.PROJECTS_WRITE, Permission.GLASS3D_VIEW
         ));
@@ -127,8 +130,7 @@ public class PermissionService {
         map.put(UserRole.SALES_MANAGER, EnumSet.of(
                 Permission.CRM_MANAGE, Permission.CRM_CUSTOMER_VIEW, Permission.CRM_CUSTOMER_CREATE, Permission.CRM_CUSTOMER_UPDATE,
                 Permission.SALES_READ, Permission.SALES_WRITE, Permission.SALES_QUOTATION_VIEW, Permission.SALES_QUOTATION_CREATE, Permission.SALES_QUOTATION_APPROVE,
-                Permission.PROJECTS_VIEW,
-                Permission.PROJECTS_VIEW, Permission.GLASS3D_VIEW,
+                Permission.PROJECTS_VIEW, Permission.GLASS3D_VIEW, Permission.APPROVAL_DECIDE,
                 Permission.REPORTING_VIEW
         ));
         map.put(UserRole.SALES_EXECUTIVE, EnumSet.of(
@@ -138,7 +140,7 @@ public class PermissionService {
         ));
         map.put(UserRole.PROCUREMENT_MANAGER, EnumSet.of(
                 Permission.PROCUREMENT_READ, Permission.PROCUREMENT_WRITE,
-                Permission.INVENTORY_READ, Permission.INVENTORY_STOCK_VIEW, Permission.REPORTING_VIEW
+                Permission.INVENTORY_READ, Permission.INVENTORY_STOCK_VIEW, Permission.APPROVAL_DECIDE, Permission.REPORTING_VIEW
         ));
         map.put(UserRole.STORE_MANAGER, EnumSet.of(
                 Permission.INVENTORY_READ, Permission.INVENTORY_WRITE,
@@ -146,24 +148,33 @@ public class PermissionService {
                 Permission.PROCUREMENT_READ
         ));
         map.put(UserRole.PRODUCTION_MANAGER, EnumSet.of(
-                Permission.GLASS_ENGINEERING_MANAGE, Permission.PROJECTS_MANAGE,
-                Permission.PROJECTS_VIEW, Permission.PROJECTS_WRITE,
+                Permission.GLASS_ENGINEERING_MANAGE, Permission.GLASS_CONFIG_MANAGE, Permission.CUTTING_OPTIMIZE, Permission.CUTTING_EXPORT,
+                Permission.PROJECTS_MANAGE, Permission.PROJECTS_VIEW, Permission.PROJECTS_WRITE,
                 Permission.PRODUCTION_EXECUTE, Permission.PRODUCTION_ORDER_VIEW, Permission.PRODUCTION_ORDER_CREATE, Permission.PRODUCTION_ORDER_UPDATE,
+                Permission.PLANNING_SCHEDULE, Permission.PASSPORT_VIEW, Permission.PASSPORT_TRACE,
+                Permission.QUALITY_NCR_MANAGE, Permission.COST_INTELLIGENCE_VIEW, Permission.APPROVAL_DECIDE,
                 Permission.INVENTORY_READ, Permission.INVENTORY_STOCK_VIEW, Permission.GLASS3D_VIEW, Permission.GLASS3D_MANAGE, Permission.REPORTING_VIEW
         ));
         map.put(UserRole.PRODUCTION_SUPERVISOR, EnumSet.of(
                 Permission.PRODUCTION_EXECUTE, Permission.PRODUCTION_ORDER_VIEW, Permission.PRODUCTION_ORDER_UPDATE,
+                Permission.PLANNING_SCHEDULE, Permission.PASSPORT_VIEW, Permission.PASSPORT_TRACE,
                 Permission.INVENTORY_READ, Permission.INVENTORY_STOCK_VIEW,
                 Permission.PROJECTS_VIEW, Permission.PROJECTS_WRITE
         ));
         EnumSet<Permission> operatorPerms = EnumSet.of(
                 Permission.SALES_READ, Permission.INVENTORY_READ, Permission.INVENTORY_STOCK_VIEW,
                 Permission.PRODUCTION_EXECUTE, Permission.PRODUCTION_ORDER_VIEW,
+                Permission.PASSPORT_VIEW, Permission.PASSPORT_TRACE,
                 Permission.PROJECTS_VIEW, Permission.PROJECTS_WRITE, Permission.GLASS3D_VIEW
         );
         map.put(UserRole.PRODUCTION_OPERATOR, operatorPerms);
         map.put(UserRole.OPERATOR, operatorPerms);
-        map.put(UserRole.CUTTING_OPERATOR, operatorPerms);
+        map.put(UserRole.CUTTING_OPERATOR, EnumSet.of(
+                Permission.SALES_READ, Permission.INVENTORY_READ, Permission.INVENTORY_STOCK_VIEW,
+                Permission.PRODUCTION_EXECUTE, Permission.PRODUCTION_ORDER_VIEW,
+                Permission.CUTTING_EXPORT, Permission.PASSPORT_VIEW, Permission.PASSPORT_TRACE,
+                Permission.PROJECTS_VIEW, Permission.PROJECTS_WRITE, Permission.GLASS3D_VIEW
+        ));
         map.put(UserRole.GRINDING_OPERATOR, operatorPerms);
         map.put(UserRole.TEMPERING_OPERATOR, operatorPerms);
         map.put(UserRole.IGU_ASSEMBLY_OPERATOR, operatorPerms);
@@ -172,18 +183,22 @@ public class PermissionService {
         map.put(UserRole.ESTIMATOR, EnumSet.of(
                 Permission.CRM_CUSTOMER_VIEW,
                 Permission.SALES_READ, Permission.SALES_QUOTATION_VIEW, Permission.SALES_QUOTATION_CREATE,
-                Permission.GLASS_ENGINEERING_MANAGE, Permission.GLASS3D_VIEW, Permission.GLASS3D_MANAGE, Permission.PROJECTS_VIEW,
+                Permission.GLASS_ENGINEERING_MANAGE, Permission.GLASS_CONFIG_MANAGE, Permission.CUTTING_OPTIMIZE, Permission.CUTTING_EXPORT,
+                Permission.COST_INTELLIGENCE_VIEW,
+                Permission.GLASS3D_VIEW, Permission.GLASS3D_MANAGE, Permission.PROJECTS_VIEW,
                 Permission.REPORTING_VIEW
         ));
 
         map.put(UserRole.QUALITY_MANAGER, EnumSet.of(
                 Permission.PRODUCTION_ORDER_VIEW, Permission.PRODUCTION_EXECUTE,
                 Permission.QUALITY_INSPECT, Permission.QUALITY_INSPECTION_CREATE, Permission.QUALITY_INSPECTION_APPROVE,
+                Permission.QUALITY_NCR_MANAGE, Permission.PASSPORT_VIEW, Permission.PASSPORT_TRACE, Permission.APPROVAL_DECIDE,
                 Permission.GLASS3D_VIEW, Permission.GLASS3D_MANAGE, Permission.REPORTING_VIEW
         ));
         EnumSet<Permission> qcPerms = EnumSet.of(
                 Permission.SALES_READ, Permission.PRODUCTION_EXECUTE, Permission.PRODUCTION_ORDER_VIEW,
                 Permission.QUALITY_INSPECT, Permission.QUALITY_INSPECTION_CREATE,
+                Permission.QUALITY_NCR_MANAGE, Permission.PASSPORT_VIEW, Permission.PASSPORT_TRACE,
                 Permission.PROJECTS_VIEW, Permission.PROJECTS_WRITE, Permission.GLASS3D_VIEW
         );
         map.put(UserRole.QC_INSPECTOR, qcPerms);
@@ -193,6 +208,7 @@ public class PermissionService {
                 Permission.SALES_READ, Permission.INVENTORY_READ, Permission.INVENTORY_WRITE,
                 Permission.INVENTORY_STOCK_VIEW, Permission.INVENTORY_STOCK_TRANSFER,
                 Permission.PRODUCTION_EXECUTE, Permission.PRODUCTION_ORDER_VIEW,
+                Permission.PASSPORT_VIEW, Permission.PASSPORT_TRACE,
                 Permission.PROJECTS_VIEW, Permission.GLASS3D_VIEW
         );
         map.put(UserRole.PACKING_OPERATOR, packingPerms);
@@ -201,25 +217,28 @@ public class PermissionService {
         map.put(UserRole.DISPATCH_MANAGER, EnumSet.of(
                 Permission.SALES_READ, Permission.SALES_WRITE,
                 Permission.INVENTORY_READ, Permission.INVENTORY_WRITE, Permission.INVENTORY_STOCK_VIEW, Permission.INVENTORY_STOCK_TRANSFER,
-                Permission.PRODUCTION_ORDER_VIEW, Permission.GLASS3D_VIEW, Permission.REPORTING_VIEW
+                Permission.PRODUCTION_ORDER_VIEW, Permission.PASSPORT_VIEW, Permission.GLASS3D_VIEW, Permission.REPORTING_VIEW
         ));
         map.put(UserRole.ACCOUNTANT, EnumSet.of(
-                Permission.SALES_READ, Permission.PROCUREMENT_READ, Permission.FINANCE_READ, Permission.FINANCE_WRITE, Permission.REPORTING_VIEW
+                Permission.SALES_READ, Permission.PROCUREMENT_READ, Permission.FINANCE_READ, Permission.FINANCE_WRITE,
+                Permission.COST_INTELLIGENCE_VIEW, Permission.REPORTING_VIEW
         ));
         map.put(UserRole.FINANCE_MANAGER, EnumSet.of(
                 Permission.SALES_READ, Permission.PROCUREMENT_READ, Permission.FINANCE_READ, Permission.FINANCE_WRITE,
+                Permission.COST_INTELLIGENCE_VIEW, Permission.APPROVAL_DECIDE,
                 Permission.REPORTING_VIEW, Permission.AUDIT_VIEW
         ));
         map.put(UserRole.AUDITOR, EnumSet.of(
                 Permission.SALES_READ, Permission.PROCUREMENT_READ, Permission.INVENTORY_READ,
                 Permission.INVENTORY_STOCK_VIEW, Permission.CRM_CUSTOMER_VIEW,
-                Permission.PRODUCTION_ORDER_VIEW, Permission.FINANCE_READ,
+                Permission.PRODUCTION_ORDER_VIEW, Permission.PASSPORT_VIEW,
+                Permission.FINANCE_READ, Permission.COST_INTELLIGENCE_VIEW,
                 Permission.PROJECTS_VIEW, Permission.GLASS3D_VIEW,
                 Permission.REPORTING_VIEW, Permission.AUDIT_VIEW
         ));
         map.put(UserRole.VIEWER, EnumSet.of(
                 Permission.CRM_CUSTOMER_VIEW, Permission.SALES_READ, Permission.SALES_QUOTATION_VIEW,
-                Permission.INVENTORY_STOCK_VIEW, Permission.PRODUCTION_ORDER_VIEW,
+                Permission.INVENTORY_STOCK_VIEW, Permission.PRODUCTION_ORDER_VIEW, Permission.PASSPORT_VIEW,
                 Permission.PROJECTS_VIEW, Permission.GLASS3D_VIEW, Permission.REPORTING_VIEW
         ));
 

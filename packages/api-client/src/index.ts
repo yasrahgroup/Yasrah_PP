@@ -142,6 +142,11 @@ export function createMesApi(client: AxiosInstance) {
         client.post<{ message: string }>('/api/v1/auth/logout', refreshToken ? { refresh_token: refreshToken } : {}),
       me: () => client.get<UserResponse>('/api/v1/auth/me'),
     },
+    language: {
+      get: () => client.get<{ language: 'en' | 'ar'; direction: 'ltr' | 'rtl' }>('/api/v1/tenants/language'),
+      set: (language: 'en' | 'ar') =>
+        client.post<{ language: 'en' | 'ar'; direction: 'ltr' | 'rtl' }>('/api/v1/tenants/language', { language }),
+    },
     dashboard: {
       get: () => client.get<DashboardResponse>('/api/v1/dashboard'),
     },

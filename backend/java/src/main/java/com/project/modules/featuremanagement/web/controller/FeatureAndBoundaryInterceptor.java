@@ -36,6 +36,14 @@ public class FeatureAndBoundaryInterceptor implements HandlerInterceptor {
 
     static {
         // Order matters: more specific prefixes first
+        ROUTE_FEATURE_MAP.put("/api/v1/glass-configurations", "GLASS_CONFIGURATOR");
+        ROUTE_FEATURE_MAP.put("/api/v1/cutting-optimizations", "CUTTING_OPTIMIZATION_AI");
+        ROUTE_FEATURE_MAP.put("/api/v1/planning/finite-schedule", "ADVANCED_PLANNING");
+        ROUTE_FEATURE_MAP.put("/api/v1/planning/bottlenecks", "ADVANCED_PLANNING");
+        ROUTE_FEATURE_MAP.put("/api/v1/planning/reschedule", "ADVANCED_PLANNING");
+        ROUTE_FEATURE_MAP.put("/api/v1/passports", "DIGITAL_PASSPORT");
+        ROUTE_FEATURE_MAP.put("/api/v1/qc/ncrs", "QUALITY_INTELLIGENCE");
+        ROUTE_FEATURE_MAP.put("/api/v1/qc/analytics", "QUALITY_INTELLIGENCE");
         ROUTE_FEATURE_MAP.put("/api/v1/qc/rework", "QUALITY.REWORK");
         ROUTE_FEATURE_MAP.put("/api/v1/qc", "QUALITY.INSPECTION");
         ROUTE_FEATURE_MAP.put("/api/v1/customers", "CRM.CUSTOMER_MANAGEMENT");
@@ -51,6 +59,7 @@ public class FeatureAndBoundaryInterceptor implements HandlerInterceptor {
         ROUTE_FEATURE_MAP.put("/api/v1/raw-materials", "INVENTORY.STOCK_MANAGEMENT");
         ROUTE_FEATURE_MAP.put("/api/v1/inventory", "INVENTORY.STOCK_MANAGEMENT");
         ROUTE_FEATURE_MAP.put("/api/v1/reports", "REPORTS.PRODUCTION_DASHBOARD");
+        ROUTE_FEATURE_MAP.put("/api/v1/finance/manufacturing-costs", "COST_INTELLIGENCE");
         ROUTE_FEATURE_MAP.put("/api/v1/finance", "FINANCE.CUSTOMER_INVOICE");
         ROUTE_FEATURE_MAP.put("/api/glass3d", "GLASS_3D_STUDIO");
     }

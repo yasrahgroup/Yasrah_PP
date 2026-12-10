@@ -35,6 +35,14 @@ public class IntegrationOutboxEventEntity {
     private Instant publishedAt;
     @Column(name = "last_error", columnDefinition = "TEXT")
     private String lastError;
+    @Column(name = "locked_by", length = 128)
+    private String lockedBy;
+    @Column(name = "locked_until")
+    private Instant lockedUntil;
+    @Column(name = "replayed_at")
+    private Instant replayedAt;
+    @Column(name = "replayed_by", length = 128)
+    private String replayedBy;
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
     @Column(name = "updated_at", nullable = false)
@@ -79,6 +87,14 @@ public class IntegrationOutboxEventEntity {
     public void setPublishedAt(Instant publishedAt) { this.publishedAt = publishedAt; }
     public String getLastError() { return lastError; }
     public void setLastError(String lastError) { this.lastError = lastError; }
+    public String getLockedBy() { return lockedBy; }
+    public void setLockedBy(String lockedBy) { this.lockedBy = lockedBy; }
+    public Instant getLockedUntil() { return lockedUntil; }
+    public void setLockedUntil(Instant lockedUntil) { this.lockedUntil = lockedUntil; }
+    public Instant getReplayedAt() { return replayedAt; }
+    public void setReplayedAt(Instant replayedAt) { this.replayedAt = replayedAt; }
+    public String getReplayedBy() { return replayedBy; }
+    public void setReplayedBy(String replayedBy) { this.replayedBy = replayedBy; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
 }

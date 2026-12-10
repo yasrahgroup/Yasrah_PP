@@ -59,7 +59,9 @@ const REQUIRED_BACKEND_MODULES = [
   'qualitymanagement',
   'finance',
   'reporting',
+  'estimation',
   'glass3dstudio',
+  'sitesurvey',
 ];
 
 const errors = [];

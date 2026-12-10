@@ -237,7 +237,7 @@ export function Sidebar({
   const renderBadge = (item: NavItem) => {
     if (item.staticBadge) {
       return (
-        <span className="text-[9.5px] bg-blue-500/20 text-blue-200 font-semibold px-1.5 py-0.5 rounded border border-blue-400/30 flex-shrink-0">
+        <span className="text-caption bg-[var(--sidebar-accent-light)] text-[var(--sidebar-accent)] font-semibold px-1.5 py-0.5 rounded border border-[var(--sidebar-accent)]/30 flex-shrink-0">
           {item.staticBadge}
         </span>
       );
@@ -247,14 +247,14 @@ export function Sidebar({
 
     const badgeTone =
       item.badgeKey === 'overdueOrders'
-        ? 'bg-red-500/20 text-red-200 border-red-400/30'
+        ? 'bg-[var(--color-status-danger-bg)] text-[var(--color-status-danger-text)] border-[var(--color-status-danger-border)]'
         : item.badgeKey === 'completedOrders'
-          ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/30'
-          : 'bg-sky-500/20 text-sky-200 border-sky-400/30';
+          ? 'bg-[var(--color-status-success-bg)] text-[var(--color-status-success-text)] border-[var(--color-status-success-border)]'
+          : 'bg-[var(--color-status-info-bg)] text-[var(--color-status-info-text)] border-[var(--color-status-info-border)]';
 
     return (
       <span
-        className={`min-w-[18px] h-[18px] px-1.5 rounded-full text-[10px] font-semibold inline-flex items-center justify-center border flex-shrink-0 ${badgeTone}`}
+        className={`min-w-[var(--badge-height)] h-[var(--badge-height)] px-1.5 rounded-full text-caption font-semibold inline-flex items-center justify-center border flex-shrink-0 ${badgeTone}`}
       >
         {count}
       </span>
@@ -270,22 +270,24 @@ export function Sidebar({
         key={item.id}
         to={item.path}
         onClick={() => onMobileClose?.()}
-        className={`group relative flex items-center justify-between min-h-[36px] px-2.5 rounded-md text-body-sm transition-all duration-150 ${indented ? 'pl-3' : ''
+        className={`group relative flex items-center justify-between min-h-[var(--sidebar-item-height)] px-2.5 rounded-md text-body-sm transition-all duration-[var(--transition-base)] ${indented ? 'pl-[var(--sidebar-indent)]' : ''
           } ${active
             ? 'bg-sidebar-bg-active text-sidebar-text-primary font-semibold shadow-sm'
             : 'text-sidebar-text-secondary hover:text-sidebar-text-primary hover:bg-sidebar-bg-hover'
           }`}
+        aria-current={active ? 'page' : undefined}
       >
         {active && (
           <span
             aria-hidden="true"
-            className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r bg-sidebar-accent"
+            className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r bg-[var(--sidebar-accent)]"
           />
         )}
         <div className="flex items-center gap-2.5 min-w-0">
           <Icon
-            className={`w-3.5 h-3.5 flex-shrink-0 transition-colors ${active ? 'text-sidebar-accent-light' : 'text-sidebar-text-secondary group-hover:text-sidebar-accent-light'
+            className={`w-icon-sm h-icon-sm flex-shrink-0 transition-colors duration-[var(--transition-fast)] ${active ? 'text-sidebar-accent-light' : 'text-sidebar-text-secondary group-hover:text-sidebar-accent-light'
               }`}
+            aria-hidden="true"
           />
           <span className="truncate">{item.label}</span>
         </div>
@@ -309,26 +311,27 @@ export function Sidebar({
           onClick={() => toggleSubgroup(subgroup.id)}
           aria-expanded={isSubgroupExpanded}
           aria-controls={subgroupContentId}
-          className={`w-full flex items-center justify-between h-7 px-2 rounded text-[10.5px] font-bold uppercase tracking-wider transition-colors ${isSubgroupActive
+          className={`w-full flex items-center justify-between h-7 px-2 rounded text-overline transition-colors duration-[var(--transition-fast)] ${isSubgroupActive
             ? 'text-sidebar-accent-light bg-white/[0.05]'
             : 'text-sidebar-text-secondary hover:text-sidebar-accent-light hover:bg-sidebar-bg-hover'
             }`}
         >
           <div className="flex items-center gap-1.5 min-w-0">
-            <SubIcon className="w-3 h-3 flex-shrink-0 opacity-85" />
+            <SubIcon className="w-3 h-3 flex-shrink-0 opacity-85" aria-hidden="true" />
             <span className="truncate">{subgroup.label}</span>
           </div>
           <div className="flex items-center gap-1.5 flex-shrink-0">
             <ChevronDown
-              className={`w-3 h-3 transition-transform duration-200 ${isSubgroupExpanded ? '' : '-rotate-90'
+              className={`w-3 h-3 transition-transform duration-[var(--transition-base)] ${isSubgroupExpanded ? '' : '-rotate-90'
                 }`}
+              aria-hidden="true"
             />
           </div>
         </button>
 
         <div
           id={subgroupContentId}
-          className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out ${isSubgroupExpanded ? 'grid-rows-[1fr] opacity-100 mt-0.5' : 'grid-rows-[0fr] opacity-0'
+          className={`grid transition-[grid-template-rows,opacity] duration-[var(--transition-base)] ease-out ${isSubgroupExpanded ? 'grid-rows-[1fr] opacity-100 mt-0.5' : 'grid-rows-[0fr] opacity-0'
             }`}
         >
           <div className="overflow-hidden">
@@ -376,7 +379,7 @@ export function Sidebar({
             aria-expanded={isExpanded}
             aria-controls={categoryContentId}
             data-target={targetPath}
-            className={`relative w-11 h-11 flex items-center justify-center rounded-lg transition-all duration-150 ${isPrimary
+            className={`relative w-11 h-11 flex items-center justify-center rounded-lg transition-all duration-[var(--transition-base)] ${isPrimary
               ? isCategoryActive
                 ? 'bg-sidebar-brand-primary text-sidebar-text-primary shadow-sm ring-2 ring-sidebar-accent/50'
                 : 'bg-sidebar-brand-primary/85 text-sidebar-text-primary hover:bg-sidebar-brand-primary'
@@ -387,7 +390,7 @@ export function Sidebar({
           >
             <CatIcon className="w-[18px] h-[18px]" />
             {categoryBadgeCount > 0 && (
-              <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-amber-400 ring-2 ring-sidebar-bg" />
+              <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-amber-400 ring-2 ring-sidebar-bg" aria-hidden="true" />
             )}
           </button>
         </div>
@@ -401,7 +404,7 @@ export function Sidebar({
           onClick={() => toggleCategory(category.id)}
           aria-expanded={isExpanded}
           aria-controls={categoryContentId}
-          className={`w-full flex items-center justify-between px-3 rounded-lg text-[12.5px] font-semibold transition-all duration-150 ${isPrimary
+          className={`w-full flex items-center justify-between px-3 rounded-lg text-body-sm font-semibold transition-all duration-[var(--transition-base)] ${isPrimary
             ? `h-10 shadow-sm ${isCategoryActive
               ? 'bg-sidebar-brand-primary text-sidebar-text-primary ring-1 ring-sidebar-accent/50'
               : 'bg-sidebar-brand-hover text-sidebar-text-primary hover:bg-sidebar-brand-primary'
@@ -420,30 +423,33 @@ export function Sidebar({
                   ? 'text-sidebar-accent-light'
                   : 'text-sidebar-text-secondary'
                 }`}
+              aria-hidden="true"
             />
             <span className="truncate">{category.label}</span>
           </div>
           <div className="flex items-center gap-1.5 flex-shrink-0">
             {categoryBadgeCount > 0 && (
               <span
-                className={`min-w-[18px] h-[18px] px-1.5 rounded-full text-[10px] font-bold inline-flex items-center justify-center ${isPrimary
+                className={`min-w-[var(--badge-height)] h-[var(--badge-height)] px-1.5 rounded-full text-caption font-bold inline-flex items-center justify-center ${isPrimary
                   ? 'bg-white/20 text-white'
-                  : 'bg-sky-500/20 text-sky-200 border border-sky-400/30'
+                  : 'bg-[var(--color-status-info-bg)] text-[var(--color-status-info-text)] border border-[var(--color-status-info-border)]'
                   }`}
+                aria-label={`${categoryBadgeCount} items in ${category.label}`}
               >
                 {categoryBadgeCount}
               </span>
             )}
             <ChevronDown
-              className={`w-3.5 h-3.5 transition-transform duration-200 ${isPrimary ? 'text-white/90' : 'text-sidebar-text-secondary'
+              className={`w-3.5 h-3.5 transition-transform duration-[var(--transition-base)] ${isPrimary ? 'text-white/90' : 'text-sidebar-text-secondary'
                 } ${isExpanded ? '' : '-rotate-90'}`}
+              aria-hidden="true"
             />
           </div>
         </button>
 
         <div
           id={categoryContentId}
-          className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out ${isExpanded ? 'grid-rows-[1fr] opacity-100 mt-1' : 'grid-rows-[0fr] opacity-0'
+          className={`grid transition-[grid-template-rows,opacity] duration-[var(--transition-base)] ease-out ${isExpanded ? 'grid-rows-[1fr] opacity-100 mt-1' : 'grid-rows-[0fr] opacity-0'
             }`}
         >
           <div className="overflow-hidden">
@@ -502,7 +508,7 @@ export function Sidebar({
           <button
             type="button"
             onClick={onMobileClose}
-            className="w-8 h-8 flex items-center justify-center rounded-lg text-sidebar-text-secondary hover:bg-sidebar-bg-hover hover:text-sidebar-text-primary transition-colors"
+            className="w-8 h-8 flex items-center justify-center rounded-lg text-sidebar-text-secondary hover:bg-sidebar-bg-hover hover:text-sidebar-text-primary transition-colors duration-[var(--transition-fast)]"
             title="Close navigation"
             aria-label="Close navigation"
           >
@@ -515,7 +521,7 @@ export function Sidebar({
               setCollapsed(!collapsed);
               setTooltip(null);
             }}
-            className="w-8 h-8 flex items-center justify-center rounded-lg text-sidebar-text-secondary hover:bg-sidebar-bg-hover hover:text-sidebar-text-primary transition-colors"
+            className="w-8 h-8 flex items-center justify-center rounded-lg text-sidebar-text-secondary hover:bg-sidebar-bg-hover hover:text-sidebar-text-primary transition-colors duration-[var(--transition-fast)]"
             title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           >
@@ -546,7 +552,7 @@ export function Sidebar({
               }}
               placeholder="Search"
               aria-label="Search navigation modules"
-              className="w-full h-8 pl-8 pr-7 rounded-md bg-white/[0.06] border border-white/[0.08] text-caption text-sidebar-text-primary placeholder:text-sidebar-text-muted focus:outline-none focus:bg-white/[0.1] focus:border-sidebar-accent/60 transition-colors"
+              className="w-full h-input pl-8 pr-7 rounded-md bg-white/[0.06] border border-white/[0.08] text-caption text-sidebar-text-primary placeholder:text-sidebar-text-muted focus:outline-none focus:bg-white/[0.1] focus:border-sidebar-accent/60 transition-colors duration-[var(--transition-fast)]"
             />
             {searchQuery ? (
               <button
@@ -559,7 +565,7 @@ export function Sidebar({
                 <X className="w-3.5 h-3.5" />
               </button>
             ) : (
-              <span className="absolute right-2 text-[9.5px] text-sidebar-text-muted border border-white/[0.1] rounded px-1 py-0.2 pointer-events-none">
+              <span className="absolute right-2 text-caption text-sidebar-text-muted border border-white/[0.1] rounded px-1 py-0.2 pointer-events-none">
                 /
               </span>
             )}
@@ -576,7 +582,7 @@ export function Sidebar({
                 })
               }
               onMouseLeave={hideFloatingTooltip}
-              className="w-11 h-8 flex items-center justify-center rounded-md bg-white/[0.06] text-sidebar-text-secondary hover:text-sidebar-text-primary hover:bg-white/[0.12] transition-colors"
+              className="w-11 h-8 flex items-center justify-center rounded-md bg-white/[0.06] text-sidebar-text-secondary hover:text-sidebar-text-primary hover:bg-white/[0.12] transition-colors duration-[var(--transition-fast)]"
               aria-label="Search navigation"
             >
               <Search className="w-4 h-4" />
@@ -592,13 +598,13 @@ export function Sidebar({
         ) : (
           !effectiveCollapsed && (
             <div className="px-3 py-6 text-center">
-              <p className="text-xs text-sidebar-text-secondary">
+              <p className="text-caption text-sidebar-text-secondary">
                 No modules match <span className="text-white font-medium">"{searchQuery}"</span>
               </p>
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
-                className="mt-2 text-[11px] text-sidebar-accent hover:text-sidebar-accent-light font-medium"
+                className="mt-2 text-caption text-sidebar-accent hover:text-sidebar-accent-light font-medium"
               >
                 Reset search
               </button>
@@ -611,21 +617,21 @@ export function Sidebar({
       <div className="p-3 border-t border-white/[0.08] space-y-2 bg-sidebar-bg flex-shrink-0">
         {!effectiveCollapsed && user && (
           <div className="flex items-center gap-2.5 px-2 py-1.5 rounded-lg bg-white/[0.04]">
-            <div className="w-8 h-8 rounded-full bg-sidebar-brand-primary text-sidebar-text-primary flex items-center justify-center text-xs font-bold flex-shrink-0">
+            <div className="w-8 h-8 rounded-full bg-sidebar-brand-primary text-sidebar-text-primary flex items-center justify-center text-caption font-bold flex-shrink-0">
               {user.full_name?.charAt(0) || 'U'}
             </div>
             <div className="flex-1 min-w-0">
-              <div className="text-[12.5px] font-semibold text-white truncate">
+              <div className="text-body-sm font-semibold text-white truncate">
                 {user.full_name}
               </div>
-              <div className="text-[10px] text-sidebar-text-muted truncate capitalize">
+              <div className="text-caption text-sidebar-text-muted truncate capitalize">
                 {user.role?.replace(/_/g, ' ')}
               </div>
             </div>
             <button
               type="button"
               onClick={onLogout}
-              className="p-1 text-sidebar-text-secondary hover:text-red-400 hover:bg-sidebar-bg-hover rounded transition-colors"
+              className="p-1 text-sidebar-text-secondary hover:text-red-400 hover:bg-sidebar-bg-hover rounded transition-colors duration-[var(--transition-fast)]"
               title="Sign Out"
               aria-label="Sign Out"
             >
@@ -636,12 +642,12 @@ export function Sidebar({
 
         {/* Server & Environment Indicator */}
         {!effectiveCollapsed ? (
-          <div className="flex items-center justify-between px-2 pt-0.5 text-[10px] text-sidebar-text-muted">
+          <div className="flex items-center justify-between px-2 pt-0.5 text-caption text-sidebar-text-muted">
             <div className="flex items-center gap-1.5">
               <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
               <span>ERP Production Server</span>
             </div>
-            <span className="text-[9px] bg-white/[0.08] px-1.5 py-0.5 rounded text-sidebar-accent-light">
+            <span className="text-overline bg-white/[0.08] px-1.5 py-0.5 rounded text-sidebar-accent-light">
               (GST)
             </span>
           </div>
@@ -657,7 +663,7 @@ export function Sidebar({
                 })
               }
               onMouseLeave={hideFloatingTooltip}
-              className="p-2 text-sidebar-text-secondary hover:text-red-400 hover:bg-sidebar-bg-hover rounded-lg transition-colors"
+              className="p-2 text-sidebar-text-secondary hover:text-red-400 hover:bg-sidebar-bg-hover rounded-lg transition-colors duration-[var(--transition-fast)]"
               aria-label="Sign Out"
             >
               <LogOut className="w-4 h-4" />
@@ -674,18 +680,18 @@ export function Sidebar({
             top: Math.min(Math.max(tooltip.top, 16), window.innerHeight - 16),
             left: Math.min(Math.max(tooltip.left, 16), window.innerWidth - 156),
           }}
-          className="fixed -translate-y-1/2 z-[var(--z-tooltip)] pointer-events-none px-3 py-2 rounded-lg bg-sidebar-bg border border-sidebar-border shadow-xl text-sidebar-text-primary min-w-[140px]"
+          className="fixed -translate-y-1/2 z-[var(--z-tooltip)] pointer-events-none px-3 py-2 rounded-lg bg-sidebar-bg border border-sidebar-border shadow-xl text-sidebar-text-primary min-w-[var(--tooltip-max-width)]"
         >
           <div className="flex items-center justify-between gap-3">
-            <span className="text-xs font-semibold whitespace-nowrap">{tooltip.label}</span>
+            <span className="text-caption font-semibold whitespace-nowrap">{tooltip.label}</span>
             {tooltip.badge !== undefined && (
-              <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-sidebar-brand-primary text-sidebar-text-primary">
+              <span className="px-1.5 py-0.5 rounded-full text-caption font-bold bg-sidebar-brand-primary text-sidebar-text-primary">
                 {tooltip.badge}
               </span>
             )}
           </div>
           {tooltip.sublabel && (
-            <div className="text-[10px] text-sidebar-text-secondary mt-0.5 whitespace-nowrap">
+            <div className="text-caption text-sidebar-text-secondary mt-0.5 whitespace-nowrap">
               {tooltip.sublabel}
             </div>
           )}

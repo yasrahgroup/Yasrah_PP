@@ -6,9 +6,11 @@ import com.project.modules.identity.domain.model.UserRole;
 import com.project.modules.tenancy.api.TenantContext;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
@@ -21,6 +23,7 @@ import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+import javax.sql.DataSource;
 import java.util.UUID;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -55,6 +58,8 @@ class SyncConflictTest {
     @Autowired private ObjectMapper objectMapper;
     @Autowired private TestDataHelper helper;
     @Autowired private JdbcTemplate jdbcTemplate;
+    @Autowired @Qualifier("hikariDataSource") private DataSource rawDataSource;
+    private JdbcTemplate rawJdbcTemplate;
 
     private String managerToken;
     private CustomerEntity customer;
@@ -63,9 +68,12 @@ class SyncConflictTest {
 
     @BeforeEach
     void setup() throws Exception {
-        // Create a non-superuser role for RLS enforcement
-        jdbcTemplate.execute("CREATE ROLE rls_test_user WITH LOGIN");
-        jdbcTemplate.execute("GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO rls_test_user");
+        // Ensure the restricted RLS role exists (V36 creates it NOLOGIN; keep idempotent).
+        // Use the raw Flyway pool: the proxied DataSource drops to rls_test_user and cannot
+        // execute role administration statements.
+        rawJdbcTemplate = new JdbcTemplate(rawDataSource);
+        rawJdbcTemplate.execute("DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'rls_test_user') THEN CREATE ROLE rls_test_user NOLOGIN; END IF; END $$;");
+        rawJdbcTemplate.execute("GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO rls_test_user");
 
         TenantContext.setTenantId(tenantId);
 
@@ -87,6 +95,11 @@ class SyncConflictTest {
                 .andExpect(status().isOk())
                 .andReturn();
         managerToken = objectMapper.readTree(res.getResponse().getContentAsString()).get("access_token").asText();
+    }
+
+    @AfterEach
+    void tearDown() {
+        TenantContext.clear();
     }
 
     @Test

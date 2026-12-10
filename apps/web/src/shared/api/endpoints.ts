@@ -427,6 +427,17 @@ export const featuresApi = {
   getEnabledMap: () => api.get<Record<string, boolean>>('/api/v1/features/enabled'),
 };
 
+export interface TenantLanguageResponse {
+  language: 'en' | 'ar';
+  direction: 'ltr' | 'rtl';
+}
+
+export const languageApi = {
+  get: () => api.get<TenantLanguageResponse>('/api/v1/tenants/language'),
+  set: (language: 'en' | 'ar') =>
+    api.post<TenantLanguageResponse>('/api/v1/tenants/language', { language }),
+};
+
 export const platformApi = {
   getDashboard: () => api.get<PlatformDashboard>('/api/v1/platform/dashboard'),
   listCompanies: () => api.get<CompanySummary[]>('/api/v1/platform/companies'),

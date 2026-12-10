@@ -26,4 +26,6 @@ public interface JobCardRepository extends JpaRepository<JobCardEntity, UUID> {
     List<JobCardEntity> findByJobCardNoStartingWithOrderByJobCardNoDesc(String prefix);
     List<JobCardEntity> findByDeletedAtIsNullOrderByCreatedAtDesc();
     List<JobCardEntity> findByDeletedAtIsNullAndStatusOrderByCreatedAtDesc(JobCardStatus status);
+    long countByTenantIdAndStatusInAndDeletedAtIsNull(java.util.UUID tenantId, java.util.Collection<com.project.modules.production.domain.model.JobCardStatus> statuses);
+
 }

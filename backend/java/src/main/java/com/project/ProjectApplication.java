@@ -30,6 +30,7 @@ public class ProjectApplication {
 
     @jakarta.annotation.PostConstruct
     public void validateProductionSecuritySecrets() {
+        // Only validate in production profiles; dev/profile-less runs skip validation
         boolean isProduction = "production".equalsIgnoreCase(props.getEnv())
                 || java.util.Arrays.asList(env.getActiveProfiles()).contains("prod")
                 || java.util.Arrays.asList(env.getActiveProfiles()).contains("production");

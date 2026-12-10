@@ -11,6 +11,7 @@ import com.project.modules.featuremanagement.domain.model.TenantFeatureEntity;
 import com.project.modules.featuremanagement.infrastructure.repository.FeatureConfigHistoryRepository;
 import com.project.modules.featuremanagement.infrastructure.repository.PlatformFeatureRepository;
 import com.project.modules.featuremanagement.infrastructure.repository.TenantFeatureRepository;
+import com.project.modules.subscriptionmanagement.api.EntitlementPort;
 import com.project.modules.tenancy.api.TenantContext;
 import com.project.modules.tenancy.domain.model.TenantEntity;
 import com.project.modules.tenancy.infrastructure.repository.TenantRepository;
@@ -41,6 +42,7 @@ public class FeatureAccessService {
     private final TenantRepository tenantRepository;
     private final SecurityAuditService securityAuditService;
     private final ObjectMapper objectMapper;
+    private final EntitlementPort entitlementPort;
 
     // Fallback in-memory stores for pure unit tests without Spring context
     private final Map<String, Boolean> inMemoryGlobalFeatures = new ConcurrentHashMap<>(Map.of(
@@ -67,6 +69,7 @@ public class FeatureAccessService {
         this.tenantRepository = null;
         this.securityAuditService = null;
         this.objectMapper = new ObjectMapper();
+        this.entitlementPort = null;
     }
 
     @Autowired
@@ -76,7 +79,8 @@ public class FeatureAccessService {
             FeatureConfigHistoryRepository historyRepository,
             TenantRepository tenantRepository,
             SecurityAuditService securityAuditService,
-            ObjectMapper objectMapper
+            ObjectMapper objectMapper,
+            EntitlementPort entitlementPort
     ) {
         this.platformFeatureRepository = platformFeatureRepository;
         this.tenantFeatureRepository = tenantFeatureRepository;
@@ -84,6 +88,7 @@ public class FeatureAccessService {
         this.tenantRepository = tenantRepository;
         this.securityAuditService = securityAuditService;
         this.objectMapper = objectMapper;
+        this.entitlementPort = entitlementPort;
     }
 
     public boolean isEnabled(String featureKey) {
@@ -157,6 +162,12 @@ public class FeatureAccessService {
             TenantFeatureEntity tf = overrides.get(f.getFeatureKey());
             boolean tenantEnabled = tf != null ? tf.isEnabled() : f.isDefaultAvailable();
             boolean eff = Boolean.TRUE.equals(memo.get(f.getFeatureKey()));
+            // Subscription entitlement gate: a feature is only effective when the
+            // tenant's plan includes it and the subscription is in a usable state.
+            // Tenant overrides can restrict but never grant beyond the plan.
+            if (eff && entitlementPort != null) {
+                eff = entitlementPort.isFeatureEntitled(tenantId, f.getFeatureKey());
+            }
             flat.put(f.getFeatureKey(), eff);
             details.add(new EffectiveFeatureItem(
                     f.getFeatureKey(),

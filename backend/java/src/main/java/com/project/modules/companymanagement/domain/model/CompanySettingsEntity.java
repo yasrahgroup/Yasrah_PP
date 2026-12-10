@@ -21,6 +21,9 @@ public class CompanySettingsEntity {
     @Column(name = "currency_code", nullable = false, length = 10)
     private String currencyCode = "USD";
 
+    @Column(name = "language", nullable = false, length = 2)
+    private String language = "en";
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
@@ -47,6 +50,8 @@ public class CompanySettingsEntity {
     public void setTimezone(String timezone) { this.timezone = timezone; }
     public String getCurrencyCode() { return currencyCode; }
     public void setCurrencyCode(String currencyCode) { this.currencyCode = currencyCode; }
+    public String getLanguage() { return language; }
+    public void setLanguage(String language) { this.language = language; }
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }

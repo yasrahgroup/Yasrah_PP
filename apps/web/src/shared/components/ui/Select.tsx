@@ -48,6 +48,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
             aria-invalid={hasError}
             aria-describedby={describedBy}
             aria-required={required}
+            aria-label={label || undefined}
             {...props}
           >
             {placeholder && <option value="">{placeholder}</option>}

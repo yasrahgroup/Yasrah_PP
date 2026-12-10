@@ -3,6 +3,8 @@ package com.project;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.project.modules.identity.domain.model.UserRole;
 import com.project.modules.reporting.application.service.NotificationService;
+import com.project.modules.tenancy.api.TenantContext;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -33,7 +35,9 @@ class NotificationAndRawMaterialTest {
     private UUID managerId;
 
     @BeforeEach
-    void setup() throws Exception {
+    void setUp() throws Exception {
+        TenantContext.setTenantId(TenantContext.DEFAULT_TENANT_ID);
+
         var mgr = helper.ensureUser("rm_manager", "RM Manager", "Pass123456!", UserRole.MANAGER);
         managerId = mgr.getId();
         MvcResult res = mockMvc.perform(post("/api/v1/auth/login")
@@ -42,6 +46,11 @@ class NotificationAndRawMaterialTest {
                 .andExpect(status().isOk())
                 .andReturn();
         managerToken = objectMapper.readTree(res.getResponse().getContentAsString()).get("access_token").asText();
+    }
+
+    @AfterEach
+    void tearDown() {
+        TenantContext.clear();
     }
 
     @Test

@@ -10,4 +10,6 @@ public interface CrmOpportunityRepository extends JpaRepository<CrmOpportunityEn
     List<CrmOpportunityEntity> findByTenantIdOrderByCreatedAtDesc(UUID tenantId);
     List<CrmOpportunityEntity> findByTenantIdAndStageOrderByCreatedAtDesc(UUID tenantId, String stage);
     Optional<CrmOpportunityEntity> findByIdAndTenantId(UUID id, UUID tenantId);
+    long countByTenantId(java.util.UUID tenantId);
+
 }

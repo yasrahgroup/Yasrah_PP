@@ -24,6 +24,8 @@ import java.util.UUID;
  * 1. From X-Tenant-Id header if provided.
  * 2. From incoming request Host / X-Forwarded-Host (custom domain or slug matching) to support multi-tenant URL deployment.
  * 3. Defaulting to the primary tenant for backward compatibility.
+ *
+ * PostgreSQL session variables are enforced on each connection checkout by {@link TenantAwareDataSourceProxy}.
  */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE + 2)
@@ -89,6 +91,7 @@ public class TenantFilter extends OncePerRequestFilter {
         TenantContext.setTenantId(tenantId);
         MDC.put("tenantId", tenantId.toString());
         response.setHeader(TENANT_HEADER, tenantId.toString());
+
         try {
             filterChain.doFilter(request, response);
         } finally {

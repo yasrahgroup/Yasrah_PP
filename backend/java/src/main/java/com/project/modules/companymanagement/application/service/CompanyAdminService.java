@@ -13,6 +13,7 @@ import com.project.modules.identity.domain.model.UserEntity;
 import com.project.modules.identity.domain.model.UserRole;
 import com.project.modules.identity.infrastructure.repository.UserRepository;
 import com.project.modules.platformsettings.domain.exception.BusinessRuleException;
+import com.project.modules.subscriptionmanagement.api.EntitlementPort;
 import com.project.modules.tenancy.api.TenantContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -86,6 +87,7 @@ public class CompanyAdminService {
     private final SecurityAuditService securityAuditService;
     private final SecurityAuditLogRepository auditLogRepository;
     private final ObjectMapper objectMapper;
+    private final EntitlementPort entitlementPort;
 
     public CompanyAdminService(
             UserRepository userRepository,
@@ -93,7 +95,8 @@ public class CompanyAdminService {
             PasswordEncoder passwordEncoder,
             SecurityAuditService securityAuditService,
             SecurityAuditLogRepository auditLogRepository,
-            ObjectMapper objectMapper
+            ObjectMapper objectMapper,
+            EntitlementPort entitlementPort
     ) {
         this.userRepository = userRepository;
         this.companyRoleRepository = companyRoleRepository;
@@ -101,6 +104,7 @@ public class CompanyAdminService {
         this.securityAuditService = securityAuditService;
         this.auditLogRepository = auditLogRepository;
         this.objectMapper = objectMapper;
+        this.entitlementPort = entitlementPort;
     }
 
     public List<CompanyUserView> listCompanyUsers() {
@@ -122,6 +126,13 @@ public class CompanyAdminService {
         if (userRepository.findByUsername(req.username().trim()).isPresent()) {
             throw new IllegalArgumentException("Username already exists: " + req.username());
         }
+
+        // Subscription entitlement: the tenant must have a usable subscription
+        // and active-user capacity. The reservation and the user insert share
+        // this transaction, and the idempotency key makes retries safe.
+        entitlementPort.assertSubscriptionActive(tenantId);
+        entitlementPort.consumeQuota(tenantId, "USERS",
+                "company-user:" + req.username().trim().toLowerCase(), "COMPANY_USER");
 
         UserEntity user = new UserEntity();
         user.setTenantId(tenantId);
@@ -192,6 +203,15 @@ public class CompanyAdminService {
             user.setCustomPermissionsJson(toJson(req.customPermissions()));
         }
         if (req.active() != null) {
+            // Reactivation consumes user quota again; deactivation never does.
+            // Deactivation is always allowed so tenants can reduce usage even
+            // when the subscription has expired.
+            if (req.active() && !prevActive) {
+                entitlementPort.assertSubscriptionActive(tenantId);
+                // Pure quota check: live active-user count is the usage, so
+                // repeated deactivate/reactivate cycles never double-count.
+                entitlementPort.assertWithinQuota(tenantId, "USERS", 1);
+            }
             user.setActive(req.active());
         }
 

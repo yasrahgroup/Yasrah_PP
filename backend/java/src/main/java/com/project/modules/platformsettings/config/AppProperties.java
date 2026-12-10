@@ -20,6 +20,7 @@ public class AppProperties {
     private String expoPushUrl = "https://exp.host/--/api/v2/push/send";
     private String expoAccessToken = "";
     private List<String> webhookAllowedHosts = new ArrayList<>();
+    private String documentStoragePath = "./storage/documents";
 
     public String getEnv() {
         return env;
@@ -115,5 +116,13 @@ public class AppProperties {
 
     public void setWebhookAllowedHosts(List<String> webhookAllowedHosts) {
         this.webhookAllowedHosts = webhookAllowedHosts;
+    }
+
+    public String getDocumentStoragePath() {
+        return documentStoragePath;
+    }
+
+    public void setDocumentStoragePath(String documentStoragePath) {
+        this.documentStoragePath = documentStoragePath;
     }
 }

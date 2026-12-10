@@ -5,16 +5,24 @@ import com.project.modules.identity.domain.model.UserEntity;
 import com.project.modules.identity.domain.model.UserRole;
 import com.project.modules.identity.infrastructure.repository.UserRepository;
 import com.project.modules.security.application.service.JwtService;
+import com.project.modules.tenancy.api.TenantContext;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
 
+import javax.sql.DataSource;
 import java.util.Map;
 import java.util.UUID;
 
@@ -36,8 +44,27 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
-@ActiveProfiles("test")
+@Testcontainers
 class CompanyUserDeactivationTest {
+
+    @Container
+    static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16-alpine");
+
+    @DynamicPropertySource
+    static void registerProps(DynamicPropertyRegistry registry) {
+        registry.add("spring.flyway.enabled", () -> "true");
+        registry.add("spring.flyway.locations", () -> "classpath:db/migration");
+        registry.add("spring.flyway.baseline-on-migrate", () -> "true");
+        registry.add("spring.flyway.baseline-version", () -> "1");
+        registry.add("spring.flyway.validate-on-migrate", () -> "false");
+        registry.add("spring.jpa.hibernate.ddl-auto", () -> "none");
+        registry.add("app.secret-key", () -> "testcontainers-secret-key-minimum-32-chars");
+        registry.add("spring.datasource.url", postgres::getJdbcUrl);
+        registry.add("spring.datasource.username", postgres::getUsername);
+        registry.add("spring.datasource.password", postgres::getPassword);
+        registry.add("spring.datasource.driver-class-name", () -> "org.postgresql.Driver");
+        registry.add("spring.autoconfigure.exclude", () -> "org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration,org.springframework.boot.autoconfigure.data.redis.RedisRepositoriesAutoConfiguration");
+    }
 
     @Autowired
     private MockMvc mockMvc;
@@ -49,14 +76,34 @@ class CompanyUserDeactivationTest {
     private PasswordEncoder passwordEncoder;
     @Autowired
     private JwtService jwtService;
+    @Autowired @Qualifier("hikariDataSource") private DataSource rawDataSource;
+    private JdbcTemplate rawJdbcTemplate;
 
     private String suffix;
     private String companyAdminToken;
     private UserEntity companyAdmin;
     private UserEntity operatorUser;
 
+    private void rawExecute(String sql) {
+        rawJdbcTemplate.execute(sql);
+    }
+
     @BeforeEach
     void setupCompanyWithOperator() throws Exception {
+        TenantContext.clear();
+        rawJdbcTemplate = new JdbcTemplate(rawDataSource);
+        // Ensure rls_test_user role exists so tests can SET ROLE rls_test_user
+        rawExecute("DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'rls_test_user') THEN CREATE ROLE rls_test_user NOLOGIN; END IF; END $$;");
+        rawExecute("GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO rls_test_user");
+        rawExecute("GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO rls_test_user");
+        rawExecute("ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL PRIVILEGES ON TABLES TO rls_test_user");
+        rawExecute("ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL PRIVILEGES ON SEQUENCES TO rls_test_user");
+        // Test-only: grant platform_super_admin to rls_test_user so that platform super admin users (tenant_id=null) can bypass RLS
+        rawExecute("DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'platform_super_admin') THEN CREATE ROLE platform_super_admin NOLOGIN NOINHERIT; END IF; END $$;");
+        rawExecute("GRANT platform_super_admin TO rls_test_user");
+        System.out.println("setUp: Ensured rls_test_user role exists and has privileges (including platform_super_admin for test)");
+
+        TenantContext.clear();
         suffix = UUID.randomUUID().toString().substring(0, 8);
 
         UserEntity platformAdmin = new UserEntity();
@@ -66,7 +113,8 @@ class CompanyUserDeactivationTest {
         platformAdmin.setRole(UserRole.PLATFORM_SUPER_ADMIN);
         platformAdmin.setTenantId(null);
         platformAdmin.setActive(true);
-        platformAdmin = userRepository.save(platformAdmin);
+        platformAdmin = userRepository.saveAndFlush(platformAdmin);
+        TenantContext.setTenantId(TenantContext.DEFAULT_TENANT_ID);
         String platformToken = jwtService.createAccessToken(
                 platformAdmin.getId(), platformAdmin.getRole().name(), platformAdmin.getUsername());
 

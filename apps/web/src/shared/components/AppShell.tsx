@@ -28,14 +28,14 @@ export function AppShell() {
         mobileOpen={mobileNavOpen}
         onMobileClose={() => setMobileNavOpen(false)}
       />
-      <div className="flex-1 flex flex-col min-w-0">
+      <div className="flex-1 flex flex-col min-w-0 relative">
         <Topbar
           user={user}
           onLogout={handleLogout}
           onOpenMobileMenu={() => setMobileNavOpen(true)}
           mobileMenuOpen={mobileNavOpen}
         />
-        <main id="main-content" tabIndex={-1} className="flex-1 p-4 sm:p-6 outline-none">
+        <main id="main-content" tabIndex={-1} className="flex-1 sm:p-[var(--space-6)] outline-none relative z-[var(--z-base)]">
           <Outlet />
         </main>
       </div>

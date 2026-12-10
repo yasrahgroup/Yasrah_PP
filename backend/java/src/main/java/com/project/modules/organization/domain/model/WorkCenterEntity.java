@@ -1,5 +1,6 @@
 package com.project.modules.organization.domain.model;
 
+import com.project.modules.tenancy.api.TenantContext;
 import jakarta.persistence.*;
 import java.time.Instant;
 import java.util.UUID;
@@ -12,7 +13,10 @@ public class WorkCenterEntity {
     @Column(columnDefinition = "uuid")
     private UUID id;
 
-    @Column(nullable = false, unique = true, length = 40)
+    @Column(name = "tenant_id", nullable = false, columnDefinition = "uuid")
+    private UUID tenantId;
+
+    @Column(nullable = false, length = 40)
     private String code;
 
     @Column(nullable = false, length = 120)
@@ -41,6 +45,7 @@ public class WorkCenterEntity {
     @PrePersist
     void onCreate() {
         if (id == null) id = UUID.randomUUID();
+        if (tenantId == null) tenantId = TenantContext.currentOrDefault();
         Instant now = Instant.now();
         if (createdAt == null) createdAt = now;
         updatedAt = now;
@@ -53,6 +58,8 @@ public class WorkCenterEntity {
 
     public UUID getId() { return id; }
     public void setId(UUID id) { this.id = id; }
+    public UUID getTenantId() { return tenantId; }
+    public void setTenantId(UUID tenantId) { this.tenantId = tenantId; }
     public String getCode() { return code; }
     public void setCode(String code) { this.code = code; }
     public String getName() { return name; }

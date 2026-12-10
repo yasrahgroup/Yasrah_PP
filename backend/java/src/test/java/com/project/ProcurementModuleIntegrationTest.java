@@ -14,15 +14,18 @@ import com.project.modules.tenancy.infrastructure.TenantFilter;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
+import javax.sql.DataSource;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -66,6 +69,8 @@ class ProcurementModuleIntegrationTest {
     @Autowired private PurchaseOrderRepository purchaseOrderRepository;
     @Autowired private FeatureAccessService featureAccessService;
     @Autowired private UserRepository userRepository;
+    @Autowired @Qualifier("hikariDataSource") private DataSource rawDataSource;
+    private JdbcTemplate rawJdbcTemplate;
 
     private UUID tenantA;
     private UUID tenantB;
@@ -75,8 +80,25 @@ class ProcurementModuleIntegrationTest {
     private String operatorToken;
     private String auditorToken;
 
+    private void rawExecute(String sql) {
+        rawJdbcTemplate.execute(sql);
+    }
+
     @BeforeEach
     void setup() throws Exception {
+        TenantContext.clear();
+        rawJdbcTemplate = new JdbcTemplate(rawDataSource);
+        // Ensure rls_test_user role exists so tests can SET ROLE rls_test_user
+        rawExecute("DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'rls_test_user') THEN CREATE ROLE rls_test_user NOLOGIN; END IF; END $$;");
+        rawExecute("GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO rls_test_user");
+        rawExecute("GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO rls_test_user");
+        rawExecute("ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL PRIVILEGES ON TABLES TO rls_test_user");
+        rawExecute("ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL PRIVILEGES ON SEQUENCES TO rls_test_user");
+        // Test-only: grant platform_super_admin to rls_test_user so that platform super admin users (tenant_id=null) can bypass RLS
+        rawExecute("DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'platform_super_admin') THEN CREATE ROLE platform_super_admin NOLOGIN NOINHERIT; END IF; END $$;");
+        rawExecute("GRANT platform_super_admin TO rls_test_user");
+        System.out.println("setUp: Ensured rls_test_user role exists and has privileges (including platform_super_admin for test)");
+
         tenantA = TenantContext.DEFAULT_TENANT_ID;
         tenantB = UUID.fromString("22222222-2222-2222-2222-222222222222");
 
@@ -90,16 +112,17 @@ class ProcurementModuleIntegrationTest {
             userRepository.saveAndFlush(managerB);
         }
 
-        managerToken = login("proc_manager");
-        approverToken = login("proc_approver");
-        managerBToken = login("proc_manager_b");
-        operatorToken = login("proc_operator");
-        auditorToken = login("proc_auditor");
+        managerToken = login("proc_manager", tenantA);
+        approverToken = login("proc_approver", tenantA);
+        managerBToken = login("proc_manager_b", tenantB);
+        operatorToken = login("proc_operator", tenantA);
+        auditorToken = login("proc_auditor", tenantA);
         featureAccessService.setGlobalFeature("PROCUREMENT", true);
     }
 
-    private String login(String username) throws Exception {
+    private String login(String username, UUID tenantId) throws Exception {
         MvcResult res = mockMvc.perform(post("/api/v1/auth/login")
+                        .header("X-Tenant-Id", tenantId.toString())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"username\":\"" + username + "\",\"password\":\"TestPass123456\"}"))
                 .andExpect(status().isOk())

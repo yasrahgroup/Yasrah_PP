@@ -137,6 +137,7 @@ public class NotificationService {
     ) {
         NotificationEntity entity = new NotificationEntity();
         entity.setUserId(userId);
+        entity.setTenantId(com.project.modules.tenancy.api.TenantContext.currentOrDefault());
         entity.setTitle(title);
         entity.setBody(body);
         entity.setCategory(category);

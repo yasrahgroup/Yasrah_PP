@@ -7,6 +7,7 @@ import { PermissionProvider } from './platform/authorization/PermissionContext'
 import App from './App'
 import './index.css'
 import { createPersistedQueryClient } from './shared/hooks/useQueryPersistence'
+import { LanguageProvider } from './i18n/LanguageProvider'
 
 const queryClient = createPersistedQueryClient()
 
@@ -15,9 +16,11 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <FeatureProvider>
-          <PermissionProvider>
-            <App />
-          </PermissionProvider>
+          <LanguageProvider>
+            <PermissionProvider>
+              <App />
+            </PermissionProvider>
+          </LanguageProvider>
         </FeatureProvider>
       </AuthProvider>
     </QueryClientProvider>
