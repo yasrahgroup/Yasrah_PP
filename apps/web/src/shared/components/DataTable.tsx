@@ -137,11 +137,11 @@ export function DataTable<T>({
   };
 
   const getSortIcon = (key: string) => {
-    if (sortKey !== key) return <ArrowUpDown className="w-3.5 h-3.5 opacity-40" aria-hidden="true" />;
+    if (sortKey !== key) return <ArrowUpDown className="w-icon-sm h-icon-sm opacity-40" aria-hidden="true" />;
     return sortDirection === 'asc' ? (
-      <ArrowUp className="w-3.5 h-3.5 text-[var(--color-brand-primary)]" aria-hidden="true" />
+      <ArrowUp className="w-icon-sm h-icon-sm text-[var(--color-brand-primary)]" aria-hidden="true" />
     ) : (
-      <ArrowDown className="w-3.5 h-3.5 text-[var(--color-brand-primary)]" aria-hidden="true" />
+      <ArrowDown className="w-icon-sm h-icon-sm text-[var(--color-brand-primary)]" aria-hidden="true" />
     );
   };
 
@@ -152,7 +152,7 @@ export function DataTable<T>({
         {emptyAction && (
           <button
             onClick={emptyAction.onClick}
-            className="btn-primary inline-flex items-center gap-2"
+            className="btn-primary inline-flex items-center gap-2 min-w-[var(--touch-target-min)] min-h-[var(--touch-target-min)]"
           >
             {emptyAction.label}
           </button>
@@ -174,9 +174,9 @@ export function DataTable<T>({
         <span className="sr-only" role="status" aria-live="polite">
           {sortAnnouncement}
         </span>
-        <table className="table" role="grid">
+        <table className="table" role="grid" aria-rowcount={sortedData.length}>
           <thead className={stickyHeader ? 'sticky top-0 z-10' : ''}>
-            <tr>
+            <tr role="row">
               {columns.map((col) => (
                 <th
                   key={col.key}

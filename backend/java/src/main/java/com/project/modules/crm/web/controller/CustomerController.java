@@ -6,6 +6,7 @@ import com.project.modules.glassengineering.application.dto.MasterDataDtos.*;
 import com.project.modules.platformsettings.domain.exception.ConflictException;
 import com.project.modules.platformsettings.domain.exception.ResourceNotFoundException;
 import com.project.modules.reporting.api.SyncChangePublisher;
+import com.project.modules.subscriptionmanagement.api.EntitlementPort;
 import com.project.modules.tenancy.api.TenantContext;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -23,10 +24,13 @@ public class CustomerController {
 
     private final CustomerRepository customerRepository;
     private final SyncChangePublisher syncChangePublisher;
+    private final EntitlementPort entitlementPort;
 
-    public CustomerController(CustomerRepository customerRepository, SyncChangePublisher syncChangePublisher) {
+    public CustomerController(CustomerRepository customerRepository, SyncChangePublisher syncChangePublisher,
+            EntitlementPort entitlementPort) {
         this.customerRepository = customerRepository;
         this.syncChangePublisher = syncChangePublisher;
+        this.entitlementPort = entitlementPort;
     }
 
     @PostMapping
@@ -39,6 +43,9 @@ public class CustomerController {
                 && customerRepository.findByTenantIdAndCode(tenantId, req.code()).isPresent()) {
             throw new ConflictException("Customer code already exists");
         }
+        entitlementPort.consumeQuota(tenantId, "CRM_CUSTOMERS",
+                "crm-customer:" + (req.code() != null && !req.code().isBlank() ? req.code() : req.name()),
+                "CRM_CUSTOMER");
         CustomerEntity entity = new CustomerEntity();
         entity.setTenantId(tenantId);
         entity.setName(req.name());

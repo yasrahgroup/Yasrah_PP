@@ -19,6 +19,7 @@ import com.project.modules.inventory.application.dto.RawMaterialDtos.*;
 import com.project.modules.platformsettings.domain.exception.BusinessRuleException;
 import com.project.modules.platformsettings.domain.exception.ResourceNotFoundException;
 import com.project.modules.reporting.api.SyncChangePublisher;
+import com.project.modules.tenancy.api.TenantContext;
 import org.springframework.data.domain.PageRequest;
 import jakarta.persistence.criteria.Predicate;
 import org.springframework.data.domain.Sort;
@@ -39,6 +40,7 @@ public class RawMaterialService {
     private final GlassCuttingPatternRepository patternRepository;
     private final UserRepository userRepository;
     private final SyncChangePublisher syncChangePublisher;
+    private final com.project.modules.subscriptionmanagement.api.EntitlementPort entitlementPort;
 
     public RawMaterialService(
             RawMaterialRepository materialRepository,
@@ -46,7 +48,8 @@ public class RawMaterialService {
             RawMaterialMovementRepository movementRepository,
             GlassCuttingPatternRepository patternRepository,
             UserRepository userRepository,
-            SyncChangePublisher syncChangePublisher
+            SyncChangePublisher syncChangePublisher,
+            org.springframework.beans.factory.ObjectProvider<com.project.modules.subscriptionmanagement.api.EntitlementPort> entitlementPortProvider
     ) {
         this.materialRepository = materialRepository;
         this.stockRepository = stockRepository;
@@ -54,14 +57,21 @@ public class RawMaterialService {
         this.patternRepository = patternRepository;
         this.userRepository = userRepository;
         this.syncChangePublisher = syncChangePublisher;
+        this.entitlementPort = entitlementPortProvider != null ? entitlementPortProvider.getIfAvailable() : null;
     }
 
     @Transactional
     public RawMaterialResponse createMaterial(RawMaterialCreate req) {
-        if (materialRepository.findByCode(req.code()).isPresent()) {
+        UUID tenantId = TenantContext.currentOrDefault();
+        if (materialRepository.findByTenantIdAndCode(tenantId, req.code()).isPresent()) {
             throw new BusinessRuleException("Material code already exists");
         }
+        if (entitlementPort != null) {
+            entitlementPort.consumeQuota(tenantId, "INVENTORY_SKUS",
+                    "inventory-sku:" + req.code(), "INVENTORY_SKU");
+        }
         RawMaterialEntity entity = new RawMaterialEntity();
+        entity.setTenantId(tenantId);
         entity.setCode(req.code());
         entity.setName(req.name());
         entity.setMaterialType(MaterialType.valueOf(req.materialType()));
@@ -89,8 +99,10 @@ public class RawMaterialService {
                 ? MaterialType.valueOf(materialType.trim().toUpperCase())
                 : null;
         final String cleanSearch = (search != null && !search.isBlank()) ? search.trim().toLowerCase() : null;
+        final UUID tenantId = TenantContext.currentOrDefault();
         Specification<RawMaterialEntity> spec = (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
+            predicates.add(cb.equal(root.get("tenantId"), tenantId));
             predicates.add(cb.isNull(root.get("deletedAt")));
             if (typeEnum != null) {
                 predicates.add(cb.equal(root.get("materialType"), typeEnum));
@@ -114,7 +126,7 @@ public class RawMaterialService {
 
     @Transactional(readOnly = true)
     public RawMaterialResponse getMaterial(UUID id) {
-        RawMaterialEntity entity = materialRepository.findById(id)
+        RawMaterialEntity entity = materialRepository.findByIdAndTenantId(id, TenantContext.currentOrDefault())
                 .filter(m -> m.getDeletedAt() == null)
                 .orElseThrow(() -> new ResourceNotFoundException("Material not found"));
         return toMaterialResponse(entity);
@@ -122,7 +134,7 @@ public class RawMaterialService {
 
     @Transactional
     public RawMaterialResponse updateMaterial(UUID id, RawMaterialUpdate req) {
-        RawMaterialEntity entity = materialRepository.findById(id)
+        RawMaterialEntity entity = materialRepository.findByIdAndTenantId(id, TenantContext.currentOrDefault())
                 .filter(m -> m.getDeletedAt() == null)
                 .orElseThrow(() -> new ResourceNotFoundException("Material not found"));
         if (req.name() != null) entity.setName(req.name());
@@ -145,7 +157,7 @@ public class RawMaterialService {
 
     @Transactional
     public void deleteMaterial(UUID id) {
-        RawMaterialEntity entity = materialRepository.findById(id)
+        RawMaterialEntity entity = materialRepository.findByIdAndTenantId(id, TenantContext.currentOrDefault())
                 .filter(m -> m.getDeletedAt() == null)
                 .orElseThrow(() -> new ResourceNotFoundException("Material not found"));
         if (stockRepository.countByMaterialId(id) > 0 || movementRepository.countByMaterialId(id) > 0) {
@@ -159,7 +171,8 @@ public class RawMaterialService {
 
     @Transactional(readOnly = true)
     public List<RawMaterialStockResponse> getMaterialStock(UUID materialId, String location) {
-        RawMaterialEntity material = materialRepository.findById(materialId).orElse(null);
+        RawMaterialEntity material = materialRepository.findByIdAndTenantId(materialId, TenantContext.currentOrDefault())
+                .orElseThrow(() -> new ResourceNotFoundException("Material not found"));
         List<RawMaterialStockEntity> entries = (location != null && !location.isBlank())
                 ? stockRepository.findByMaterialIdAndLocation(materialId, location)
                 : stockRepository.findByMaterialId(materialId);
@@ -168,7 +181,7 @@ public class RawMaterialService {
 
     @Transactional
     public RawMaterialStockResponse createStockEntry(UUID materialId, RawMaterialStockCreate req) {
-        RawMaterialEntity material = materialRepository.findById(materialId)
+        RawMaterialEntity material = materialRepository.findByIdAndTenantId(materialId, TenantContext.currentOrDefault())
                 .orElseThrow(() -> new ResourceNotFoundException("Material not found"));
         String loc = req.location() != null && !req.location().isBlank() ? req.location() : "MAIN";
         if (stockRepository.findByMaterialIdAndLocationAndBatchNo(materialId, loc, req.batchNo()).isPresent()) {
@@ -195,6 +208,12 @@ public class RawMaterialService {
     public RawMaterialStockResponse updateStockEntry(UUID stockId, RawMaterialStockUpdate req) {
         RawMaterialStockEntity stock = stockRepository.findById(stockId)
                 .orElseThrow(() -> new ResourceNotFoundException("Stock entry not found"));
+        RawMaterialEntity material = materialRepository.findByIdAndTenantId(stock.getMaterialId(), TenantContext.currentOrDefault())
+                .orElseThrow(() -> new ResourceNotFoundException("Stock entry not found"));
+        if (req.expectedVersion() != null && !req.expectedVersion().equals(stock.getVersion())) {
+            throw new com.project.modules.platformsettings.domain.exception.ConflictException(
+                    "Stock entry version conflict (expected " + req.expectedVersion() + ", current " + stock.getVersion() + ")");
+        }
         if (req.quantityOnHand() != null) stock.setQuantityOnHand(req.quantityOnHand());
         if (req.quantityReserved() != null) stock.setQuantityReserved(req.quantityReserved());
         if (req.unitCost() != null) stock.setUnitCost(req.unitCost());
@@ -203,13 +222,12 @@ public class RawMaterialService {
 
         RawMaterialStockEntity saved = stockRepository.saveAndFlush(stock);
         syncChangePublisher.publishUpsert("raw_material_stock", saved.getId().toString(), saved.getVersion());
-        RawMaterialEntity material = materialRepository.findById(saved.getMaterialId()).orElse(null);
         return toStockResponse(saved, material);
     }
 
     @Transactional
     public RawMaterialMovementResponse createMovement(RawMaterialMovementCreate req, UUID userId) {
-        RawMaterialEntity material = materialRepository.findById(req.materialId())
+        RawMaterialEntity material = materialRepository.findByIdAndTenantId(req.materialId(), TenantContext.currentOrDefault())
                 .orElseThrow(() -> new ResourceNotFoundException("Material not found"));
         if (req.stockEntryId() != null) {
             RawMaterialStockEntity se = stockRepository.findById(req.stockEntryId())
@@ -237,7 +255,7 @@ public class RawMaterialService {
         movement.setNotes(req.notes());
         RawMaterialMovementEntity saved = movementRepository.saveAndFlush(movement);
 
-        UserEntity performer = userRepository.findById(userId).orElse(null);
+        UserEntity performer = userId != null ? userRepository.findById(userId).orElse(null) : null;
         return new RawMaterialMovementResponse(
                 saved.getId(),
                 saved.getMaterialId(),
@@ -354,7 +372,8 @@ public class RawMaterialService {
 
     @Transactional(readOnly = true)
     public List<RawMaterialMovementResponse> getMovements(UUID materialId, String movementType, int limit) {
-        RawMaterialEntity material = materialRepository.findById(materialId).orElse(null);
+        RawMaterialEntity material = materialRepository.findByIdAndTenantId(materialId, TenantContext.currentOrDefault())
+                .orElseThrow(() -> new ResourceNotFoundException("Material not found"));
         int safeLimit = Math.min(Math.max(1, limit), 1000);
         List<RawMaterialMovementEntity> rows = (movementType != null && !movementType.isBlank())
                 ? movementRepository.findByMaterialIdAndMovementTypeOrderByCreatedAtDesc(
@@ -375,7 +394,7 @@ public class RawMaterialService {
 
     @Transactional(readOnly = true)
     public List<StockAvailabilityResponse> getAvailability(String materialType, boolean lowStockOnly) {
-        List<RawMaterialEntity> materials = materialRepository.findByActiveTrueAndDeletedAtIsNullOrderByCodeAsc();
+        List<RawMaterialEntity> materials = materialRepository.findByTenantIdAndActiveTrueAndDeletedAtIsNullOrderByCodeAsc(TenantContext.currentOrDefault());
         if (materialType != null && !materialType.isBlank()) {
             MaterialType filter = MaterialType.valueOf(materialType.trim().toUpperCase());
             materials = materials.stream().filter(m -> m.getMaterialType() == filter).toList();

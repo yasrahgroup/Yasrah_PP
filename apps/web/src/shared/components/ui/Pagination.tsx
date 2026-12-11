@@ -85,7 +85,7 @@ export function Pagination({
               id="pagination-page-size"
               value={pageSize}
               onChange={(e) => onPageSizeChange(Number(e.target.value))}
-              className="text-xs py-1 px-2 border border-[var(--color-border-default)] rounded-md bg-[var(--color-bg-surface)] text-[var(--color-text-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--color-brand-primary)]"
+              className="input h-input-sm text-xs px-2"
             >
               {pageSizeOptions.map((opt) => (
                 <option key={opt} value={opt}>
@@ -102,21 +102,21 @@ export function Pagination({
           type="button"
           onClick={() => onPageChange(1)}
           disabled={validCurrentPage <= 1}
-          className="p-1.5 rounded border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-primary)] disabled:opacity-40 disabled:cursor-not-allowed transition"
+          className="h-btn-sm w-btn-sm rounded border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-primary)] disabled:opacity-40 disabled:cursor-not-allowed transition"
           aria-label="First page"
           title="First page"
         >
-          <ChevronsLeft className="w-4 h-4" />
+          <ChevronsLeft className="w-icon-sm h-icon-sm" />
         </button>
         <button
           type="button"
           onClick={() => onPageChange(validCurrentPage - 1)}
           disabled={validCurrentPage <= 1}
-          className="p-1.5 rounded border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-primary)] disabled:opacity-40 disabled:cursor-not-allowed transition"
+          className="h-btn-sm w-btn-sm rounded border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-primary)] disabled:opacity-40 disabled:cursor-not-allowed transition"
           aria-label="Previous page"
           title="Previous page"
         >
-          <ChevronLeft className="w-4 h-4" />
+          <ChevronLeft className="w-icon-sm h-icon-sm" />
         </button>
 
         <div className="flex items-center gap-1 mx-1">
@@ -135,7 +135,7 @@ export function Pagination({
                 type="button"
                 onClick={() => onPageChange(p)}
                 aria-current={isActive ? 'page' : undefined}
-                className={`min-w-[32px] h-8 px-2 rounded text-xs font-medium transition ${
+                className={`h-btn-sm min-w-[32px] px-2 rounded text-xs font-medium transition ${
                   isActive
                     ? 'bg-[var(--color-brand-primary)] text-white shadow-sm'
                     : 'border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] text-[var(--color-text-primary)] hover:bg-[var(--color-bg-primary)]'
@@ -151,21 +151,21 @@ export function Pagination({
           type="button"
           onClick={() => onPageChange(validCurrentPage + 1)}
           disabled={validCurrentPage >= totalPages}
-          className="p-1.5 rounded border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-primary)] disabled:opacity-40 disabled:cursor-not-allowed transition"
+          className="h-btn-sm w-btn-sm rounded border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-primary)] disabled:opacity-40 disabled:cursor-not-allowed transition"
           aria-label="Next page"
           title="Next page"
         >
-          <ChevronRight className="w-4 h-4" />
+          <ChevronRight className="w-icon-sm h-icon-sm" />
         </button>
         <button
           type="button"
           onClick={() => onPageChange(totalPages)}
           disabled={validCurrentPage >= totalPages}
-          className="p-1.5 rounded border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-primary)] disabled:opacity-40 disabled:cursor-not-allowed transition"
+          className="h-btn-sm w-btn-sm rounded border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-primary)] disabled:opacity-40 disabled:cursor-not-allowed transition"
           aria-label="Last page"
           title="Last page"
         >
-          <ChevronsRight className="w-4 h-4" />
+          <ChevronsRight className="w-icon-sm h-icon-sm" />
         </button>
       </div>
     </nav>

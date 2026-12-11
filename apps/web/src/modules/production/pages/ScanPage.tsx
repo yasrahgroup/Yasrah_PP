@@ -13,6 +13,7 @@ import { getApiErrorMessage } from '../../../shared/utilities/errors';
 import { useAppToast } from '../../../App';
 import { offlineQueue } from '../../../shared/utilities/offlineQueue';
 import { useAuth } from '../../../platform/authentication/auth-context';
+import { usePermissions } from '../../../platform/authorization/PermissionContext';
 import { canAccessPath } from '../../../platform/authorization/path-permissions';
 import { hasModulePermission } from '../../../platform/authorization/permissions';
 import {
@@ -49,6 +50,7 @@ export function ScanPage() {
   const toast = useAppToast();
   const queryClient = useQueryClient();
   const { user } = useAuth();
+  const { checkModulePermission } = usePermissions();
   const [searchParams] = useSearchParams();
   const stationFromUrl = searchParams.get('station') || '';
 
@@ -355,10 +357,10 @@ export function ScanPage() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [handleSubmit]);
 
-  const canCutting = canAccessPath('/scan?station=WC-CUT-01', user?.role, user?.username);
-  const canGrinding = canAccessPath('/scan?station=WC-EDG-01', user?.role, user?.username);
-  const canTempering = canAccessPath('/scan?station=WC-TMP-01', user?.role, user?.username);
-  const canAssembly = canAccessPath('/scan?station=WC-IGU-01', user?.role, user?.username);
+  const canCutting = canAccessPath('/scan?station=WC-CUT-01', user?.role, user?.username, checkModulePermission);
+  const canGrinding = canAccessPath('/scan?station=WC-EDG-01', user?.role, user?.username, checkModulePermission);
+  const canTempering = canAccessPath('/scan?station=WC-TMP-01', user?.role, user?.username, checkModulePermission);
+  const canAssembly = canAccessPath('/scan?station=WC-IGU-01', user?.role, user?.username, checkModulePermission);
   const hasFullProduction = hasModulePermission(user?.role, 'production:execute', user?.username);
 
   const availableStations = (workCenters?.filter((wc) => wc.active) || []).filter((wc) => {

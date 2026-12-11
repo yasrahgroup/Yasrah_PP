@@ -1,5 +1,7 @@
 package com.project.modules.estimation.application.service;
 
+import com.project.modules.estimation.api.EstimationCostPort;
+import com.project.modules.estimation.application.dto.EstimationDtos.*;
 import com.project.modules.estimation.domain.model.*;
 import com.project.modules.estimation.infrastructure.repository.*;
 import com.project.modules.platformsettings.domain.exception.ResourceNotFoundException;
@@ -18,10 +20,11 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
-public class EstimationService {
+public class EstimationService implements EstimationCostPort {
 
         private static final BigDecimal SQFT_PER_M2 = new BigDecimal("10.7639104");
 
@@ -398,6 +401,11 @@ public class EstimationService {
         public EstimationRecordEntity approveEstimation(UUID id) {
                 EstimationRecordEntity e = estRepo.findByIdAndTenantId(id, TenantContext.currentOrDefault())
                                 .orElseThrow(() -> new ResourceNotFoundException("Estimation not found"));
+                // Maker-checker: the estimation creator cannot approve their own estimation
+                if (e.getCreatedBy() != null && e.getCreatedBy().equalsIgnoreCase(actor())) {
+                        throw new com.project.modules.platformsettings.domain.exception.ConflictException(
+                                        "Self-approval is not permitted: the estimation creator must be different from the approver");
+                }
                 e.setStatus("APPROVED");
                 return estRepo.save(e);
         }
@@ -429,5 +437,114 @@ public class EstimationService {
 
         private BigDecimal nz(BigDecimal val) {
                 return val != null ? val : BigDecimal.ZERO;
+        }
+
+        public List<TaxConfigurationResponse> listTaxConfigDtos() {
+                return listTaxConfigs().stream().map(this::toTaxConfigDto).toList();
+        }
+
+        @Transactional
+        public TaxConfigurationResponse upsertTaxConfigDto(String taxCode, String taxName, String countryCode,
+                        BigDecimal ratePercent, boolean isDefault) {
+                return toTaxConfigDto(upsertTaxConfig(taxCode, taxName, countryCode, ratePercent, isDefault));
+        }
+
+        public List<EstimationRecordResponse> listEstimationDtos() {
+                return listEstimations().stream().map(this::toEstimationDto).toList();
+        }
+
+        public EstimationDetailResponse getEstimationDto(UUID id) {
+                return toDetailDto(getEstimation(id));
+        }
+
+        @Transactional
+        public EstimationDetailResponse createEstimationDto(EstimationCreateRequest req) {
+                return toDetailDto(createEstimation(req));
+        }
+
+        @Transactional
+        public EstimationRecordResponse approveEstimationDto(UUID id) {
+                return toEstimationDto(approveEstimation(id));
+        }
+
+        @Override
+        public Optional<PlannedCostBreakdown> findPlannedCost(UUID estimationId) {
+                if (estimationId == null) return Optional.empty();
+                return estRepo.findByIdAndTenantId(estimationId, TenantContext.currentOrDefault())
+                                .map(this::toPlannedCostBreakdown);
+        }
+
+        @Override
+        public Optional<PlannedCostBreakdown> findLatestApprovedPlannedCostForCustomerOrProject(UUID customerId, UUID projectId) {
+                UUID tenantId = TenantContext.currentOrDefault();
+                List<EstimationRecordEntity> candidates = estRepo.findByTenantIdOrderByCreatedAtDesc(tenantId);
+                return candidates.stream()
+                                .filter(e -> projectId != null ? projectId.equals(e.getProjectId())
+                                                : (customerId != null && customerId.equals(e.getCustomerId())))
+                                .filter(e -> "APPROVED".equalsIgnoreCase(e.getStatus()) || "QUOTED".equalsIgnoreCase(e.getStatus()))
+                                .findFirst()
+                                .or(() -> candidates.stream()
+                                                .filter(e -> customerId != null && customerId.equals(e.getCustomerId()))
+                                                .findFirst())
+                                .map(this::toPlannedCostBreakdown);
+        }
+
+        private PlannedCostBreakdown toPlannedCostBreakdown(EstimationRecordEntity e) {
+                BigDecimal material = nz(e.getMaterialCost());
+                BigDecimal furnace = nz(e.getTemperingCost());
+                BigDecimal labor = nz(e.getLaborCost()).add(nz(e.getProcessingCost()))
+                                .add(nz(e.getLaminationCost())).add(nz(e.getIguCost()));
+                BigDecimal reworkAllowance = BigDecimal.ZERO;
+                BigDecimal total = material.add(furnace).add(labor).add(reworkAllowance);
+                return new PlannedCostBreakdown(
+                                e.getId(),
+                                e.getEstimationNo(),
+                                e.getCurrencyCode(),
+                                material,
+                                furnace,
+                                labor,
+                                reworkAllowance,
+                                total
+                );
+        }
+
+        public TaxConfigurationResponse toTaxConfigDto(TaxConfigurationEntity t) {
+                return new TaxConfigurationResponse(
+                                t.getId(), t.getTenantId(), t.getTaxCode(), t.getTaxName(),
+                                t.getCountryCode(), t.getRatePercent(), t.isDefault(), t.isActive(), t.getCreatedAt()
+                );
+        }
+
+        public EstimationRecordResponse toEstimationDto(EstimationRecordEntity e) {
+                return new EstimationRecordResponse(
+                                e.getId(), e.getTenantId(), e.getEstimationNo(), e.getCustomerId(),
+                                e.getProjectId(), e.getSurveyId(), e.getStatus(), e.getCurrencyCode(),
+                                e.getTotalAreaM2(), e.getTotalAreaSqft(), e.getSheetWidthMm(), e.getSheetHeightMm(),
+                                e.getWastagePercent(), e.getYieldPercent(), e.getMaterialCost(), e.getLaborCost(),
+                                e.getProcessingCost(), e.getTemperingCost(), e.getLaminationCost(), e.getIguCost(),
+                                e.getPackingCost(), e.getTransportCost(), e.getInstallationCost(), e.getOverheadCost(),
+                                e.getMarginPercent(), e.getDiscountPercent(), e.getTaxCode(), e.getTaxPercent(),
+                                e.getTaxAmount(), e.getFinalAmount(), e.getFormulaConfigJson(), e.getNotes(),
+                                e.getCreatedBy(), e.getCreatedAt(), e.getUpdatedAt()
+                );
+        }
+
+        public EstimationRecordItemResponse toEstimationItemDto(EstimationRecordItemEntity i) {
+                return new EstimationRecordItemResponse(
+                                i.getId(), i.getTenantId(), i.getEstimationId(), i.getLineNo(),
+                                i.getDescription(), i.getGlassType(), i.getThicknessMm(),
+                                i.getWidthMm(), i.getHeightMm(), i.getQuantity(), i.getAreaM2(),
+                                i.getAreaSqft(), i.getUnitRatePerM2(), i.getTemperingRatePerM2(),
+                                i.getLaminationRatePerM2(), i.getIguRatePerM2(), i.getProcessingCost(),
+                                i.getLaborCost(), i.getLineTotal()
+                );
+        }
+
+        public EstimationDetailResponse toDetailDto(EstimationDetail detail) {
+                return new EstimationDetailResponse(
+                                toEstimationDto(detail.estimation()),
+                                detail.items().stream().map(this::toEstimationItemDto).toList(),
+                                detail.estimatedSheetsRequired()
+                );
         }
 }

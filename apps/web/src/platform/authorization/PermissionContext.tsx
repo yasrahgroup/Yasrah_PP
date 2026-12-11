@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../authentication/auth-context';
 import { useFeatures } from '../features/FeatureContext';
 import { authzApi } from '../../shared/api/endpoints';
+import { backendCodesForModulePermission, type ModulePermission } from './permissions';
 import {
   evaluateMakerChecker,
   getUserGranularPermissions,
@@ -38,6 +39,12 @@ export interface PermissionContextValue {
   hasPermission: (permissionCode: string | undefined | null) => boolean;
   hasAnyPermission: (permissionCodes: readonly string[]) => boolean;
   hasAllPermissions: (permissionCodes: readonly string[]) => boolean;
+  /**
+   * Checks a frontend module permission (e.g. 'sales:read') against the
+   * effective backend permission set. Returns null when the module permission
+   * has no backend equivalent so callers can fall back to the role map.
+   */
+  checkModulePermission: (modulePermission: string) => boolean | null;
   canApproveOperation: (operation: SegregationOperation, initiatorUserId?: string | null) => MakerCheckerResult;
   canAccessRecord: (
     scope: string,
@@ -113,9 +120,24 @@ export function PermissionProvider({ children }: { children: ReactNode }) {
     (permissionCode?: string | null): boolean => {
       if (!permissionCode) return false;
       const normalized = permissionCode.toUpperCase();
-      return permissions.has(normalized);
+      if (permissions.has(normalized)) return true;
+      // Accept both dot-codes (SALES.READ) and enum names (SALES_READ)
+      return permissions.has(normalized.replace(/\./g, '_')) || permissions.has(normalized.replace(/_/g, '.'));
     },
     [permissions]
+  );
+
+  const checkModulePermission = useCallback(
+    (modulePermission: string): boolean => {
+      // Mirror backend behaviour: PLATFORM_SUPER_ADMIN bypasses permission checks
+      if ((user?.role ?? '').toUpperCase() === 'PLATFORM_SUPER_ADMIN') {
+        return true;
+      }
+      const codes = backendCodesForModulePermission(modulePermission as ModulePermission);
+      if (!codes) return false;  // fail-closed: no backend mapping = denied
+      return codes.some((code) => hasPermission(code));
+    },
+    [hasPermission, user?.role]
   );
 
   const hasAnyPermission = useCallback(
@@ -220,6 +242,7 @@ export function PermissionProvider({ children }: { children: ReactNode }) {
     hasPermission,
     hasAnyPermission,
     hasAllPermissions,
+    checkModulePermission,
     canApproveOperation,
     canAccessRecord,
     refreshPermissions,

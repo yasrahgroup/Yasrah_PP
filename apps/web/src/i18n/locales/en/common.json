@@ -1,0 +1,12 @@
+{
+  "welcome.title": "Welcome to Glass ERP",
+  "button.save": "Save",
+  "button.cancel": "Cancel",
+  "button.reset": "Reset",
+  "language.title": "Language",
+  "language.english": "English",
+  "language.arabic": "Arabic",
+  "language.disabled": "Multilingual support is disabled",
+  "language.saved": "Language preference saved",
+  "language.failed": "Could not save language preference"
+}

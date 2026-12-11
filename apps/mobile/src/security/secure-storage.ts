@@ -7,6 +7,7 @@ const KEYS = {
   REFRESH_TOKEN: 'yasrah_refresh_token',
   USER_PROFILE: 'yasrah_user_profile',
   DEVICE_ID: 'yasrah_device_id',
+  LANGUAGE: 'yasrah.language',
 } as const;
 
 export const secureStorage = {
@@ -37,6 +38,14 @@ export const secureStorage = {
 
   async setUser(user: UserResponse): Promise<void> {
     await SecureStore.setItemAsync(KEYS.USER_PROFILE, JSON.stringify(user));
+  },
+
+  async getItem(key: string): Promise<string | null> {
+    return SecureStore.getItemAsync(key);
+  },
+
+  async setItem(key: string, value: string): Promise<void> {
+    await SecureStore.setItemAsync(key, value);
   },
 
   async getOrCreateDeviceId(): Promise<string> {

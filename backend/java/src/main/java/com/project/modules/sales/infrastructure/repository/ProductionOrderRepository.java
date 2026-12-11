@@ -10,5 +10,6 @@ import java.util.UUID;
 
 public interface ProductionOrderRepository extends JpaRepository<ProductionOrderEntity, UUID>, JpaSpecificationExecutor<ProductionOrderEntity> {
     Optional<ProductionOrderEntity> findByOrderNo(String orderNo);
+    Optional<ProductionOrderEntity> findByIdAndTenantId(UUID id, UUID tenantId);
     List<ProductionOrderEntity> findByOrderNoStartingWithOrderByOrderNoDesc(String prefix);
 }

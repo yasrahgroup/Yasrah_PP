@@ -1,9 +1,11 @@
 package com.project.modules.security.infrastructure;
 
 import com.project.modules.platformsettings.config.AppProperties;
+import com.project.modules.tenancy.api.TenantContext;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletResponse;
+import org.slf4j.MDC;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.MediaType;
@@ -22,8 +24,10 @@ import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 @Configuration
 @EnableWebSecurity
@@ -64,20 +68,12 @@ public class SecurityConfig {
                 .authenticationEntryPoint((request, response, authException) -> {
                     response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
                     response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-                    objectMapper.writeValue(response.getWriter(), Map.of(
-                            "detail", "Not authenticated",
-                            "code", "UNAUTHORIZED",
-                            "timestamp", Instant.now().toString()
-                    ));
+                    objectMapper.writeValue(response.getWriter(), buildErrorBody("Not authenticated", "UNAUTHORIZED"));
                 })
                 .accessDeniedHandler((request, response, accessDeniedException) -> {
                     response.setStatus(HttpServletResponse.SC_FORBIDDEN);
                     response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-                    objectMapper.writeValue(response.getWriter(), Map.of(
-                            "detail", "Insufficient permissions",
-                            "code", "FORBIDDEN",
-                            "timestamp", Instant.now().toString()
-                    ));
+                    objectMapper.writeValue(response.getWriter(), buildErrorBody("Insufficient permissions", "FORBIDDEN"));
                 })
             )
             .authorizeHttpRequests(auth -> auth
@@ -108,5 +104,21 @@ public class SecurityConfig {
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", config);
         return source;
+    }
+
+    private Map<String, Object> buildErrorBody(String detail, String code) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("detail", detail);
+        body.put("code", code);
+        body.put("timestamp", Instant.now().toString());
+        String correlationId = MDC.get("correlationId");
+        if (correlationId != null && !correlationId.isBlank()) {
+            body.put("correlation_id", correlationId);
+        }
+        UUID tenantId = TenantContext.getTenantId();
+        if (tenantId != null) {
+            body.put("tenant_id", tenantId.toString());
+        }
+        return body;
     }
 }

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
-import { companyAdminApi, type SaveRbacRolePayload } from '../../../shared/api/endpoints';
+import { companyAdminApi, languageApi, type SaveRbacRolePayload } from '../../../shared/api/endpoints';
 import { RbacMatrixEditor } from '../../platform-admin/components/RbacMatrixEditor';
 import { DepartmentAccessPanel, CompanyRbacAuditPanel } from '../components/DepartmentAccessPanel';
 import { Button } from '../../../shared/components/ui/Button';
@@ -24,9 +24,12 @@ import {
   X,
   Key,
   UserCog,
+  Languages,
 } from 'lucide-react';
+import { useFeatures } from '../../../platform/features/FeatureContext';
+import { useLanguage, type SupportedLanguage } from '../../../i18n/LanguageProvider';
 
-type SettingsTab = 'users' | 'roles' | 'departments' | 'history' | 'config';
+type SettingsTab = 'users' | 'roles' | 'departments' | 'history' | 'config' | 'language';
 
 const TABS = [
   { id: 'users' as SettingsTab, label: 'Company Users', icon: Users },
@@ -34,6 +37,7 @@ const TABS = [
   { id: 'departments' as SettingsTab, label: 'Department Access', icon: UserCog },
   { id: 'history' as SettingsTab, label: 'Role History & Audit', icon: Key },
   { id: 'config' as SettingsTab, label: 'System Configuration', icon: Settings },
+  { id: 'language' as SettingsTab, label: 'Language', icon: Languages },
 ];
 
 const userSchema = z.object({
@@ -50,6 +54,8 @@ export function SettingsPage() {
   const toast = useAppToast();
   const queryClient = useQueryClient();
   const { user: currentUser } = useAuth();
+  const { getFeatureStatus } = useFeatures();
+  const { language, setTenantLanguage } = useLanguage();
 
   const [showModal, setShowModal] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState<{ id: string; name: string } | null>(null);
@@ -67,6 +73,24 @@ export function SettingsPage() {
     queryKey: ['company-rbac-roles'],
     queryFn: () => companyAdminApi.listRbacRoles(),
     enabled: activeTab === 'roles',
+  });
+
+  const { data: tenantLanguage, isLoading: languageLoading } = useQuery({
+    queryKey: ['tenant-language'],
+    queryFn: () => languageApi.get(),
+    enabled: activeTab === 'language',
+  });
+
+  const saveLanguageMutation = useMutation({
+    mutationFn: (selected: SupportedLanguage) => setTenantLanguage(selected),
+    onSuccess: () => {
+      toast.success('Language preference saved');
+      void queryClient.invalidateQueries({ queryKey: ['tenant-language'] });
+    },
+    onError: (error) => {
+      void setTenantLanguage(language);
+      toast.error('Could not save language preference', getApiErrorMessage(error));
+    },
   });
 
   const saveCompanyRoleMutation = useMutation({
@@ -94,6 +118,17 @@ export function SettingsPage() {
       setEditingItem(null);
     },
     onError: (err) => toast.error('Could not create user', getApiErrorMessage(err)),
+  });
+
+  const updateUserAccessMutation = useMutation({
+    mutationFn: ({ id, active }: { id: string; active: boolean }) =>
+      companyAdminApi.updateUser(id, { active }),
+    onSuccess: (_result, { active }) => {
+      toast.success(active ? 'User reactivated' : 'User deactivated');
+      setShowDeleteConfirm(null);
+      void queryClient.invalidateQueries({ queryKey: ['users'] });
+    },
+    onError: (err) => toast.error('Could not update user', getApiErrorMessage(err)),
   });
 
   const filteredUsers = (users || []).filter(
@@ -347,6 +382,48 @@ export function SettingsPage() {
 
 
 
+  const renderLanguageTab = () => {
+      if (getFeatureStatus('LANGUAGE_ENABLED') !== 'ENABLED') {
+        return (
+          <div className="p-6">
+            <h3 className="text-heading-md text-[var(--color-text-primary)] flex items-center gap-2">
+              <Languages className="w-5 h-5" />
+              Language
+            </h3>
+            <p className="mt-2 text-body-md text-[var(--color-text-secondary)]">
+              Multilingual support is disabled. The application is enforced to English.
+            </p>
+          </div>
+        );
+      }
+
+      return (
+        <div className="p-6 space-y-4">
+          <div>
+            <h3 className="text-heading-md text-[var(--color-text-primary)] flex items-center gap-2">
+              <Languages className="w-5 h-5" />
+              Language
+            </h3>
+            <p className="mt-1 text-body-sm text-[var(--color-text-secondary)]">
+              Set the tenant-wide default used by web and mobile.
+            </p>
+          </div>
+          <label className="block max-w-sm">
+            <span className="label">Tenant language</span>
+            <select
+              className="input"
+              value={tenantLanguage?.language ?? language}
+              disabled={languageLoading || saveLanguageMutation.isPending}
+              onChange={(event) => saveLanguageMutation.mutate(event.target.value as SupportedLanguage)}
+            >
+              <option value="en">English</option>
+              <option value="ar">Arabic</option>
+            </select>
+          </label>
+        </div>
+      );
+    };
+
   const renderConfigTab = () => {
     return (
       <div className="space-y-6">
@@ -484,6 +561,7 @@ export function SettingsPage() {
         {activeTab === 'departments' && <DepartmentAccessPanel />}
         {activeTab === 'history' && <CompanyRbacAuditPanel />}
         {activeTab === 'config' && renderConfigTab()}
+        {activeTab === 'language' && renderLanguageTab()}
       </div>
 
       {renderModal()}
@@ -493,12 +571,11 @@ export function SettingsPage() {
           isOpen={true}
           onClose={() => setShowDeleteConfirm(null)}
           onConfirm={() => {
-            toast.info('Delete not implemented', 'User deletion requires backend endpoint');
-            setShowDeleteConfirm(null);
+            updateUserAccessMutation.mutate({ id: showDeleteConfirm.id, active: false });
           }}
-          title={`Delete user "${showDeleteConfirm.name}"?`}
-          message="This action cannot be undone. The user will lose all access to the system."
-          confirmText="Delete"
+          title={`Deactivate user "${showDeleteConfirm.name}"?`}
+          message="The user will immediately lose access to the system. The account and its history are retained and can be reactivated later."
+          confirmText="Deactivate"
           cancelText="Cancel"
           variant="danger"
         />

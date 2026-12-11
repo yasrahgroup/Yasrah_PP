@@ -235,6 +235,7 @@ public class FinanceService {
     private final VatReturnRepository vatReturnRepository;
     private final ApPaymentRepository apPaymentRepository;
     private final EntityManager entityManager;
+    private final com.project.modules.subscriptionmanagement.api.EntitlementPort entitlementPort;
 
     public FinanceService(
             FinanceSettingsRepository settingsRepository,
@@ -250,7 +251,8 @@ public class FinanceService {
             CreditDebitNoteRepository creditDebitNoteRepository,
             VatReturnRepository vatReturnRepository,
             ApPaymentRepository apPaymentRepository,
-            EntityManager entityManager) {
+            EntityManager entityManager,
+            org.springframework.beans.factory.ObjectProvider<com.project.modules.subscriptionmanagement.api.EntitlementPort> entitlementPortProvider) {
         this.settingsRepository = settingsRepository;
         this.invoiceRepository = invoiceRepository;
         this.invoiceItemRepository = invoiceItemRepository;
@@ -265,6 +267,7 @@ public class FinanceService {
         this.vatReturnRepository = vatReturnRepository;
         this.apPaymentRepository = apPaymentRepository;
         this.entityManager = entityManager;
+        this.entitlementPort = entitlementPortProvider != null ? entitlementPortProvider.getIfAvailable() : null;
     }
 
     // ============ SETTINGS & COUNTRY-CONFIGURABLE TAX ============
@@ -461,6 +464,10 @@ public class FinanceService {
         inv.setTenantId(tenantId);
         inv.setInvoiceNo(settings.getInvoicePrefix() + Year.now().getValue() + "-"
                 + UUID.randomUUID().toString().substring(0, 6).toUpperCase());
+        if (entitlementPort != null) {
+            entitlementPort.consumeQuota(tenantId, "FINANCE_INVOICES",
+                    "finance-invoice:" + inv.getInvoiceNo(), "FINANCE_INVOICE");
+        }
         inv.setCustomerId(req.customerId());
         inv.setCustomerName(req.customerName());
         inv.setCustomerTrn(req.customerTrn());

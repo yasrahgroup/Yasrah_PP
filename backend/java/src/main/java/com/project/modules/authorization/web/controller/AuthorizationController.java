@@ -78,7 +78,7 @@ public class AuthorizationController {
      * Check if the current user has a specific permission.
      */
     @GetMapping("/check")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER','AUDITOR','PLATFORM_SUPER_ADMIN','PLATFORM_ADMIN','PLATFORM_SUPPORT')")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<Map<String, Object>> checkPermission(
             @AuthenticationPrincipal UserPrincipal principal,
             @RequestParam String permissionCode,

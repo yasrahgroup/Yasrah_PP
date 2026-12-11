@@ -19,7 +19,7 @@ import { useAuth } from '../../../platform/authentication/auth-context';
 import { hasModulePermission } from '../../../platform/authorization/permissions';
 import { glass3dApi } from '../api';
 import { Glass3DViewer, type Glass3DViewerHandle } from '../components/Glass3DViewer';
-import { buildDefaultLayersForConfig } from '../engine/glassGeometry';
+import { buildDefaultLayersForConfig, computeSolidStackThicknessMm } from '../engine/glassGeometry';
 import { calculateOpticalThermalMetrics, formatDimension } from '../engine/glassOptics';
 import { downloadBlobFile } from '../engine/glbExporter';
 import type {
@@ -204,6 +204,7 @@ export const DesignStudio: React.FC = () => {
   );
 
   const buildConfigurationPayload = (isTemplate: boolean): Partial<Glass3dConfiguration> => {
+    const solidStackThicknessMm = computeSolidStackThicknessMm(resolvedLayers);
     const customProps: Glass3dCustomProperties & { glassThicknessMm?: number } = {
       bendRadiusMm: glassType === 'CURVED' ? bendRadiusMm : undefined,
       arcAngleDeg: glassType === 'CURVED' ? arcAngleDeg : undefined,
@@ -213,7 +214,7 @@ export const DesignStudio: React.FC = () => {
       spacerMaterial,
       gasFill,
       unit,
-      glassThicknessMm: metrics.glassThicknessMm,
+      solidStackThicknessMm,
     };
 
     return {
@@ -222,7 +223,7 @@ export const DesignStudio: React.FC = () => {
       glassType,
       widthMm,
       heightMm,
-      thicknessMm: metrics.totalThicknessMm,
+      thicknessMm: solidStackThicknessMm,
       numLayers: resolvedLayers.length,
       colorHex,
       transparency,
@@ -323,15 +324,15 @@ export const DesignStudio: React.FC = () => {
       }
     }
 
-    // Derive glass-only thickness sum so saving & reloading multi-layer assemblies is 100% idempotent
-    const persistedGlassSum =
+    // The nominal thickness contract includes glass and interlayers, excluding cavities.
+    const persistedSolidStackThickness =
       cfg.layers && cfg.layers.length > 0
-        ? cfg.layers
-            .filter((l) => l.layerType === 'GLASS')
-            .reduce((sum, l) => sum + Number(l.thicknessMm || 0), 0)
+        ? computeSolidStackThicknessMm(cfg.layers)
         : 0;
-    if (persistedGlassSum > 0) {
-      setThicknessMm(Number(persistedGlassSum.toFixed(2)));
+    if (persistedSolidStackThickness > 0) {
+      setThicknessMm(persistedSolidStackThickness);
+    } else if (parsedProps?.solidStackThicknessMm && parsedProps.solidStackThicknessMm > 0) {
+      setThicknessMm(Number(parsedProps.solidStackThicknessMm));
     } else if (parsedProps?.glassThicknessMm && parsedProps.glassThicknessMm > 0) {
       setThicknessMm(Number(parsedProps.glassThicknessMm));
     } else if (cfg.thicknessMm) {
@@ -339,11 +340,11 @@ export const DesignStudio: React.FC = () => {
       const spacer = Number(cfg.spacerThicknessMm || 12);
       const il = Number(parsedProps?.interlayerThicknessMm || 1.52);
       if (cfg.glassType === 'DOUBLE_GLAZED' || cfg.glassType === 'IGU') {
-        setThicknessMm(Math.max(6, Number((total - spacer).toFixed(2))));
+        setThicknessMm(Number((total - spacer).toFixed(2)));
       } else if (cfg.glassType === 'TRIPLE_GLAZED') {
-        setThicknessMm(Math.max(9, Number((total - 2 * spacer).toFixed(2))));
+        setThicknessMm(Number((total - 2 * spacer).toFixed(2)));
       } else if (cfg.glassType === 'LAMINATED') {
-        setThicknessMm(Math.max(6, Number((total - il).toFixed(2))));
+        setThicknessMm(total - il);
       } else {
         setThicknessMm(total);
       }
@@ -700,7 +701,7 @@ export const DesignStudio: React.FC = () => {
             </div>
             <div>
               <label className="block text-[11px] font-medium text-slate-700 mb-1">
-                {isMultiLayerIGU ? 'Glass Sum' : 'Thick (mm)'}
+                {isMultiLayerIGU ? 'Solid Stack (glass + interlayer; excludes cavities)' : 'Thickness (mm)'}
               </label>
               <input
                 type="number"
@@ -708,7 +709,9 @@ export const DesignStudio: React.FC = () => {
                 max={60}
                 step={0.5}
                 value={thicknessMm}
-                onChange={(e) => setThicknessMm(Math.max(3, Number(e.target.value) || 4))}
+                onChange={(e) => {
+                  if (e.currentTarget.validity.valid) setThicknessMm(Number(e.target.value));
+                }}
                 className="w-full px-2 py-1.5 text-sm border border-slate-300 rounded-lg"
               />
             </div>
@@ -742,7 +745,9 @@ export const DesignStudio: React.FC = () => {
                     min={400}
                     max={8000}
                     value={bendRadiusMm}
-                    onChange={(e) => setBendRadiusMm(Math.max(400, Number(e.target.value) || 1200))}
+                    onChange={(e) => {
+                      if (e.currentTarget.validity.valid) setBendRadiusMm(Number(e.target.value));
+                    }}
                     className="w-full px-2 py-1 text-xs border border-sky-300 rounded bg-white"
                   />
                 </div>
@@ -750,10 +755,12 @@ export const DesignStudio: React.FC = () => {
                   <label className="block text-[11px] text-sky-800 mb-0.5">Arc Angle (°)</label>
                   <input
                     type="number"
-                    min={15}
+                    min={10}
                     max={150}
                     value={arcAngleDeg}
-                    onChange={(e) => setArcAngleDeg(Math.min(150, Math.max(15, Number(e.target.value) || 45)))}
+                    onChange={(e) => {
+                      if (e.currentTarget.validity.valid) setArcAngleDeg(Number(e.target.value));
+                    }}
                     className="w-full px-2 py-1 text-xs border border-sky-300 rounded bg-white"
                   />
                 </div>

@@ -18,6 +18,8 @@ public class Glass3dConfigurationEntity {
     private UUID modelId;
     @Column(name = "product_id", columnDefinition = "uuid")
     private UUID productId;
+    @Column(name = "glass_configuration_id", columnDefinition = "uuid")
+    private UUID glassConfigurationId;
     @Column(name = "quotation_id", columnDefinition = "uuid")
     private UUID quotationId;
     @Column(name = "sales_order_id", columnDefinition = "uuid")
@@ -92,6 +94,8 @@ public class Glass3dConfigurationEntity {
     public void setModelId(UUID modelId) { this.modelId = modelId; }
     public UUID getProductId() { return productId; }
     public void setProductId(UUID productId) { this.productId = productId; }
+    public UUID getGlassConfigurationId() { return glassConfigurationId; }
+    public void setGlassConfigurationId(UUID glassConfigurationId) { this.glassConfigurationId = glassConfigurationId; }
     public UUID getQuotationId() { return quotationId; }
     public void setQuotationId(UUID quotationId) { this.quotationId = quotationId; }
     public UUID getSalesOrderId() { return salesOrderId; }

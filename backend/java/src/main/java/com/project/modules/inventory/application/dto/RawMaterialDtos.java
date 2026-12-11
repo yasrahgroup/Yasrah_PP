@@ -77,8 +77,18 @@ public class RawMaterialDtos {
             @DecimalMin("0") BigDecimal quantityOnHand,
             @DecimalMin("0") BigDecimal quantityReserved,
             @DecimalMin("0") BigDecimal unitCost,
-            Instant expiryDate
-    ) {}
+            Instant expiryDate,
+            Integer expectedVersion
+    ) {
+        public RawMaterialStockUpdate(
+                BigDecimal quantityOnHand,
+                BigDecimal quantityReserved,
+                BigDecimal unitCost,
+                Instant expiryDate
+        ) {
+            this(quantityOnHand, quantityReserved, unitCost, expiryDate, null);
+        }
+    }
 
     public record RawMaterialStockResponse(
             UUID id,

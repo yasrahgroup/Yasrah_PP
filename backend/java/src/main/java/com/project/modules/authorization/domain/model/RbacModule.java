@@ -16,7 +16,8 @@ public enum RbacModule {
     DISPATCH_LOGISTICS("Dispatch & Logistics", "DISPATCH"),
     REPORTING("Reports & Analytics", "REPORTING"),
     DOCUMENTS("Document Management", "DOCUMENTS"),
-    NOTIFICATIONS("Notifications & Communication", "NOTIFICATIONS");
+    NOTIFICATIONS("Notifications & Communication", "NOTIFICATIONS"),
+    GLASS_ENGINEERING("Glass Engineering", "GLASS_CONFIGURATOR");
 
     private final String displayName;
     private final String featureKey;

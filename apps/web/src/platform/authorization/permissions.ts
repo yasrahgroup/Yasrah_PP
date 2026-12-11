@@ -26,7 +26,15 @@ export type ModulePermission =
   | 'glass3d:export'
   | 'glass3d:manage-templates'
   | 'glass3d:settings'
-  | 'site-survey:manage';
+  | 'site-survey:manage'
+  // Platform-level permissions (match backend Permission enum)
+  | 'platform:companies:manage'
+  | 'platform:users:manage'
+  | 'platform:roles:manage'
+  | 'platform:features:manage'
+  | 'platform:audit:view'
+  | 'platform:system:view'
+  | 'platform:super-admin';
 
 export type GranularPermission =
   // Platform permissions
@@ -215,6 +223,38 @@ const ALL_COMPANY_PERMISSIONS: ModulePermission[] = [
   'site-survey:manage',
 ];
 
+const PLATFORM_SUPER_ADMIN_PERMISSIONS: ModulePermission[] = [
+  'dashboard:view',
+  'platform:companies:manage',
+  'platform:users:manage',
+  'platform:roles:manage',
+  'platform:features:manage',
+  'platform:audit:view',
+  'platform:system:view',
+  'platform:super-admin',
+];
+
+const PLATFORM_ADMIN_PERMISSIONS: ModulePermission[] = [
+  'dashboard:view',
+  'platform:companies:manage',
+  'platform:users:manage',
+  'platform:roles:manage',
+  'platform:features:manage',
+  'platform:audit:view',
+  'platform:system:view',
+];
+
+const PLATFORM_SUPPORT_ADMIN_PERMISSIONS: ModulePermission[] = [
+  'dashboard:view',
+  'platform:audit:view',
+  'platform:system:view',
+];
+
+const PLATFORM_SUPPORT_PERMISSIONS: ModulePermission[] = [
+  'dashboard:view',
+  'platform:system:view',
+];
+
 const ALL_COMPANY_GRANULAR_PERMISSIONS: GranularPermission[] = [
   'inventory.access', 'inventory.stock.view', 'inventory.stock.create', 'inventory.stock.update',
   'inventory.stock.delete', 'inventory.stock.adjustment.approve', 'inventory.stock.writeoff.approve', 'inventory.stock.export',
@@ -231,15 +271,12 @@ const ALL_COMPANY_GRANULAR_PERMISSIONS: GranularPermission[] = [
 ];
 
 export const ROLE_PERMISSION_MAP: Record<string, ModulePermission[]> = {
-  // 1. Platform-level roles
-  PLATFORM_SUPER_ADMIN: ['dashboard:view'],
-  PLATFORM_ADMIN: ['dashboard:view'],
-  PLATFORM_SUPPORT: ['dashboard:view'],
-  PLATFORM_SUPPORT_ADMIN: ['dashboard:view'],
+  PLATFORM_SUPER_ADMIN: PLATFORM_SUPER_ADMIN_PERMISSIONS,
+  PLATFORM_ADMIN: PLATFORM_ADMIN_PERMISSIONS,
+  PLATFORM_SUPPORT: PLATFORM_SUPPORT_PERMISSIONS,
+  PLATFORM_SUPPORT_ADMIN: PLATFORM_SUPPORT_ADMIN_PERMISSIONS,
   PLATFORM_FINANCE_ADMIN: ['dashboard:view'],
   PLATFORM_AUDITOR: ['dashboard:view'],
-
-  // 2. Tenant executive & admin roles
   COMPANY_OWNER: ALL_COMPANY_PERMISSIONS,
   COMPANY_SUPER_ADMIN: ALL_COMPANY_PERMISSIONS,
   COMPANY_ADMIN: ALL_COMPANY_PERMISSIONS.filter((p) => p !== 'finance:read'),
@@ -415,29 +452,52 @@ export const ROLE_GRANULAR_PERMISSIONS: Record<string, GranularPermission[]> = {
   SUPPLIER: ['portal.supplier.access'],
 };
 
-// Username-based fallback to guarantee strict persona enforcement for standard seeded demo users
-const USERNAME_ROLE_FALLBACK: Record<string, string> = {
-  joseph: 'GRINDING_OPERATOR',
-  rashid: 'CUTTING_OPERATOR',
-  arun: 'TEMPERING_OPERATOR',
-  imran: 'ASSEMBLY_OPERATOR',
-  mohammed: 'QC_INSPECTOR',
-  suresh: 'PACKING_OPERATOR',
-  ahmed: 'PRODUCTION_MANAGER',
-  sales: 'SALES_MANAGER',
-  estimator: 'ESTIMATOR',
-  procurement: 'PROCUREMENT_MANAGER',
-  warehouse: 'STORE_MANAGER',
-  finance: 'FINANCE_MANAGER',
-  auditor: 'AUDITOR',
-  dispatch: 'DISPATCH_MANAGER',
-  qcmgr: 'QUALITY_MANAGER',
+/**
+ * Maps frontend module permissions to backend permission codes (any-of match).
+ * Codes are checked against the effective permission set returned by
+ * /api/v1/authz/permissions (both dot-codes and enum names are accepted).
+ * Module permissions absent from this map have no backend equivalent
+ * (e.g. station-scoped production permissions) and fall back to the role map.
+ */
+export const MODULE_PERMISSION_BACKEND_CODES: Partial<Record<ModulePermission, string[]>> = {
+  'organization:manage': ['ORGANIZATION.MANAGE', 'ORGANIZATION_MANAGE'],
+  'crm:manage': ['CRM.MANAGE'],
+  'sales:read': ['SALES.READ'],
+  'sales:write': ['SALES.WRITE'],
+  'procurement:manage': ['PROCUREMENT.READ', 'PROCUREMENT.WRITE'],
+  'inventory:read': ['INVENTORY.READ'],
+  'inventory:write': ['INVENTORY.WRITE'],
+  'glass-engineering:manage': ['GLASS_ENGINEERING.MANAGE'],
+  'production:execute': ['PRODUCTION.EXECUTE'],
+  'projects:manage': ['PROJECTS.MANAGE', 'PROJECTS.VIEW', 'PROJECTS.WRITE'],
+  'quality:inspect': ['QUALITY.INSPECT', 'QUALITY_INSPECT'],
+  'finance:read': ['FINANCE.READ'],
+  'reporting:view': ['REPORTING.VIEW'],
+  'glass3d:view': ['GLASS3D.VIEW'],
+  'glass3d:create': ['GLASS3D.MANAGE'],
+  'glass3d:edit': ['GLASS3D.MANAGE'],
+  'glass3d:upload': ['GLASS3D.MANAGE'],
+  'glass3d:approve': ['GLASS3D.MANAGE'],
+  'glass3d:publish': ['GLASS3D.MANAGE'],
+  'glass3d:export': ['GLASS3D.VIEW', 'GLASS3D.MANAGE'],
+  'glass3d:manage-templates': ['GLASS3D.MANAGE'],
+  'glass3d:settings': ['GLASS3D.MANAGE'],
+  'platform:companies:manage': ['PLATFORM.COMPANY.MANAGE'],
+  'platform:users:manage': ['PLATFORM.USER.MANAGE'],
+  'platform:roles:manage': ['PLATFORM.ROLE.MANAGE'],
+  'platform:features:manage': ['PLATFORM.FEATURE_CONFIGURATION.MANAGE'],
+  'platform:audit:view': ['PLATFORM.AUDIT_LOG.VIEW', 'AUDIT.VIEW'],
+  'platform:system:view': ['PLATFORM.MONITORING.VIEW'],
 };
 
-export function resolveUserEffectiveRole(role?: string | null, username?: string | null): string | null {
-  if (username && USERNAME_ROLE_FALLBACK[username.toLowerCase()]) {
-    return USERNAME_ROLE_FALLBACK[username.toLowerCase()];
-  }
+export function backendCodesForModulePermission(permission: ModulePermission): string[] | undefined {
+  return MODULE_PERMISSION_BACKEND_CODES[permission];
+}
+
+// Roles are resolved exclusively from the authenticated user's backend-assigned role.
+// Username-based role inference has been removed: authorization decisions must never
+// depend on the username string.
+export function resolveUserEffectiveRole(role?: string | null, _username?: string | null): string | null {
   return role ? role.toUpperCase() : null;
 }
 

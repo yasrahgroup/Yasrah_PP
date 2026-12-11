@@ -135,6 +135,7 @@ public class PlatformAdminController {
     }
 
     @PostMapping("/cross-company-access")
+    @PreAuthorize("hasAnyRole('PLATFORM_SUPER_ADMIN','PLATFORM_ADMIN')")
     public ResponseEntity<CrossCompanyAccessGrantEntity> grantCrossCompanyAccess(
             @RequestBody CrossCompanyAccessRequest req,
             @AuthenticationPrincipal UserPrincipal principal
@@ -154,6 +155,7 @@ public class PlatformAdminController {
     }
 
     @DeleteMapping("/cross-company-access/{grantId}")
+    @PreAuthorize("hasAnyRole('PLATFORM_SUPER_ADMIN','PLATFORM_ADMIN')")
     public ResponseEntity<Void> revokeCrossCompanyGrant(
             @PathVariable UUID grantId,
             @AuthenticationPrincipal UserPrincipal principal

@@ -6,6 +6,7 @@ import com.project.modules.authorization.application.service.PermissionService;
 import com.project.modules.companymanagement.application.service.CompanySettingsService;
 import com.project.modules.companymanagement.domain.model.CompanySettingsEntity;
 import com.project.modules.companymanagement.infrastructure.repository.CompanySettingsRepository;
+import com.project.modules.auditmanagement.application.service.SecurityAuditService;
 import com.project.modules.featuremanagement.application.service.FeatureAccessService;
 import com.project.modules.identity.domain.model.UserRole;
 import com.project.modules.security.application.service.TokenRevocationService;
@@ -65,7 +66,9 @@ class TenantIsolationAndSecurityTest {
             return entity;
         });
 
-        CompanySettingsService service = new CompanySettingsService(repo);
+        FeatureAccessService featureAccessService = mock(FeatureAccessService.class);
+        SecurityAuditService securityAuditService = mock(SecurityAuditService.class);
+        CompanySettingsService service = new CompanySettingsService(repo, featureAccessService, securityAuditService);
         UUID tenantA = UUID.randomUUID();
         UUID tenantB = UUID.randomUUID();
 

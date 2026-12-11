@@ -14,28 +14,58 @@ public class TenantSubscriptionEntity {
     private UUID tenantId;
 
     @Column(name = "plan_code", nullable = false, length = 40)
-    private String planCode = "ENTERPRISE";
+    private String planCode;
 
     @Column(nullable = false, length = 30)
-    private String status = "ACTIVE";
+    private String status;
 
     @Column(name = "max_users", nullable = false)
-    private Integer maxUsers = 250;
+    private Integer maxUsers;
 
     @Column(name = "valid_until")
     private Instant validUntil;
 
     @Column(name = "billing_cycle", nullable = false, length = 20)
-    private String billingCycle = "ANNUAL";
+    private String billingCycle;
 
     @Column(name = "monthly_price", nullable = false, precision = 12, scale = 2)
     private BigDecimal monthlyPrice = BigDecimal.ZERO;
 
     @Column(nullable = false, length = 10)
-    private String currency = "AED";
+    private String currency;
 
     @Column(name = "auto_renew", nullable = false)
-    private boolean autoRenew = true;
+    private boolean autoRenew;
+
+    @Column(name = "plan_id", columnDefinition = "uuid")
+    private UUID planId;
+
+    @Column(name = "start_date")
+    private Instant startDate;
+
+    @Column(name = "trial_end")
+    private Instant trialEnd;
+
+    @Column(name = "billing_period_start")
+    private Instant billingPeriodStart;
+
+    @Column(name = "billing_period_end")
+    private Instant billingPeriodEnd;
+
+    @Column(name = "renewal_date")
+    private Instant renewalDate;
+
+    @Column(name = "cancelled_at")
+    private Instant cancelledAt;
+
+    @Column(name = "price_amount", precision = 12, scale = 2)
+    private BigDecimal priceAmount;
+
+    @Column(name = "changed_by", columnDefinition = "uuid")
+    private UUID changedBy;
+
+    @Column(name = "change_reason", length = 500)
+    private String changeReason;
 
     @Column(columnDefinition = "TEXT")
     private String notes;
@@ -76,6 +106,26 @@ public class TenantSubscriptionEntity {
     public void setCurrency(String currency) { this.currency = currency; }
     public boolean isAutoRenew() { return autoRenew; }
     public void setAutoRenew(boolean autoRenew) { this.autoRenew = autoRenew; }
+    public UUID getPlanId() { return planId; }
+    public void setPlanId(UUID planId) { this.planId = planId; }
+    public Instant getStartDate() { return startDate; }
+    public void setStartDate(Instant startDate) { this.startDate = startDate; }
+    public Instant getTrialEnd() { return trialEnd; }
+    public void setTrialEnd(Instant trialEnd) { this.trialEnd = trialEnd; }
+    public Instant getBillingPeriodStart() { return billingPeriodStart; }
+    public void setBillingPeriodStart(Instant billingPeriodStart) { this.billingPeriodStart = billingPeriodStart; }
+    public Instant getBillingPeriodEnd() { return billingPeriodEnd; }
+    public void setBillingPeriodEnd(Instant billingPeriodEnd) { this.billingPeriodEnd = billingPeriodEnd; }
+    public Instant getRenewalDate() { return renewalDate; }
+    public void setRenewalDate(Instant renewalDate) { this.renewalDate = renewalDate; }
+    public Instant getCancelledAt() { return cancelledAt; }
+    public void setCancelledAt(Instant cancelledAt) { this.cancelledAt = cancelledAt; }
+    public BigDecimal getPriceAmount() { return priceAmount; }
+    public void setPriceAmount(BigDecimal priceAmount) { this.priceAmount = priceAmount; }
+    public UUID getChangedBy() { return changedBy; }
+    public void setChangedBy(UUID changedBy) { this.changedBy = changedBy; }
+    public String getChangeReason() { return changeReason; }
+    public void setChangeReason(String changeReason) { this.changeReason = changeReason; }
     public String getNotes() { return notes; }
     public void setNotes(String notes) { this.notes = notes; }
     public Instant getCreatedAt() { return createdAt; }

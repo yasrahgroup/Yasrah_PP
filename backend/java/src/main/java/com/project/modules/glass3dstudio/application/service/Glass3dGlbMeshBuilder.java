@@ -142,8 +142,9 @@ public class Glass3dGlbMeshBuilder {
         List<PositionedLayer> positioned = computeLayerLayout(layers);
 
         boolean isCurved = "CURVED".equals(glassType) || custom.arcAngleDeg() >= 10.0;
-        double arcDeg = isCurved ? Math.max(10.0, Math.min(150.0, custom.arcAngleDeg() > 0 ? custom.arcAngleDeg() : 32.0)) : 0.0;
-        double bendRadiusM = Math.max(0.25, custom.bendRadiusMm() * 0.001);
+        validateCurvedInputs(isCurved, custom, layers);
+        double arcDeg = isCurved ? custom.arcAngleDeg() : 0.0;
+        double bendRadiusM = custom.bendRadiusMm() * 0.001;
 
         List<double[]> outerContour = buildOuterContour(shape, custom.customShapePreset(), wM, hM, cornerRadiusM);
         List<List<double[]>> validHoles = new ArrayList<>();
@@ -314,6 +315,7 @@ public class Glass3dGlbMeshBuilder {
         ParsedCustomProps custom = parseCustomProperties(config.getCustomProperties(), glassType);
         List<ResolvedLayer> layers = resolveLayers(config, custom);
         boolean isCurved = "CURVED".equals(glassType) || custom.arcAngleDeg() >= 10.0;
+        validateCurvedInputs(isCurved, custom, layers);
 
         // 1. Exact geometric surface area (m2)
         double rawArea = computeRawShapeAreaM2(shape, custom.customShapePreset(), wM, hM, cornerRadiusM);
@@ -331,6 +333,11 @@ public class Glass3dGlbMeshBuilder {
             }
         }
         double areaM2 = Math.max(0.001, rawArea - holeArea);
+        if (isCurved) {
+            double arcRad = Math.toRadians(custom.arcAngleDeg());
+            double midRadiusM = Math.max(custom.bendRadiusMm() * 0.001, wM / arcRad);
+            areaM2 *= (midRadiusM * arcRad) / wM;
+        }
 
         // 2. Exact perimeter (m)
         double perimeterM = computeShapePerimeterM(shape, custom.customShapePreset(), wM, hM, cornerRadiusM);
@@ -411,7 +418,11 @@ public class Glass3dGlbMeshBuilder {
             int seq = 1;
             for (Glass3dLayerDto dto : sorted) {
                 String lType = dto.getLayerType() != null ? dto.getLayerType().toUpperCase(Locale.ROOT) : "GLASS";
-                double t = toPositiveDouble(dto.getThicknessMm(), "INTERLAYER".equals(lType) ? 1.52 : ("AIR_GAP".equals(lType) ? 12.0 : 6.0));
+                if (dto.getThicknessMm() == null || !Double.isFinite(dto.getThicknessMm().doubleValue())
+                        || dto.getThicknessMm().doubleValue() <= 0.0) {
+                    throw new IllegalArgumentException("Every configured layer must have a finite positive thickness.");
+                }
+                double t = dto.getThicknessMm().doubleValue();
                 String propsJson = dto.getProperties();
                 String interlayer = config.getInterlayerType() != null ? config.getInterlayerType() : "PVB";
                 String spacerMat = custom.spacerMaterial();
@@ -451,7 +462,10 @@ public class Glass3dGlbMeshBuilder {
 
         if ("LAMINATED".equals(glassType)) {
             double interlayerT = custom.interlayerThicknessMm() > 0 ? custom.interlayerThicknessMm() : 1.52;
-            double paneT = Math.max(3.0, round2((thicknessMm - interlayerT) / 2.0));
+            double paneT = round2((thicknessMm - interlayerT) / 2.0);
+            if (paneT <= 0.0) {
+                throw new IllegalArgumentException("Laminated solid stack thickness must exceed its interlayer thickness.");
+            }
             return List.of(
                     new ResolvedLayer(1, "GLASS", "TEMPERED", null, null, null, paneT, colorHex, transparency, "Outer Glass Lite"),
                     new ResolvedLayer(2, "INTERLAYER", null, interlayerType, null, null, interlayerT, "#e6eff7", 0.65, interlayerType + " Interlayer"),
@@ -459,9 +473,8 @@ public class Glass3dGlbMeshBuilder {
             );
         }
 
-        if ("DOUBLE_GLAZED".equals(glassType)) {
-            double glassSum = thicknessMm > spacerMm + 4.0 ? (thicknessMm - spacerMm) : thicknessMm;
-            double paneT = Math.max(4.0, round2(glassSum / 2.0));
+        if ("DOUBLE_GLAZED".equals(glassType) || "IGU".equals(glassType)) {
+            double paneT = round2(thicknessMm / 2.0);
             return List.of(
                     new ResolvedLayer(1, "GLASS", "LOW_E", null, null, null, paneT, colorHex, transparency, "Outer Glass Lite"),
                     new ResolvedLayer(2, "AIR_GAP", null, null, custom.spacerMaterial(), custom.gasFill(), spacerMm, "#94a3b8", 0.12, custom.gasFill() + " Cavity"),
@@ -470,8 +483,7 @@ public class Glass3dGlbMeshBuilder {
         }
 
         if ("TRIPLE_GLAZED".equals(glassType)) {
-            double glassSum = thicknessMm > (2.0 * spacerMm + 6.0) ? (thicknessMm - 2.0 * spacerMm) : thicknessMm;
-            double paneT = Math.max(4.0, round2(glassSum / 3.0));
+            double paneT = round2(thicknessMm / 3.0);
             return List.of(
                     new ResolvedLayer(1, "GLASS", "LOW_E", null, null, null, paneT, colorHex, transparency, "Outer Lite"),
                     new ResolvedLayer(2, "AIR_GAP", null, null, custom.spacerMaterial(), custom.gasFill(), spacerMm, "#94a3b8", 0.12, "Outer Cavity"),
@@ -486,12 +498,29 @@ public class Glass3dGlbMeshBuilder {
         );
     }
 
+    private void validateCurvedInputs(boolean curved, ParsedCustomProps custom, List<ResolvedLayer> layers) {
+        if (!curved) return;
+        if (!Double.isFinite(custom.bendRadiusMm()) || custom.bendRadiusMm() <= 0.0) {
+            throw new IllegalArgumentException("Curved glass bend radius must be a finite positive value in millimeters.");
+        }
+        if (!Double.isFinite(custom.arcAngleDeg()) || custom.arcAngleDeg() < 10.0 || custom.arcAngleDeg() > 150.0) {
+            throw new IllegalArgumentException("Curved glass arc angle must be between 10 and 150 degrees.");
+        }
+        double maximumLayerThicknessMm = layers.stream().mapToDouble(ResolvedLayer::thicknessMm).max().orElse(0.0);
+        if (custom.bendRadiusMm() <= maximumLayerThicknessMm / 2.0) {
+            throw new IllegalArgumentException("Curved glass bend radius must exceed half of every layer thickness.");
+        }
+    }
+
     public List<PositionedLayer> computeLayerLayout(List<ResolvedLayer> layers) {
-        double totalM = layers.stream().mapToDouble(l -> Math.max(0.0005, l.thicknessMm() * 0.001)).sum();
+        if (layers.stream().anyMatch(l -> !Double.isFinite(l.thicknessMm()) || l.thicknessMm() <= 0.0)) {
+            throw new IllegalArgumentException("Every configured layer must have a finite positive thickness.");
+        }
+        double totalM = layers.stream().mapToDouble(l -> l.thicknessMm() * 0.001).sum();
         double cursorZ = -totalM / 2.0;
         List<PositionedLayer> out = new ArrayList<>();
         for (ResolvedLayer l : layers) {
-            double tM = Math.max(0.0005, l.thicknessMm() * 0.001);
+            double tM = l.thicknessMm() * 0.001;
             double zMin = cursorZ;
             double zMax = cursorZ + tM;
             double zCenter = cursorZ + tM / 2.0;
@@ -943,7 +972,7 @@ public class Glass3dGlbMeshBuilder {
             String alphaMode,
             ResolvedLayer layer
     ) {
-        double arcRad = Math.toRadians(Math.max(5.0, Math.min(150.0, arcAngleDeg)));
+        double arcRad = Math.toRadians(arcAngleDeg);
         double baseR = Math.max(bendRadiusM, wM / arcRad);
         double rInner = Math.max(0.05, baseR + zCenterM - tM / 2.0);
         double rOuter = rInner + tM;
@@ -1047,7 +1076,7 @@ public class Glass3dGlbMeshBuilder {
             double roughness,
             ResolvedLayer layer
     ) {
-        double arcRad = Math.toRadians(Math.max(5.0, Math.min(150.0, arcAngleDeg)));
+        double arcRad = Math.toRadians(arcAngleDeg);
         double baseR = Math.max(bendRadiusM, wM / arcRad);
         double rInner = Math.max(0.05, baseR + zCenterM - tM / 2.0);
         double rOuter = rInner + tM;

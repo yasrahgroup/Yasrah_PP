@@ -29,14 +29,14 @@ public class ProcurementController {
 
     @GetMapping("/summary")
     @Operation(summary = "Get tenant-scoped procurement summary")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER','AUDITOR')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PROCUREMENT.READ')")
     public Map<String, Object> summary() {
         return procurementService.getProcurementSummary();
     }
 
     @GetMapping("/suppliers")
     @Operation(summary = "List active suppliers for the current tenant")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER','AUDITOR')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PROCUREMENT.READ')")
     public List<SupplierResponse> listSuppliers(@AuthenticationPrincipal UserPrincipal principal) {
         return procurementService.listSuppliers(principal);
     }
@@ -44,7 +44,7 @@ public class ProcurementController {
     @PostMapping("/suppliers")
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Create a tenant-scoped supplier")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PROCUREMENT.WRITE')")
     public SupplierResponse createSupplier(
             @Valid @RequestBody SupplierCreateRequest request,
             @AuthenticationPrincipal UserPrincipal principal
@@ -54,7 +54,7 @@ public class ProcurementController {
 
     @GetMapping("/purchase-orders")
     @Operation(summary = "List purchase orders for the current tenant")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER','AUDITOR')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PROCUREMENT.READ')")
     public List<PurchaseOrderResponse> listPurchaseOrders(@AuthenticationPrincipal UserPrincipal principal) {
         return procurementService.listPurchaseOrders(principal);
     }
@@ -62,7 +62,7 @@ public class ProcurementController {
     @PostMapping("/purchase-orders")
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Create a draft purchase order")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PROCUREMENT.WRITE')")
     public PurchaseOrderResponse createPurchaseOrder(
             @Valid @RequestBody PurchaseOrderCreateRequest request,
             @AuthenticationPrincipal UserPrincipal principal
@@ -72,7 +72,7 @@ public class ProcurementController {
 
     @PostMapping("/purchase-orders/{purchaseOrderId}/submit")
     @Operation(summary = "Submit a draft purchase order for approval")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PROCUREMENT.WRITE')")
     public PurchaseOrderResponse submitPurchaseOrder(
             @PathVariable UUID purchaseOrderId,
             @AuthenticationPrincipal UserPrincipal principal
@@ -82,7 +82,7 @@ public class ProcurementController {
 
     @PostMapping("/purchase-orders/{purchaseOrderId}/approve")
     @Operation(summary = "Approve a submitted purchase order")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PROCUREMENT.WRITE')")
     public PurchaseOrderResponse approvePurchaseOrder(
             @PathVariable UUID purchaseOrderId,
             @AuthenticationPrincipal UserPrincipal principal
@@ -92,7 +92,7 @@ public class ProcurementController {
 
     @PostMapping("/purchase-orders/{purchaseOrderId}/receive")
     @Operation(summary = "Mark an approved purchase order as received")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PROCUREMENT.WRITE')")
     public PurchaseOrderResponse receivePurchaseOrder(
             @PathVariable UUID purchaseOrderId,
             @AuthenticationPrincipal UserPrincipal principal
@@ -102,7 +102,7 @@ public class ProcurementController {
 
     @PostMapping("/purchase-orders/{purchaseOrderId}/cancel")
     @Operation(summary = "Cancel a draft, submitted, or approved purchase order")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PROCUREMENT.WRITE')")
     public PurchaseOrderResponse cancelPurchaseOrder(
             @PathVariable UUID purchaseOrderId,
             @AuthenticationPrincipal UserPrincipal principal
@@ -112,146 +112,146 @@ public class ProcurementController {
 
     // Purchase Requisitions
     @GetMapping("/requisitions")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER','AUDITOR')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PROCUREMENT.READ')")
     public List<PurchaseRequisitionResponse> listRequisitions(@AuthenticationPrincipal UserPrincipal principal) {
         return procurementService.listPurchaseRequisitions(principal);
     }
 
     @PostMapping("/requisitions")
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PROCUREMENT.WRITE')")
     public PurchaseRequisitionResponse createRequisition(@Valid @RequestBody PurchaseRequisitionCreateRequest req, @AuthenticationPrincipal UserPrincipal principal) {
         return procurementService.createPurchaseRequisition(req, principal);
     }
 
     @PostMapping("/requisitions/{id}/submit")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PROCUREMENT.WRITE')")
     public PurchaseRequisitionResponse submitRequisition(@PathVariable UUID id, @AuthenticationPrincipal UserPrincipal principal) {
         return procurementService.submitPurchaseRequisition(id, principal);
     }
 
     @PostMapping("/requisitions/{id}/approve")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PROCUREMENT.WRITE')")
     public PurchaseRequisitionResponse approveRequisition(@PathVariable UUID id, @AuthenticationPrincipal UserPrincipal principal) {
         return procurementService.approvePurchaseRequisition(id, principal);
     }
 
     @PostMapping("/requisitions/{id}/reject")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PROCUREMENT.WRITE')")
     public PurchaseRequisitionResponse rejectRequisition(@PathVariable UUID id, @AuthenticationPrincipal UserPrincipal principal) {
         return procurementService.rejectPurchaseRequisition(id, principal);
     }
 
     // Supplier Quotations
     @GetMapping("/quotations")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER','AUDITOR')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PROCUREMENT.READ')")
     public List<SupplierQuotationResponse> listQuotations(@AuthenticationPrincipal UserPrincipal principal) {
         return procurementService.listSupplierQuotations(principal);
     }
 
     @PostMapping("/quotations")
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PROCUREMENT.WRITE')")
     public SupplierQuotationResponse createQuotation(@Valid @RequestBody SupplierQuotationCreateRequest req, @AuthenticationPrincipal UserPrincipal principal) {
         return procurementService.createSupplierQuotation(req, principal);
     }
 
     @PatchMapping("/quotations/{id}/status")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PROCUREMENT.WRITE')")
     public SupplierQuotationResponse reviewQuotation(@PathVariable UUID id, @RequestParam SupplierQuotationStatus status, @AuthenticationPrincipal UserPrincipal principal) {
         return procurementService.reviewSupplierQuotation(id, status, principal);
     }
 
     // Goods Receipt Notes (GRN)
     @GetMapping("/grns")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER','AUDITOR')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PROCUREMENT.READ')")
     public List<GRNResponse> listGrns(@AuthenticationPrincipal UserPrincipal principal) {
         return procurementService.listGoodsReceiptNotes(principal);
     }
 
     @PostMapping("/grns")
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PROCUREMENT.WRITE')")
     public GRNResponse createGrn(@Valid @RequestBody GRNCreateRequest req, @AuthenticationPrincipal UserPrincipal principal) {
         return procurementService.createGoodsReceiptNote(req, principal);
     }
 
     @PatchMapping("/grns/{id}/status")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PROCUREMENT.WRITE')")
     public GRNResponse updateGrnStatus(@PathVariable UUID id, @RequestParam GRNStatus status, @AuthenticationPrincipal UserPrincipal principal) {
         return procurementService.updateGrnStatus(id, status, principal);
     }
 
     // Incoming Inspections
     @GetMapping("/inspections")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER','QC','AUDITOR')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PROCUREMENT.READ') or @authz.hasPermission(authentication, 'QUALITY.INSPECT')")
     public List<IncomingInspectionResponse> listInspections(@AuthenticationPrincipal UserPrincipal principal) {
         return procurementService.listIncomingInspections(principal);
     }
 
     @PostMapping("/inspections")
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER','QC')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PROCUREMENT.WRITE') or @authz.hasPermission(authentication, 'QUALITY.INSPECTION.CREATE')")
     public IncomingInspectionResponse createInspection(@Valid @RequestBody IncomingInspectionCreateRequest req, @AuthenticationPrincipal UserPrincipal principal) {
         return procurementService.createIncomingInspection(req, principal);
     }
 
     @PatchMapping("/inspections/{id}/complete")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER','QC')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PROCUREMENT.WRITE') or @authz.hasPermission(authentication, 'QUALITY.INSPECTION.APPROVE')")
     public IncomingInspectionResponse completeInspection(@PathVariable UUID id, @RequestParam InspectionStatus status, @AuthenticationPrincipal UserPrincipal principal) {
         return procurementService.completeIncomingInspection(id, status, principal);
     }
 
     // Supplier Invoices
     @GetMapping("/invoices")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER','AUDITOR')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PROCUREMENT.READ')")
     public List<SupplierInvoiceResponse> listInvoices(@AuthenticationPrincipal UserPrincipal principal) {
         return procurementService.listSupplierInvoices(principal);
     }
 
     @PostMapping("/invoices")
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PROCUREMENT.WRITE')")
     public SupplierInvoiceResponse createInvoice(@Valid @RequestBody SupplierInvoiceCreateRequest req, @AuthenticationPrincipal UserPrincipal principal) {
         return procurementService.createSupplierInvoice(req, principal);
     }
 
     @PatchMapping("/invoices/{id}/status")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PROCUREMENT.WRITE')")
     public SupplierInvoiceResponse updateInvoiceStatus(@PathVariable UUID id, @RequestParam SupplierInvoiceStatus status, @AuthenticationPrincipal UserPrincipal principal) {
         return procurementService.updateInvoiceStatus(id, status, principal);
     }
 
     // Purchase Returns
     @GetMapping("/returns")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER','AUDITOR')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PROCUREMENT.READ')")
     public List<PurchaseReturnResponse> listReturns(@AuthenticationPrincipal UserPrincipal principal) {
         return procurementService.listPurchaseReturns(principal);
     }
 
     @PostMapping("/returns")
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PROCUREMENT.WRITE')")
     public PurchaseReturnResponse createReturn(@Valid @RequestBody PurchaseReturnCreateRequest req, @AuthenticationPrincipal UserPrincipal principal) {
         return procurementService.createPurchaseReturn(req, principal);
     }
 
     @PatchMapping("/returns/{id}/status")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PROCUREMENT.WRITE')")
     public PurchaseReturnResponse updateReturnStatus(@PathVariable UUID id, @RequestParam ReturnStatus status, @AuthenticationPrincipal UserPrincipal principal) {
         return procurementService.updateReturnStatus(id, status, principal);
     }
 
     // Warehouses
     @GetMapping("/warehouses")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER','AUDITOR')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PROCUREMENT.READ')")
     public List<WarehouseResponse> listWarehouses(@AuthenticationPrincipal UserPrincipal principal) {
         return procurementService.listWarehouses(principal);
     }
 
     @PostMapping("/warehouses")
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PROCUREMENT.WRITE')")
     public WarehouseResponse createWarehouse(@Valid @RequestBody WarehouseCreateRequest req, @AuthenticationPrincipal UserPrincipal principal) {
         return procurementService.createWarehouse(req, principal);
     }

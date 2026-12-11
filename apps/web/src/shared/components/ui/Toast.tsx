@@ -28,6 +28,14 @@ const typeStyles: Record<ToastType, string> = {
   info: 'border-[var(--color-status-info-border)] bg-[var(--color-status-info-bg)] text-[var(--color-status-info-text)]',
 };
 
+// Type-specific accessible labels for screen readers
+const typeLabels: Record<ToastType, string> = {
+  success: 'Success',
+  error: 'Error',
+  warning: 'Warning',
+  info: 'Information',
+};
+
 export function Toast({ id, type, title, message, onClose, duration = 5000, action }: ToastProps) {
   const [isVisible, setIsVisible] = useState(true);
   const Icon = typeIcons[type];
@@ -47,10 +55,11 @@ export function Toast({ id, type, title, message, onClose, duration = 5000, acti
     <div
       className={`pointer-events-auto w-full max-w-md animate-in ${typeStyles[type]} border rounded-lg shadow-xl p-4 flex items-start gap-3`}
       role="alert"
-      aria-live="polite"
+      aria-live="assertive"
       aria-atomic="true"
+      aria-label={`${typeLabels[type]}: ${title}`}
     >
-      <Icon className="w-5 h-5 flex-shrink-0 mt-0.5" aria-hidden="true" />
+      <Icon className="w-icon-sm h-icon-sm flex-shrink-0 mt-0.5" aria-hidden="true" />
       <div className="flex-1 min-w-0">
         <p className="font-medium text-sm">{title}</p>
         {message && <p className="mt-0.5 text-sm opacity-90">{message}</p>}
@@ -59,7 +68,8 @@ export function Toast({ id, type, title, message, onClose, duration = 5000, acti
         {action && (
           <button
             onClick={action.onClick}
-            className="text-sm font-medium underline hover:opacity-80 focus-ring px-1"
+            className="text-sm font-medium underline hover:opacity-80 focus-ring px-1 min-w-[var(--touch-target-min)] min-h-[var(--touch-target-min)] flex items-center justify-center"
+            aria-label={action.label}
           >
             {action.label}
           </button>
@@ -69,10 +79,10 @@ export function Toast({ id, type, title, message, onClose, duration = 5000, acti
             setIsVisible(false);
             setTimeout(() => onClose(id), 300);
           }}
-          className="p-1 opacity-60 hover:opacity-100 rounded transition-opacity focus-ring"
+          className="p-1 opacity-60 hover:opacity-100 rounded transition-opacity focus-ring min-w-[var(--touch-target-min)] min-h-[var(--touch-target-min)] flex items-center justify-center"
           aria-label="Dismiss notification"
         >
-          <X className="w-4 h-4" aria-hidden="true" />
+          <X className="w-icon-xs h-icon-xs" aria-hidden="true" />
         </button>
       </div>
     </div>
@@ -95,7 +105,13 @@ export function ToastManager({ toasts, onClose }: ToastManagerProps) {
   if (toasts.length === 0) return null;
 
   return createPortal(
-    <div className="fixed bottom-4 right-4 z-[var(--z-toast)] flex flex-col gap-2 pointer-events-none max-w-md w-[calc(100vw-2rem)]" aria-live="polite" aria-atomic="true">
+    <div
+      className="fixed bottom-4 right-4 z-[var(--z-toast)] flex flex-col gap-2 pointer-events-none max-w-md w-[calc(100vw-2rem)]"
+      role="region"
+      aria-label="Notifications"
+      aria-live="polite"
+      aria-atomic="true"
+    >
       {toasts.map((toast) => (
         <Toast key={toast.id} {...toast} onClose={onClose} />
       ))}

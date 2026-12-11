@@ -10,6 +10,7 @@ public class Glass3dConfigurationDto {
     private UUID companyId;
     private UUID modelId;
     private UUID productId;
+    private UUID glassConfigurationId;
     private UUID quotationId;
     private UUID salesOrderId;
     private UUID customerId;
@@ -49,6 +50,8 @@ public class Glass3dConfigurationDto {
     public void setModelId(UUID modelId) { this.modelId = modelId; }
     public UUID getProductId() { return productId; }
     public void setProductId(UUID productId) { this.productId = productId; }
+    public UUID getGlassConfigurationId() { return glassConfigurationId; }
+    public void setGlassConfigurationId(UUID glassConfigurationId) { this.glassConfigurationId = glassConfigurationId; }
     public UUID getQuotationId() { return quotationId; }
     public void setQuotationId(UUID quotationId) { this.quotationId = quotationId; }
     public UUID getSalesOrderId() { return salesOrderId; }

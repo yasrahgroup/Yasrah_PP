@@ -1,5 +1,7 @@
 import '@testing-library/jest-dom'
-import { vi } from 'vitest'
+import { vi, beforeAll, expect } from 'vitest'
+// Import vitest-axe matcher registration
+import 'vitest-axe/extend-expect'
 
 // Mock React Router
 vi.mock('react-router-dom', async (importOriginal) => {
@@ -9,6 +11,7 @@ vi.mock('react-router-dom', async (importOriginal) => {
     useNavigate: () => vi.fn(),
     useLocation: () => ({ pathname: '/', search: '', hash: '', state: null }),
     useParams: () => ({}),
+    useSearchParams: () => [new URLSearchParams(), vi.fn()],
   }
 })
 
@@ -24,6 +27,51 @@ vi.mock('@tanstack/react-query', async (importOriginal) => {
       setQueryData: vi.fn(),
       getQueryData: vi.fn(),
     }),
+  }
+})
+
+// Mock FeatureProvider - returns all features as enabled
+vi.mock('@/platform/features/FeatureContext', async (importOriginal) => {
+  const actual = await importOriginal<any>()
+  return {
+    ...actual,
+    useFeatures: () => ({
+      features: {},
+      details: [],
+      configVersion: 1,
+      isDemo: false,
+      capabilities: {},
+      isLoading: false,
+      isError: false,
+      status: 'ENABLED' as const,
+      isFeatureEnabled: () => true,
+      getFeatureStatus: () => 'ENABLED' as const,
+      refreshFeatures: vi.fn(),
+    }),
+    FeatureProvider: ({ children }: { children: React.ReactNode }) => children,
+  }
+})
+
+// Mock PermissionProvider - returns all permissions granted
+vi.mock('@/platform/authorization/PermissionContext', async (importOriginal) => {
+  const actual = await importOriginal<any>()
+  return {
+    ...actual,
+    usePermissions: () => ({
+      userPermissions: new Set(['*']),
+      userRole: 'PLATFORM_SUPER_ADMIN',
+      userId: 'test-user',
+      tenantId: 'test-tenant',
+      isPlatformRole: true,
+      isLoading: false,
+      hasPermission: () => true,
+      hasAnyPermission: () => true,
+      hasAllPermissions: () => true,
+      checkModulePermission: () => true,
+      canAccessRecord: () => true,
+      refreshPermissions: vi.fn(),
+    }),
+    PermissionProvider: ({ children }: { children: React.ReactNode }) => children,
   }
 })
 
@@ -66,6 +114,11 @@ global.ResizeObserver = vi.fn().mockImplementation(() => ({
   unobserve: vi.fn(),
   disconnect: vi.fn(),
 }))
+
+// Mock scrollIntoView for jsdom
+if (typeof Element !== 'undefined') {
+  Element.prototype.scrollIntoView = vi.fn()
+}
 
 // Suppress console errors in tests (optional - remove if you want to see them)
 const originalError = console.error

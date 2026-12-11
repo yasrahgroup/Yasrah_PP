@@ -50,7 +50,7 @@ test.describe('Extended Security & Authorization (API)', () => {
 
     // Company A creates resource
     const createRes = await api.post('/api/v1/customers', compA.accessToken, {
-      code: 'SEC-TEST',
+      code: `SEC-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       name: 'Security Test Customer',
       contact_name: 'Test',
       phone: '+971500000000',

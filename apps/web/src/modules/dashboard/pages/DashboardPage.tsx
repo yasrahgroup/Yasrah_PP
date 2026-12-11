@@ -44,6 +44,7 @@ import { format, subDays } from 'date-fns';
 import { useAuth } from '../../../platform/authentication/auth-context';
 import { useFeatures } from '../../../platform/features/FeatureContext';
 import { canAccessPath } from '../../../platform/authorization/path-permissions';
+import { usePermissions } from '../../../platform/authorization/PermissionContext';
 import {
   BarChart,
   Bar,
@@ -110,6 +111,7 @@ export function DashboardPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { isFeatureEnabled, isDemo, configVersion } = useFeatures();
+  const { checkModulePermission } = usePermissions();
 
   // Dynamic feature authorization checks
   const hasProduction = isFeatureEnabled('PRODUCTION');
@@ -126,8 +128,7 @@ export function DashboardPage() {
   const hasMaintenance = isFeatureEnabled('MAINTENANCE');
 
   const canReadSummary = Boolean(
-    canAccessPath('/workflow', user?.role, user?.username) &&
-    canAccessPath('/orders', user?.role, user?.username)
+    canAccessPath('/orders', user?.role, user?.username, checkModulePermission)
   );
 
   // Production summary queried only if company has PRODUCTION authorized
@@ -153,16 +154,6 @@ export function DashboardPage() {
     const cards: ModuleCard[] = [];
 
     if (hasProduction) {
-      cards.push({
-        id: 'production',
-        label: 'Production Workflow',
-        icon: <Factory className="w-5 h-5" />,
-        path: '/workflow',
-        description: '10-step glass manufacturing MES',
-        badge: '10 Steps',
-        color: 'info',
-        variant: 'primary',
-      });
       cards.push({
         id: 'scan',
         label: 'Shop-Floor Terminal',
@@ -361,11 +352,11 @@ export function DashboardPage() {
       });
     }
 
-    return cards.filter((card) => canAccessPath(card.path, user?.role, user?.username));
+    return cards.filter((card) => canAccessPath(card.path, user?.role, user?.username, checkModulePermission));
   }, [
     hasProduction, hasInventory, hasQuality, hasSales, hasCrm,
     hasEstimation, hasFinance, hasProcurement, hasMaintenance,
-    hasPacking, hasGlassEngineering, hasReports, user
+    hasPacking, hasGlassEngineering, hasReports, user, checkModulePermission
   ]);
 
   // Process data for charts

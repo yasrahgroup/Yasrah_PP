@@ -166,30 +166,15 @@ describe('RBAC Permissions', () => {
   });
 });
 
-describe('Username Fallback Resolution', () => {
+describe('Username Fallback Resolution (Removed - Authorization via Backend Role Only)', () => {
   describe('resolveUserEffectiveRole', () => {
-    it('should resolve joseph to GRINDING_OPERATOR', () => {
-      expect(resolveUserEffectiveRole('OPERATOR', 'joseph')).toBe('GRINDING_OPERATOR');
-    });
-
-    it('should resolve rashid to CUTTING_OPERATOR', () => {
-      expect(resolveUserEffectiveRole('OPERATOR', 'rashid')).toBe('CUTTING_OPERATOR');
-    });
-
-    it('should resolve arun to TEMPERING_OPERATOR', () => {
-      expect(resolveUserEffectiveRole('OPERATOR', 'arun')).toBe('TEMPERING_OPERATOR');
-    });
-
-    it('should resolve imran to ASSEMBLY_OPERATOR', () => {
-      expect(resolveUserEffectiveRole('OPERATOR', 'imran')).toBe('ASSEMBLY_OPERATOR');
-    });
-
-    it('should resolve mohammed to QC_INSPECTOR', () => {
-      expect(resolveUserEffectiveRole('OPERATOR', 'mohammed')).toBe('QC_INSPECTOR');
-    });
-
-    it('should resolve suresh to PACKING_OPERATOR', () => {
-      expect(resolveUserEffectiveRole('OPERATOR', 'suresh')).toBe('PACKING_OPERATOR');
+    it('should return the role unchanged (no username-based inference)', () => {
+      expect(resolveUserEffectiveRole('OPERATOR', 'joseph')).toBe('OPERATOR');
+      expect(resolveUserEffectiveRole('OPERATOR', 'rashid')).toBe('OPERATOR');
+      expect(resolveUserEffectiveRole('OPERATOR', 'arun')).toBe('OPERATOR');
+      expect(resolveUserEffectiveRole('OPERATOR', 'imran')).toBe('OPERATOR');
+      expect(resolveUserEffectiveRole('OPERATOR', 'mohammed')).toBe('OPERATOR');
+      expect(resolveUserEffectiveRole('OPERATOR', 'suresh')).toBe('OPERATOR');
     });
 
     it('should return original role when no username match', () => {
@@ -197,28 +182,36 @@ describe('Username Fallback Resolution', () => {
       expect(resolveUserEffectiveRole('MANAGER', 'someuser')).toBe('MANAGER');
     });
 
-    it('should be case-insensitive for username', () => {
-      expect(resolveUserEffectiveRole('OPERATOR', 'JOSEPH')).toBe('GRINDING_OPERATOR');
-      expect(resolveUserEffectiveRole('OPERATOR', 'Joseph')).toBe('GRINDING_OPERATOR');
+    it('should be case-insensitive for role', () => {
+      expect(resolveUserEffectiveRole('admin', null)).toBe('ADMIN');
+      expect(resolveUserEffectiveRole('Manager', null)).toBe('MANAGER');
     });
 
-    it('should return null when no role or username', () => {
+    it('should return null when no role provided', () => {
       expect(resolveUserEffectiveRole(null, null)).toBeNull();
       expect(resolveUserEffectiveRole(undefined, undefined)).toBeNull();
+      expect(resolveUserEffectiveRole(null, 'joseph')).toBeNull();
     });
   });
 
   describe('getUserPermissions', () => {
-    it('should return GRINDING_OPERATOR permissions for joseph', () => {
+    it('should return OPERATOR permissions when role is OPERATOR (no username fallback)', () => {
       const perms = getUserPermissions('OPERATOR', 'joseph');
+      // OPERATOR has production:execute and all station permissions
+      expect(perms).toContain('production:execute');
+      expect(perms).toContain('production:cutting');
       expect(perms).toContain('production:grinding');
-      expect(perms).not.toContain('production:cutting');
+      expect(perms).toContain('production:tempering');
+      expect(perms).toContain('production:assembly');
+      expect(perms).toContain('inventory:read');
+      expect(perms).toContain('dashboard:view');
     });
 
-    it('should return CUTTING_OPERATOR permissions for rashid', () => {
-      const perms = getUserPermissions('OPERATOR', 'rashid');
-      expect(perms).toContain('production:cutting');
-      expect(perms).not.toContain('production:grinding');
+    it('should return ADMIN permissions when role is ADMIN', () => {
+      const perms = getUserPermissions('ADMIN', 'anyuser');
+      expect(perms).toContain('crm:manage');
+      expect(perms).toContain('sales:read');
+      expect(perms).toContain('production:execute');
     });
   });
 });
@@ -330,9 +323,25 @@ describe('Navigation Filtering', () => {
     });
   });
 
-  describe('filterNavigationCategories', () => {
+  // Helper to create enabled features for tests (fail-closed: must explicitly enable features)
+const testEnabledFeatures = {
+  CRM: true,
+  SALES: true,
+  ESTIMATION: true,
+  PROCUREMENT: true,
+  PRODUCTION: true,
+  QUALITY: true,
+  PACKING: true,
+  REPORTS: true,
+  INVENTORY: true,
+  ORGANIZATION: true,
+  FINANCE: true,
+  GLASS_3D_STUDIO: true,
+};
+
+describe('filterNavigationCategories', () => {
     it('should return all categories for ADMIN', () => {
-      const result = filterNavigationCategories(NAVIGATION_CATEGORIES, '', 'ADMIN', {});
+      const result = filterNavigationCategories(NAVIGATION_CATEGORIES, '', 'ADMIN', testEnabledFeatures);
       expect(result.length).toBeGreaterThan(0);
       const categoryIds = result.map(c => c.id);
       expect(categoryIds).toContain('workspace');
@@ -344,7 +353,7 @@ describe('Navigation Filtering', () => {
     });
 
     it('should only show Workspace and Manufacturing for GRINDING_OPERATOR', () => {
-      const result = filterNavigationCategories(NAVIGATION_CATEGORIES, '', 'GRINDING_OPERATOR', {});
+      const result = filterNavigationCategories(NAVIGATION_CATEGORIES, '', 'GRINDING_OPERATOR', testEnabledFeatures);
       const categoryIds = result.map(c => c.id);
       expect(categoryIds).toContain('workspace');
       expect(categoryIds).toContain('manufacturing-operations');
@@ -353,7 +362,7 @@ describe('Navigation Filtering', () => {
     });
 
     it('should only show Edge Grinding under Production Operations for GRINDING_OPERATOR', () => {
-      const result = filterNavigationCategories(NAVIGATION_CATEGORIES, '', 'GRINDING_OPERATOR', {});
+      const result = filterNavigationCategories(NAVIGATION_CATEGORIES, '', 'GRINDING_OPERATOR', testEnabledFeatures);
       const mfgCategory = result.find(c => c.id === 'manufacturing-operations');
       expect(mfgCategory).toBeDefined();
 
@@ -373,7 +382,7 @@ describe('Navigation Filtering', () => {
     });
 
     it('should show Quality & Rework for QC_INSPECTOR', () => {
-      const result = filterNavigationCategories(NAVIGATION_CATEGORIES, '', 'QC_INSPECTOR', {});
+      const result = filterNavigationCategories(NAVIGATION_CATEGORIES, '', 'QC_INSPECTOR', testEnabledFeatures);
       const mfgCategory = result.find(c => c.id === 'manufacturing-operations');
       expect(mfgCategory).toBeDefined();
 
@@ -386,7 +395,7 @@ describe('Navigation Filtering', () => {
     });
 
     it('should show Packing & Completion for PACKING_OPERATOR', () => {
-      const result = filterNavigationCategories(NAVIGATION_CATEGORIES, '', 'PACKING_OPERATOR', {});
+      const result = filterNavigationCategories(NAVIGATION_CATEGORIES, '', 'PACKING_OPERATOR', testEnabledFeatures);
       const mfgCategory = result.find(c => c.id === 'manufacturing-operations');
       expect(mfgCategory).toBeDefined();
 
@@ -400,13 +409,13 @@ describe('Navigation Filtering', () => {
     });
 
     it('should show Inventory for PRODUCTION_OPERATOR', () => {
-      const result = filterNavigationCategories(NAVIGATION_CATEGORIES, '', 'PRODUCTION_OPERATOR', {});
+      const result = filterNavigationCategories(NAVIGATION_CATEGORIES, '', 'PRODUCTION_OPERATOR', testEnabledFeatures);
       const categoryIds = result.map(c => c.id);
       expect(categoryIds).toContain('inventory-warehouse');
     });
 
     it('should filter by search query', () => {
-      const result = filterNavigationCategories(NAVIGATION_CATEGORIES, 'grinding', 'ADMIN', {});
+      const result = filterNavigationCategories(NAVIGATION_CATEGORIES, 'grinding', 'ADMIN', testEnabledFeatures);
       const found = result.some(cat =>
         cat.items?.some(item => item.label.toLowerCase().includes('grinding')) ||
         cat.subgroups?.some(sg => sg.items.some(item => item.label.toLowerCase().includes('grinding')))

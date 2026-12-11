@@ -24,8 +24,8 @@ const variantStyles: Record<CardVariant, string> = {
 
 const paddingStyles: Record<CardPadding, string> = {
   none: '',
-  sm: 'p-4',
-  md: 'p-6',
+  sm: 'p-[var(--card-padding-sm)]',
+  md: 'p-[var(--card-padding)]',
   lg: 'p-8',
 };
 
@@ -40,10 +40,14 @@ export function Card({
   footer,
   divider = false,
 }: CardProps) {
+  // Ensure clickable cards meet 44px touch target minimum
+  const touchTargetClass = onClick || hoverable ? `min-h-[var(--touch-target-min)] min-w-[var(--touch-target-min)]` : '';
+
   return (
     <div
       className={`
         rounded-xl ${variantStyles[variant]} ${paddingStyles[padding]}
+        ${touchTargetClass}
         ${onClick || hoverable ? 'transition-all duration-200 cursor-pointer' : ''}
         ${hoverable ? 'hover:shadow-lg hover:-translate-y-0.5' : ''}
         ${className}

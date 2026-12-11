@@ -5,6 +5,7 @@ import { uniqueSuffix } from '../factories/test-data';
 test.describe('Procurement & Inventory Workflow (API)', () => {
   test('creates supplier, purchase order, submits, approves, and inspects inventory', async ({ api }) => {
     const companyAdmin = await api.login(E2E_ENV.users.companyadmin);
+    const approver = await api.login(E2E_ENV.users.procurement);
     const code = uniqueSuffix('SUP');
 
     const supRes = await api.post('/api/v1/procurement/suppliers', companyAdmin.accessToken, {
@@ -37,7 +38,11 @@ test.describe('Procurement & Inventory Workflow (API)', () => {
     const submitPo = await api.post(`/api/v1/procurement/purchase-orders/${po.id}/submit`, companyAdmin.accessToken, {});
     expect(submitPo.status()).toBe(200);
 
-    const approvePo = await api.post(`/api/v1/procurement/purchase-orders/${po.id}/approve`, companyAdmin.accessToken, {});
+    // Maker-checker: the PO creator cannot approve their own PO — a different authorized user must approve
+    const selfApprove = await api.post(`/api/v1/procurement/purchase-orders/${po.id}/approve`, companyAdmin.accessToken, {});
+    expect(selfApprove.status()).toBe(422);
+
+    const approvePo = await api.post(`/api/v1/procurement/purchase-orders/${po.id}/approve`, approver.accessToken, {});
     expect(approvePo.status()).toBe(200);
 
     const stockRes = await api.get('/api/v1/raw-materials', companyAdmin.accessToken);

@@ -21,3 +21,5 @@ app:
   refresh-token-days: 7
   qr-base-url: http://localhost:5173/scan
   qr-token-ttl-hours: 24
+  expo-push-url: https://exp.host/--/api/v2/push/send
+  expo-access-token: ""

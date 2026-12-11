@@ -20,8 +20,18 @@ public class OrderDtos {
             @NotNull(message = "Delivery date is required") LocalDate deliveryDate,
             String drawingRef,
             String instructions,
-            @Min(1) Integer litesPerUnit
-    ) {}
+            @Min(1) Integer litesPerUnit,
+            UUID designRevisionId
+    ) {
+        public ProductionOrderCreate(
+                UUID customerId, UUID projectId, UUID productId, String glassSpec,
+                BigDecimal widthMm, BigDecimal heightMm, Integer quantity,
+                LocalDate deliveryDate, String drawingRef, String instructions, Integer litesPerUnit
+        ) {
+            this(customerId, projectId, productId, glassSpec, widthMm, heightMm, quantity,
+                    deliveryDate, drawingRef, instructions, litesPerUnit, null);
+        }
+    }
 
     public record ProductionOrderUpdate(
             String glassSpec,
@@ -32,8 +42,18 @@ public class OrderDtos {
             String drawingRef,
             String instructions,
             String status,
-            Integer expectedVersion
-    ) {}
+            Integer expectedVersion,
+            UUID designRevisionId
+    ) {
+        public ProductionOrderUpdate(
+                String glassSpec, BigDecimal widthMm, BigDecimal heightMm, Integer quantity,
+                LocalDate deliveryDate, String drawingRef, String instructions, String status,
+                Integer expectedVersion
+        ) {
+            this(glassSpec, widthMm, heightMm, quantity, deliveryDate, drawingRef, instructions,
+                    status, expectedVersion, null);
+        }
+    }
 
     public record ProductionOrderResponse(
             UUID id,
@@ -59,7 +79,8 @@ public class OrderDtos {
             String productCode,
             Integer litesPerUnit,
             String jobCardNo,
-            UUID jobCardId
+            UUID jobCardId,
+            UUID designRevisionId
     ) {}
 
     public record ProductionOrderListResponse(

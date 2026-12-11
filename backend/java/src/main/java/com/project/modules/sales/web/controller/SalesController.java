@@ -2,9 +2,6 @@ package com.project.modules.sales.web.controller;
 
 import com.project.modules.sales.application.dto.SalesDtos.*;
 import com.project.modules.sales.application.service.SalesService;
-import com.project.modules.sales.domain.model.QuotationEntity;
-import com.project.modules.sales.domain.model.SalesEnquiryEntity;
-import com.project.modules.sales.domain.model.SalesOrderEntity;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -31,26 +28,26 @@ public class SalesController {
 
     @GetMapping("/enquiries")
     @PreAuthorize("@authz.allow(authentication, 'SALES.READ', 'SALES.ENQUIRY_MANAGEMENT')")
-    public List<SalesEnquiryEntity> listEnquiries() {
+    public List<SalesEnquiryResponse> listEnquiries() {
         return salesService.listEnquiries();
     }
 
     @PostMapping("/enquiries")
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("@authz.allow(authentication, 'SALES.WRITE', 'SALES.ENQUIRY_MANAGEMENT')")
-    public SalesEnquiryEntity createEnquiry(@Valid @RequestBody SalesEnquiryCreateRequest req) {
+    public SalesEnquiryResponse createEnquiry(@Valid @RequestBody SalesEnquiryCreateRequest req) {
         return salesService.createEnquiry(req);
     }
 
     @PatchMapping("/enquiries/{id}/status")
     @PreAuthorize("@authz.allow(authentication, 'SALES.WRITE', 'SALES.ENQUIRY_MANAGEMENT')")
-    public SalesEnquiryEntity updateEnquiryStatus(@PathVariable UUID id, @RequestParam String status) {
+    public SalesEnquiryResponse updateEnquiryStatus(@PathVariable UUID id, @RequestParam String status) {
         return salesService.updateEnquiryStatus(id, status);
     }
 
     @GetMapping("/quotations")
     @PreAuthorize("@authz.allow(authentication, 'SALES.QUOTATION.VIEW', 'SALES.QUOTATION')")
-    public List<QuotationEntity> listQuotations() {
+    public List<QuotationResponse> listQuotations() {
         return salesService.listQuotations();
     }
 
@@ -75,38 +72,38 @@ public class SalesController {
 
     @PostMapping("/quotations/{id}/submit")
     @PreAuthorize("@authz.allow(authentication, 'SALES.QUOTATION.CREATE', 'SALES.QUOTATION')")
-    public QuotationEntity submit(@PathVariable UUID id) {
+    public QuotationResponse submit(@PathVariable UUID id) {
         return salesService.submitForApproval(id);
     }
 
     @PostMapping("/quotations/{id}/approve")
     @PreAuthorize("@authz.allow(authentication, 'SALES.QUOTATION.APPROVE', 'SALES.QUOTATION_APPROVAL')")
-    public QuotationEntity approve(@PathVariable UUID id) {
+    public QuotationResponse approve(@PathVariable UUID id) {
         return salesService.approveQuotation(id);
     }
 
     @PostMapping("/quotations/{id}/send")
     @PreAuthorize("@authz.allow(authentication, 'SALES.QUOTATION.CREATE', 'SALES.QUOTATION')")
-    public QuotationEntity send(@PathVariable UUID id) {
+    public QuotationResponse send(@PathVariable UUID id) {
         return salesService.sendQuotation(id);
     }
 
     @PostMapping("/quotations/{id}/accept")
     @PreAuthorize("@authz.allow(authentication, 'SALES.WRITE', 'SALES.QUOTATION')")
-    public QuotationEntity accept(@PathVariable UUID id, @RequestBody(required = false) AcceptQuotationRequest req) {
+    public QuotationResponse accept(@PathVariable UUID id, @RequestBody(required = false) AcceptQuotationRequest req) {
         return salesService.acceptQuotation(id, req);
     }
 
     @PostMapping("/quotations/{id}/convert-to-order")
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("@authz.allow(authentication, 'SALES.WRITE', 'SALES.QUOTATION')")
-    public SalesOrderEntity convertToOrder(@PathVariable UUID id) {
+    public SalesOrderResponse convertToOrder(@PathVariable UUID id) {
         return salesService.convertToSalesOrder(id);
     }
 
     @GetMapping("/sales-orders")
     @PreAuthorize("@authz.allow(authentication, 'SALES.READ', 'SALES.QUOTATION')")
-    public List<SalesOrderEntity> listSalesOrders() {
+    public List<SalesOrderResponse> listSalesOrders() {
         return salesService.listSalesOrders();
     }
 
@@ -118,8 +115,17 @@ public class SalesController {
 
     @PostMapping("/sales-orders/{id}/amend")
     @PreAuthorize("@authz.allow(authentication, 'SALES.WRITE', 'SALES.QUOTATION')")
-    public SalesOrderEntity amendSalesOrder(@PathVariable UUID id, @Valid @RequestBody SalesOrderAmendRequest req) {
+    public SalesOrderResponse amendSalesOrder(@PathVariable UUID id, @Valid @RequestBody SalesOrderAmendRequest req) {
         return salesService.amendSalesOrder(id, req);
+    }
+
+    @PostMapping("/sales-orders/{id}/recalculate-impact")
+    @PreAuthorize("@authz.allow(authentication, 'SALES.WRITE', 'SALES.QUOTATION')")
+    public SalesOrderImpactResponse recalculateImpact(
+            @PathVariable UUID id,
+            @RequestBody(required = false) SalesOrderImpactRequest req
+    ) {
+        return salesService.recalculateImpact(id, req);
     }
 
     @PostMapping("/sales-orders/{id}/release-to-production")

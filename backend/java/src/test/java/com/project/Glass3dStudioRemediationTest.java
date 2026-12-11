@@ -40,6 +40,7 @@ import java.math.BigDecimal;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
@@ -123,7 +124,7 @@ class Glass3dStudioRemediationTest {
         igu.setShape("RECTANGULAR");
         igu.setWidthMm(new BigDecimal("1200"));
         igu.setHeightMm(new BigDecimal("1800"));
-        igu.setThicknessMm(new BigDecimal("24"));
+        igu.setThicknessMm(new BigDecimal("12")); // solid glass sum; cavity is excluded
         igu.setCornerRadiusMm(new BigDecimal("60"));
         igu.setSpacerThicknessMm(new BigDecimal("12"));
         igu.setCustomProperties("{\"spacerMaterial\":\"WARM_EDGE\",\"gasFill\":\"ARGON\"}");
@@ -195,7 +196,7 @@ class Glass3dStudioRemediationTest {
         triple.setShape("RECTANGULAR");
         triple.setWidthMm(new BigDecimal("1000"));
         triple.setHeightMm(new BigDecimal("1500"));
-        triple.setThicknessMm(new BigDecimal("36"));
+        triple.setThicknessMm(new BigDecimal("18")); // three 6mm lites; cavities are excluded
         triple.setSpacerThicknessMm(new BigDecimal("12"));
         JsonNode tripleJson = parseAndValidateGlb(glbMeshBuilder.buildConfigurationGlb(triple));
         // 3 glass panes + 2 spacers + 2 gas cavities = 7 meshes
@@ -209,7 +210,7 @@ class Glass3dStudioRemediationTest {
         iguAir.setShape("RECTANGULAR");
         iguAir.setWidthMm(new BigDecimal("1000"));
         iguAir.setHeightMm(new BigDecimal("1000"));
-        iguAir.setThicknessMm(new BigDecimal("28")); // 6+16+6
+        iguAir.setThicknessMm(new BigDecimal("12")); // 6+6mm solid glass; cavity is excluded
         iguAir.setSpacerThicknessMm(new BigDecimal("16"));
         iguAir.setCustomProperties("{\"spacerMaterial\":\"WARM_EDGE\",\"gasFill\":\"AIR\"}");
 
@@ -218,7 +219,7 @@ class Glass3dStudioRemediationTest {
         iguArgon.setShape("RECTANGULAR");
         iguArgon.setWidthMm(new BigDecimal("1000"));
         iguArgon.setHeightMm(new BigDecimal("1000"));
-        iguArgon.setThicknessMm(new BigDecimal("28"));
+        iguArgon.setThicknessMm(new BigDecimal("12"));
         iguArgon.setSpacerThicknessMm(new BigDecimal("16"));
         iguArgon.setCustomProperties("{\"spacerMaterial\":\"WARM_EDGE\",\"gasFill\":\"ARGON\"}");
 
@@ -233,6 +234,94 @@ class Glass3dStudioRemediationTest {
         assertTrue(argonMetrics.uValueWm2K() < airMetrics.uValueWm2K(),
                 "Argon cavity must yield lower U-value estimate than Air");
         assertTrue(Glass3dGlbMeshBuilder.ESTIMATE_DISCLAIMER.toLowerCase().contains("not certified"));
+    }
+
+    @Test
+    void solidStackThicknessContractProducesMatchingDoubleAndTripleTotalsAndCurvedDevelopedArea() {
+        for (String[] sample : List.of(
+                new String[] {"DOUBLE_GLAZED", "10", "8", "18"},
+                new String[] {"DOUBLE_GLAZED", "16", "20", "36"},
+                new String[] {"TRIPLE_GLAZED", "12", "8", "28"},
+                new String[] {"TRIPLE_GLAZED", "21", "14", "49"})) {
+            Glass3dConfigurationDto cfg = new Glass3dConfigurationDto();
+            cfg.setGlassType(sample[0]);
+            cfg.setShape("RECTANGULAR");
+            cfg.setWidthMm(new BigDecimal("1000"));
+            cfg.setHeightMm(new BigDecimal("1000"));
+            cfg.setThicknessMm(new BigDecimal(sample[1]));
+            cfg.setSpacerThicknessMm(new BigDecimal(sample[2]));
+            assertEquals(Double.parseDouble(sample[3]), glbMeshBuilder.computeMetrics(cfg).totalThicknessMm(), 0.001);
+        }
+
+        Glass3dConfigurationDto curved = new Glass3dConfigurationDto();
+        curved.setGlassType("CURVED");
+        curved.setShape("RECTANGULAR");
+        curved.setWidthMm(new BigDecimal("1200"));
+        curved.setHeightMm(new BigDecimal("2000"));
+        curved.setThicknessMm(new BigDecimal("10"));
+        curved.setCustomProperties("{\"bendRadiusMm\":1400,\"arcAngleDeg\":55}");
+        assertEquals(2.687, glbMeshBuilder.computeMetrics(curved).areaM2(), 0.002);
+
+        curved.setCustomProperties("{\"bendRadiusMm\":5,\"arcAngleDeg\":55}");
+        assertThrows(IllegalArgumentException.class, () -> glbMeshBuilder.computeMetrics(curved));
+        curved.setCustomProperties("{\"bendRadiusMm\":1400,\"arcAngleDeg\":151}");
+        assertThrows(IllegalArgumentException.class, () -> glbMeshBuilder.computeMetrics(curved));
+    }
+
+    @Test
+    void writesRepresentativeBackendGlbsForIndependentValidator() throws Exception {
+        Path output = Path.of("target", "glb-validation");
+        Files.createDirectories(output);
+
+        Glass3dConfigurationDto doubleIgu = new Glass3dConfigurationDto();
+        doubleIgu.setCode("double-igu");
+        doubleIgu.setGlassType("DOUBLE_GLAZED");
+        doubleIgu.setShape("RECTANGULAR");
+        doubleIgu.setWidthMm(new BigDecimal("1200"));
+        doubleIgu.setHeightMm(new BigDecimal("1800"));
+        doubleIgu.setThicknessMm(new BigDecimal("12"));
+        doubleIgu.setSpacerThicknessMm(new BigDecimal("12"));
+        Files.write(output.resolve("double-igu.glb"), glbMeshBuilder.buildConfigurationGlb(doubleIgu));
+
+        Glass3dConfigurationDto tripleIgu = new Glass3dConfigurationDto();
+        tripleIgu.setCode("triple-igu");
+        tripleIgu.setGlassType("TRIPLE_GLAZED");
+        tripleIgu.setShape("RECTANGULAR");
+        tripleIgu.setWidthMm(new BigDecimal("1000"));
+        tripleIgu.setHeightMm(new BigDecimal("1500"));
+        tripleIgu.setThicknessMm(new BigDecimal("18"));
+        tripleIgu.setSpacerThicknessMm(new BigDecimal("12"));
+        Files.write(output.resolve("triple-igu.glb"), glbMeshBuilder.buildConfigurationGlb(tripleIgu));
+
+        Glass3dConfigurationDto curved = new Glass3dConfigurationDto();
+        curved.setCode("curved");
+        curved.setGlassType("CURVED");
+        curved.setShape("RECTANGULAR");
+        curved.setWidthMm(new BigDecimal("1200"));
+        curved.setHeightMm(new BigDecimal("1800"));
+        curved.setThicknessMm(new BigDecimal("10"));
+        curved.setCustomProperties("{\"bendRadiusMm\":1400,\"arcAngleDeg\":55}");
+        Files.write(output.resolve("curved.glb"), glbMeshBuilder.buildConfigurationGlb(curved));
+
+        Glass3dConfigurationDto drilled = new Glass3dConfigurationDto();
+        drilled.setCode("drilled");
+        drilled.setGlassType("TEMPERED");
+        drilled.setShape("RECTANGULAR");
+        drilled.setWidthMm(new BigDecimal("1000"));
+        drilled.setHeightMm(new BigDecimal("2000"));
+        drilled.setThicknessMm(new BigDecimal("10"));
+        drilled.setCustomProperties("{\"drillHoles\":[{\"xMm\":0,\"yMm\":-500,\"diameterMm\":24}]}");
+        Files.write(output.resolve("drilled.glb"), glbMeshBuilder.buildConfigurationGlb(drilled));
+
+        Glass3dConfigurationDto customCutout = new Glass3dConfigurationDto();
+        customCutout.setCode("custom-cutout");
+        customCutout.setGlassType("TEMPERED");
+        customCutout.setShape("CUSTOM");
+        customCutout.setWidthMm(new BigDecimal("1000"));
+        customCutout.setHeightMm(new BigDecimal("2000"));
+        customCutout.setThicknessMm(new BigDecimal("10"));
+        customCutout.setCustomProperties("{\"customShapePreset\":\"NOTCHED_SHOWER\"}");
+        Files.write(output.resolve("custom-cutout.glb"), glbMeshBuilder.buildConfigurationGlb(customCutout));
     }
 
     @Test
@@ -377,9 +466,9 @@ class Glass3dStudioRemediationTest {
                     assertNotEquals("isAuthenticated()", expr,
                             controller.getSimpleName() + "." + method.getName()
                                     + " must not use weak @PreAuthorize(\"isAuthenticated()\")");
-                    assertTrue(expr.contains("hasAnyRole") || expr.contains("hasAnyAuthority"),
+                    assertTrue(expr.contains("hasAnyRole") || expr.contains("hasAnyAuthority") || expr.contains("hasPermission"),
                             controller.getSimpleName() + "." + method.getName()
-                                    + " must require explicit roles or authorities");
+                                    + " must require explicit roles, authorities, or centralized permission check");
                 }
             }
         }

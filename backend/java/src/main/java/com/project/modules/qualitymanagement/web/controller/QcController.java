@@ -25,7 +25,7 @@ public class QcController {
 
     @PostMapping("/inspections")
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER','QC')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'QUALITY.INSPECTION.CREATE')")
     public QcInspectionResponse createInspection(
             @Valid @RequestBody QcInspectionCreate request,
             @AuthenticationPrincipal UserPrincipal user
@@ -34,31 +34,31 @@ public class QcController {
     }
 
     @GetMapping("/{jobCardId}/inspections")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER','QC')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'QUALITY.INSPECT')")
     public List<QcInspectionResponse> listInspections(@PathVariable UUID jobCardId) {
         return qcService.getInspections(jobCardId);
     }
 
     @GetMapping("/{jobCardId}/packable-balance")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER','QC')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'QUALITY.INSPECT')")
     public Map<String, Integer> getPackableBalance(@PathVariable UUID jobCardId) {
         return Map.of("packable_balance", qcService.getPackableBalance(jobCardId));
     }
 
     @GetMapping("/rework")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER','QC')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'QUALITY.INSPECT')")
     public List<ReworkItemResponse> listAllRework(@RequestParam(required = false) String disposition) {
         return qcService.getAllReworkItems(disposition);
     }
 
     @GetMapping("/{jobCardId}/rework")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER','QC')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'QUALITY.INSPECT')")
     public List<ReworkItemResponse> listRework(@PathVariable UUID jobCardId) {
         return qcService.getReworkItems(jobCardId);
     }
 
     @PostMapping("/rework/{reworkId}/resolve")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER','QC')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'QUALITY.INSPECTION.CREATE')")
     public ReworkItemResponse resolveRework(
             @PathVariable UUID reworkId,
             @Valid @RequestBody ReworkResolution request,

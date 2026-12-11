@@ -112,18 +112,19 @@ export function Stepper({
                 <div
                   className={`
                     flex items-center justify-center rounded-full border-2 transition-all duration-300
-                    ${isCompact ? 'w-8 h-8 text-xs' : 'w-10 h-10 text-sm'}
+                    ${isCompact ? 'w-stepper-icon-sm h-stepper-icon-sm text-xs' : 'w-stepper-icon h-stepper-icon text-sm'}
                     ${stepStatusStyles[status]}
                   `}
                   role="status"
                   aria-label={`Step ${index + 1}: ${step.label}, ${status}`}
+                  tabIndex={0}
                 >
                   {status === 'completed' ? (
-                    <CheckCircle className="w-5 h-5" aria-hidden="true" />
+                    <CheckCircle className="w-stepper-icon-sm h-stepper-icon-sm" aria-hidden="true" />
                   ) : status === 'error' ? (
-                    <AlertCircle className="w-5 h-5" aria-hidden="true" />
+                    <AlertCircle className="w-stepper-icon-sm h-stepper-icon-sm" aria-hidden="true" />
                   ) : status === 'active' && !step.icon ? (
-                    <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" />
+                    <Loader2 className="w-stepper-icon-sm h-stepper-icon-sm animate-spin" aria-hidden="true" />
                   ) : step.icon ? (
                     <span className="flex-shrink-0" aria-hidden="true">{step.icon}</span>
                   ) : (
@@ -176,7 +177,7 @@ export function Stepper({
                   <button
                     type="button"
                     onClick={() => onStepClick?.(step.id)}
-                    className={`absolute inset-0 -m-1 rounded-full focus-ring ${isVertical ? '' : 'w-10 h-10'} focus:z-10`}
+                    className={`absolute inset-0 -m-1 rounded-full focus-ring ${isVertical ? '' : 'w-stepper-icon h-stepper-icon'} focus:z-10`}
                     aria-label={`Go to step ${index + 1}: ${step.label}`}
                     aria-current={isActive ? 'step' : undefined}
                     disabled={step.disabled}

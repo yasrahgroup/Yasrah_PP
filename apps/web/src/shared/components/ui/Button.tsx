@@ -24,15 +24,15 @@ const variantStyles: Record<ButtonVariant, string> = {
 };
 
 const sizeStyles: Record<ButtonSize, string> = {
-  sm: 'h-8 px-3 text-xs',
-  md: 'h-10 px-4 text-sm',
-  lg: 'h-12 px-6 text-base',
+  sm: 'h-btn-sm px-3 text-xs',
+  md: 'h-btn-md px-4 text-sm',
+  lg: 'h-btn-lg px-6 text-base',
 };
 
 const iconSize: Record<ButtonSize, string> = {
-  sm: 'w-3.5 h-3.5',
-  md: 'w-4 h-4',
-  lg: 'w-5 h-5',
+  sm: 'w-icon-xs h-icon-xs',
+  md: 'w-icon-sm h-icon-sm',
+  lg: 'w-icon-md h-icon-md',
 };
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
@@ -72,6 +72,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         `}
         aria-busy={loading}
         aria-disabled={isDisabled}
+        aria-label={children ? undefined : ''}
         {...props}
       >
         {loading ? (

@@ -3,39 +3,89 @@ package com.project;
 import com.project.modules.crm.domain.model.CustomerEntity;
 import com.project.modules.glassengineering.domain.model.ProductEntity;
 import com.project.modules.identity.domain.model.UserRole;
+import com.project.modules.tenancy.api.TenantContext;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
-import org.springframework.test.context.ActiveProfiles;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+
+import javax.sql.DataSource;
+import java.util.UUID;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
+@Testcontainers(disabledWithoutDocker = true)
 @AutoConfigureMockMvc
-@ActiveProfiles("test")
 class SyncConflictTest {
+
+    @Container
+    static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16-alpine");
+
+    @DynamicPropertySource
+    static void registerProps(DynamicPropertyRegistry registry) {
+        registry.add("spring.flyway.enabled", () -> "true");
+        registry.add("spring.flyway.locations", () -> "classpath:db/migration");
+        registry.add("spring.flyway.baseline-on-migrate", () -> "true");
+        registry.add("spring.flyway.baseline-version", () -> "1");
+        registry.add("spring.flyway.validate-on-migrate", () -> "false");
+        registry.add("spring.jpa.hibernate.ddl-auto", () -> "none");
+        registry.add("app.secret-key", () -> "testcontainers-secret-key-minimum-32-chars");
+        registry.add("spring.datasource.url", postgres::getJdbcUrl);
+        registry.add("spring.datasource.username", postgres::getUsername);
+        registry.add("spring.datasource.password", postgres::getPassword);
+        registry.add("spring.datasource.driver-class-name", () -> "org.postgresql.Driver");
+        registry.add("spring.autoconfigure.exclude", () -> "org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration,org.springframework.boot.autoconfigure.data.redis.RedisRepositoriesAutoConfiguration");
+    }
 
     @Autowired private MockMvc mockMvc;
     @Autowired private ObjectMapper objectMapper;
     @Autowired private TestDataHelper helper;
+    @Autowired private JdbcTemplate jdbcTemplate;
+    @Autowired @Qualifier("hikariDataSource") private DataSource rawDataSource;
+    private JdbcTemplate rawJdbcTemplate;
 
     private String managerToken;
     private CustomerEntity customer;
     private ProductEntity product;
+    private UUID tenantId = UUID.fromString("00000000-0000-0000-0000-000000000001");
 
     @BeforeEach
     void setup() throws Exception {
+        // Ensure the restricted RLS role exists (V36 creates it NOLOGIN; keep idempotent).
+        // Use the raw Flyway pool: the proxied DataSource drops to rls_test_user and cannot
+        // execute role administration statements.
+        rawJdbcTemplate = new JdbcTemplate(rawDataSource);
+        rawJdbcTemplate.execute("DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'rls_test_user') THEN CREATE ROLE rls_test_user NOLOGIN; END IF; END $$;");
+        rawJdbcTemplate.execute("GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO rls_test_user");
+
+        TenantContext.setTenantId(tenantId);
+
         helper.ensureUser("sync_mgr", "Sync Manager", "Pass123456!", UserRole.MANAGER);
+
+        // Create customer within tenant context - ensure it gets tenant_id set
+        TenantContext.setTenantId(tenantId);
         customer = helper.ensureCustomer("CUST-SYNC-1", "Sync Customer");
+        // Verify customer has tenant_id
+        assert customer.getTenantId() != null : "Customer must have tenant_id";
+        assert customer.getTenantId().equals(tenantId) : "Customer tenant_id must match test tenant";
+
         product = helper.ensureDguProduct();
         helper.ensureStandardWorkCenters();
 
@@ -45,6 +95,11 @@ class SyncConflictTest {
                 .andExpect(status().isOk())
                 .andReturn();
         managerToken = objectMapper.readTree(res.getResponse().getContentAsString()).get("access_token").asText();
+    }
+
+    @AfterEach
+    void tearDown() {
+        TenantContext.clear();
     }
 
     @Test

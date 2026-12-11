@@ -427,6 +427,17 @@ export const featuresApi = {
   getEnabledMap: () => api.get<Record<string, boolean>>('/api/v1/features/enabled'),
 };
 
+export interface TenantLanguageResponse {
+  language: 'en' | 'ar';
+  direction: 'ltr' | 'rtl';
+}
+
+export const languageApi = {
+  get: () => api.get<TenantLanguageResponse>('/api/v1/tenants/language'),
+  set: (language: 'en' | 'ar') =>
+    api.post<TenantLanguageResponse>('/api/v1/tenants/language', { language }),
+};
+
 export const platformApi = {
   getDashboard: () => api.get<PlatformDashboard>('/api/v1/platform/dashboard'),
   listCompanies: () => api.get<CompanySummary[]>('/api/v1/platform/companies'),
@@ -659,6 +670,8 @@ export const companyAdminApi = {
   listUsers: () => api.get<Array<{ id: string; tenant_id: string; username: string; full_name: string; role: string; active: boolean; created_at: string }>>('/api/v1/company/users'),
   createUser: (data: { username: string; full_name: string; password: string; role: string; custom_permissions?: string[] }) =>
     api.post('/api/v1/company/users', data),
+  updateUser: (userId: string, data: { full_name?: string; role?: string; active?: boolean; custom_permissions?: string[] }) =>
+    api.patch<{ id: string; active: boolean }>(`/api/v1/company/users/${userId}`, data),
   listRoles: () => api.get<Array<{ id: string; name: string; description?: string; permissions: string[] }>>('/api/v1/company/roles'),
   createRole: (data: { name: string; description?: string; permissions: string[] }) =>
     api.post('/api/v1/company/roles', data),

@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { createPortal } from 'react-dom';
-import { Search, Home, FileText, Layers, Scan, ShieldCheck, PackageCheck, CheckCircle2, Package, BarChart3, Settings, Plus, RefreshCw, Printer, QrCode } from 'lucide-react';
+import { Search, Home, FileText, Scan, ShieldCheck, PackageCheck, CheckCircle2, Package, BarChart3, Settings, Plus, RefreshCw, Printer, QrCode } from 'lucide-react';
 
 export interface CommandItem {
   id: string;
@@ -100,7 +100,7 @@ export function CommandPalette({ isOpen, onClose, items, placeholder = 'Type a c
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[var(--z-toast)] flex items-start justify-center pt-16 px-4"
+      className="fixed inset-0 z-[var(--z-toast)] flex items-start justify-center pt-16 px-4 min-h-[var(--touch-target-min)] min-w-[var(--touch-target-min)]"
       role="dialog"
       aria-modal="true"
       aria-label={title}
@@ -113,14 +113,14 @@ export function CommandPalette({ isOpen, onClose, items, placeholder = 'Type a c
       <div className="relative w-full max-w-2xl bg-[var(--color-bg-surface)] rounded-xl shadow-xl border border-[var(--color-border-default)] overflow-hidden animate-in">
         <div className="p-4 border-b border-[var(--color-border-subtle)]">
           <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-[var(--color-text-muted)]" aria-hidden="true" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-icon-md h-icon-md text-[var(--color-text-muted)]" aria-hidden="true" />
             <input
               ref={inputRef}
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={placeholder}
-              className="w-full pl-10 pr-10 py-3 text-lg bg-[var(--color-bg-primary)] border border-[var(--color-border-default)] rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--color-brand-primary)] focus:border-[var(--color-brand-primary)]"
+              className="w-full w-search pl-10 pr-10 h-input text-lg bg-[var(--color-bg-primary)] border border-[var(--color-border-default)] rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--color-brand-primary)] focus:border-[var(--color-brand-primary)]"
               aria-label="Search commands"
               autoComplete="off"
               spellCheck={false}
@@ -139,7 +139,7 @@ export function CommandPalette({ isOpen, onClose, items, placeholder = 'Type a c
         >
           {filteredItems.length === 0 ? (
             <div className="p-8 text-center text-[var(--color-text-muted)]">
-              <Search className="w-8 h-8 mx-auto mb-2 opacity-50" aria-hidden="true" />
+              <Search className="w-icon-xl h-icon-xl mx-auto mb-2 opacity-50" aria-hidden="true" />
               <p>No commands found for "{query}"</p>
             </div>
           ) : (
@@ -221,7 +221,7 @@ export function createAppCommands(navigate: (path: string) => void, additionalCo
       label: 'Dashboard',
       description: 'View production overview and KPIs',
       shortcut: '⌘1',
-      icon: <Home className="w-5 h-5" />,
+      icon: <Home className="w-icon-sm h-icon-sm" />,
       category: 'Navigation',
       keywords: ['home', 'overview', 'kpi'],
       action: () => navigate('/dashboard'),
@@ -231,7 +231,7 @@ export function createAppCommands(navigate: (path: string) => void, additionalCo
       label: 'Production Orders',
       description: 'Manage production orders and job cards',
       shortcut: '⌘2',
-      icon: <FileText className="w-5 h-5" />,
+      icon: <FileText className="w-icon-sm h-icon-sm" />,
       category: 'Navigation',
       keywords: ['orders', 'mo', 'production'],
       action: () => navigate('/orders'),
@@ -241,27 +241,17 @@ export function createAppCommands(navigate: (path: string) => void, additionalCo
       label: 'Job Cards & QR',
       description: 'View and manage job card travelers',
       shortcut: '⌘3',
-      icon: <QrCode className="w-5 h-5" />,
+      icon: <QrCode className="w-icon-sm h-icon-sm" />,
       category: 'Navigation',
       keywords: ['job cards', 'qr', 'traveler'],
       action: () => navigate('/job-cards'),
-    },
-    {
-      id: 'nav-workflow',
-      label: 'Production Workflow',
-      description: 'Step-by-step manufacturing workflow',
-      shortcut: '⌘4',
-      icon: <Layers className="w-5 h-5" />,
-      category: 'Navigation',
-      keywords: ['workflow', 'steps', 'manufacturing', 'mes'],
-      action: () => navigate('/workflow'),
     },
     {
       id: 'nav-scan',
       label: 'Work Center Scan',
       description: 'Scan QR codes at work stations',
       shortcut: '⌘5',
-      icon: <Scan className="w-5 h-5" />,
+      icon: <Scan className="w-icon-sm h-icon-sm" />,
       category: 'Navigation',
       keywords: ['scan', 'station', 'qr code', 'start', 'close'],
       action: () => navigate('/scan'),
@@ -270,7 +260,7 @@ export function createAppCommands(navigate: (path: string) => void, additionalCo
       id: 'nav-qc',
       label: 'Quality Control',
       description: 'Inspect and approve/rework units',
-      icon: <ShieldCheck className="w-5 h-5" />,
+      icon: <ShieldCheck className="w-icon-sm h-icon-sm" />,
       category: 'Navigation',
       keywords: ['qc', 'quality', 'inspection', 'approve', 'rework'],
       action: () => navigate('/qc'),
@@ -279,7 +269,7 @@ export function createAppCommands(navigate: (path: string) => void, additionalCo
       id: 'nav-packing',
       label: 'Packing & Dispatch',
       description: 'Pack finished units for dispatch',
-      icon: <PackageCheck className="w-5 h-5" />,
+      icon: <PackageCheck className="w-icon-sm h-icon-sm" />,
       category: 'Navigation',
       keywords: ['packing', 'dispatch', 'rack', 'shipping'],
       action: () => navigate('/packing'),
@@ -288,7 +278,7 @@ export function createAppCommands(navigate: (path: string) => void, additionalCo
       id: 'nav-audit',
       label: 'Audit Trail',
       description: 'View completed job cards and audit logs',
-      icon: <CheckCircle2 className="w-5 h-5" />,
+      icon: <CheckCircle2 className="w-icon-sm h-icon-sm" />,
       category: 'Navigation',
       keywords: ['audit', 'completed', 'trail', 'history'],
       action: () => navigate('/audit'),
@@ -297,7 +287,7 @@ export function createAppCommands(navigate: (path: string) => void, additionalCo
       id: 'nav-inventory',
       label: 'Inventory',
       description: 'Manage inventory and stock levels',
-      icon: <Package className="w-5 h-5" />,
+      icon: <Package className="w-icon-sm h-icon-sm" />,
       category: 'Navigation',
       keywords: ['inventory', 'stock', 'warehouse', 'materials'],
       action: () => navigate('/inventory'),
@@ -306,7 +296,7 @@ export function createAppCommands(navigate: (path: string) => void, additionalCo
       id: 'nav-reports',
       label: 'Reports & Analytics',
       description: 'View production reports and analytics',
-      icon: <BarChart3 className="w-5 h-5" />,
+      icon: <BarChart3 className="w-icon-sm h-icon-sm" />,
       category: 'Navigation',
       keywords: ['reports', 'analytics', 'kpi', 'production summary'],
       action: () => navigate('/reports'),
@@ -315,7 +305,7 @@ export function createAppCommands(navigate: (path: string) => void, additionalCo
       id: 'nav-settings',
       label: 'Settings',
       description: 'System settings and configuration',
-      icon: <Settings className="w-5 h-5" />,
+      icon: <Settings className="w-icon-sm h-icon-sm" />,
       category: 'Navigation',
       keywords: ['settings', 'configuration', 'preferences'],
       action: () => navigate('/settings'),
@@ -328,7 +318,7 @@ export function createAppCommands(navigate: (path: string) => void, additionalCo
       label: 'Create New Order',
       description: 'Create a new production order',
       shortcut: '⌘N',
-      icon: <Plus className="w-5 h-5" />,
+      icon: <Plus className="w-icon-sm h-icon-sm" />,
       category: 'Actions',
       keywords: ['new', 'create', 'order', 'mo'],
       action: () => navigate('/orders?new=true'),
@@ -338,7 +328,7 @@ export function createAppCommands(navigate: (path: string) => void, additionalCo
       label: 'Refresh Data',
       description: 'Refresh current page data',
       shortcut: '⌘R',
-      icon: <RefreshCw className="w-5 h-5" />,
+      icon: <RefreshCw className="w-icon-sm h-icon-sm" />,
       category: 'Actions',
       keywords: ['refresh', 'reload', 'update'],
       action: () => window.location.reload(),
@@ -348,7 +338,7 @@ export function createAppCommands(navigate: (path: string) => void, additionalCo
       label: 'Print Current Page',
       description: 'Print the current view',
       shortcut: '⌘P',
-      icon: <Printer className="w-5 h-5" />,
+      icon: <Printer className="w-icon-sm h-icon-sm" />,
       category: 'Actions',
       keywords: ['print', 'pdf'],
       action: () => window.print(),

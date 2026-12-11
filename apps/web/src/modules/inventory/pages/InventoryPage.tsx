@@ -142,11 +142,11 @@ export function InventoryPage({ defaultTab = 'overview' }: { defaultTab?: Invent
     const reorderNeeded = availability.filter((item) => item.reorder_needed).length;
     const lowStock = availability.filter((item) => item.low_stock && !item.reorder_needed).length;
     const healthy = availability.length - lowStock - reorderNeeded;
-    
+
     return [
-      { name: 'Healthy', value: healthy, color: '#10b981' },
-      { name: 'Low Stock', value: lowStock, color: '#f59e0b' },
-      { name: 'Reorder Needed', value: reorderNeeded, color: '#ef4444' },
+      { name: 'Healthy', value: healthy, color: 'var(--color-status-success-icon)' },
+      { name: 'Low Stock', value: lowStock, color: 'var(--color-status-warning-icon)' },
+      { name: 'Reorder Needed', value: reorderNeeded, color: 'var(--color-status-danger-icon)' },
     ];
   }, [availability]);
 
@@ -169,14 +169,14 @@ export function InventoryPage({ defaultTab = 'overview' }: { defaultTab?: Invent
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-2 border-b border-[var(--color-border-subtle)]">
+    <div className="space-y-[var(--space-6)]">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-[var(--space-4)] pb-[var(--space-4)] border-b border-[var(--color-border-subtle)]">
         <div>
-          <h1 className="text-display-md text-[var(--color-text-primary)] flex items-center gap-2.5">
+          <h1 className="text-display-md text-[var(--color-text-primary)] flex items-center gap-[var(--space-2)]">
             <Warehouse className="w-7 h-7 text-[var(--color-brand-primary)]" aria-hidden="true" />
-            Inventory & Warehouse
+            Inventory &amp; Warehouse
           </h1>
-          <div className="flex flex-wrap gap-2 mt-3">
+          <div className="flex flex-wrap gap-[var(--space-2)] mt-[var(--space-3)]">
             {(
               [
                 { id: 'overview', label: 'All Inventory', icon: Package },
@@ -190,7 +190,7 @@ export function InventoryPage({ defaultTab = 'overview' }: { defaultTab?: Invent
                 type="button"
                 size="sm"
                 variant={activeTab === t.id ? 'primary' : 'outline'}
-                leftIcon={<t.icon className="w-3.5 h-3.5" />}
+                leftIcon={<t.icon className="w-icon-sm h-icon-sm" />}
                 onClick={() => switchTab(t.id)}
               >
                 {t.label}
@@ -202,7 +202,7 @@ export function InventoryPage({ defaultTab = 'overview' }: { defaultTab?: Invent
           type="button"
           variant="secondary"
           size="sm"
-          leftIcon={<RefreshCw className="w-3.5 h-3.5" />}
+          leftIcon={<RefreshCw className="w-icon-sm h-icon-sm" />}
           onClick={() => {
             void refetchStock();
             void refetchSummary();
@@ -216,10 +216,10 @@ export function InventoryPage({ defaultTab = 'overview' }: { defaultTab?: Invent
         <>
           {/* Inventory Overview Charts */}
           {activeTab === 'overview' && (
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-[var(--space-6)]">
               {/* Stock Status Distribution */}
               <div className="card">
-                <h2 className="text-heading-sm text-[var(--color-text-primary)] mb-4 flex items-center gap-2">
+                <h2 className="text-heading-sm text-[var(--color-text-primary)] mb-[var(--space-4)] flex items-center gap-[var(--space-2)]">
                   <BarChart3 className="w-4 h-4 text-[var(--color-brand-primary)]" />
                   Stock Status Distribution
                 </h2>
@@ -256,7 +256,7 @@ export function InventoryPage({ defaultTab = 'overview' }: { defaultTab?: Invent
                         contentStyle={{
                           backgroundColor: 'var(--color-bg-surface)',
                           border: '1px solid var(--color-border-subtle)',
-                          borderRadius: '8px',
+                          borderRadius: 'var(--radius-md)',
                         }}
                       />
                     </RechartsPieChart>
@@ -266,7 +266,7 @@ export function InventoryPage({ defaultTab = 'overview' }: { defaultTab?: Invent
 
               {/* Top Materials by Stock */}
               <div className="card">
-                <h2 className="text-heading-sm text-[var(--color-text-primary)] mb-4 flex items-center gap-2">
+                <h2 className="text-heading-sm text-[var(--color-text-primary)] mb-[var(--space-4)] flex items-center gap-[var(--space-2)]">
                   <TrendingUp className="w-4 h-4 text-[var(--color-brand-primary)]" />
                   Top Materials by Stock Level
                 </h2>
@@ -292,13 +292,13 @@ export function InventoryPage({ defaultTab = 'overview' }: { defaultTab?: Invent
                         contentStyle={{
                           backgroundColor: 'var(--color-bg-surface)',
                           border: '1px solid var(--color-border-subtle)',
-                          borderRadius: '8px',
+                          borderRadius: 'var(--radius-md)',
                         }}
                       />
                       <Legend />
-                      <Bar dataKey="onHand" name="On Hand" fill="#3b82f6" />
-                      <Bar dataKey="available" name="Available" fill="#10b981" />
-                      <Bar dataKey="reserved" name="Reserved" fill="#f59e0b" />
+                      <Bar dataKey="onHand" name="On Hand" fill="var(--color-brand-primary)" />
+                      <Bar dataKey="available" name="Available" fill="var(--color-status-success-icon)" />
+                      <Bar dataKey="reserved" name="Reserved" fill="var(--color-status-warning-icon)" />
                     </BarChart>
                   </ResponsiveContainer>
                 )}
@@ -307,10 +307,10 @@ export function InventoryPage({ defaultTab = 'overview' }: { defaultTab?: Invent
           )}
 
           {/* Stock Table */}
-          <div className="card space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="card space-y-[var(--space-4)]">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--space-3)]">
               <h2 className="text-heading-sm text-[var(--color-text-primary)]">
-                {activeTab === 'glass-stock' ? 'Glass Sheets & Float Stock' : 'Warehouse Stock Overview'} ({filteredStock.length})
+                {activeTab === 'glass-stock' ? 'Glass Sheets &amp; Float Stock' : 'Warehouse Stock Overview'} ({filteredStock.length})
               </h2>
               <div className="relative w-full sm:w-72">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)] w-4 h-4" aria-hidden="true" />
@@ -327,7 +327,7 @@ export function InventoryPage({ defaultTab = 'overview' }: { defaultTab?: Invent
             {stockLoading ? (
               <TableSkeleton rows={5} columns={6} />
             ) : stockError ? (
-              <p role="alert" className="py-10 text-center text-[var(--color-status-danger-text)]">
+              <p role="alert" className="py-[var(--space-10)] text-center text-[var(--color-status-danger-text)]">
                 Could not load inventory. Try refreshing.
               </p>
             ) : (
@@ -347,7 +347,7 @@ export function InventoryPage({ defaultTab = 'overview' }: { defaultTab?: Invent
                   <tbody className="divide-y divide-[var(--color-border-subtle)]">
                     {filteredStock.length === 0 ? (
                       <tr>
-                        <td colSpan={7} className="py-10 text-center text-[var(--color-text-muted)]">
+                        <td colSpan={7} className="py-[var(--space-10)] text-center text-[var(--color-text-muted)]">
                           No stock items found
                         </td>
                       </tr>
@@ -367,7 +367,7 @@ export function InventoryPage({ defaultTab = 'overview' }: { defaultTab?: Invent
                               type="button"
                               size="sm"
                               variant="secondary"
-                              leftIcon={<ArrowLeftRight className="w-3.5 h-3.5" />}
+                              leftIcon={<ArrowLeftRight className="w-icon-sm h-icon-sm" />}
                               onClick={() => {
                                 setAdjustTarget(item);
                                 setMoveQty('1');
@@ -389,7 +389,7 @@ export function InventoryPage({ defaultTab = 'overview' }: { defaultTab?: Invent
       )}
 
       {activeTab === 'finished-goods' && (
-        <div className="card space-y-4">
+        <div className="card space-y-[var(--space-4)]">
           <h2 className="text-heading-sm text-[var(--color-text-primary)]">
             Finished Goods Ready for Dispatch ({finishedOrders.length})
           </h2>
@@ -411,7 +411,7 @@ export function InventoryPage({ defaultTab = 'overview' }: { defaultTab?: Invent
                 <tbody className="divide-y divide-[var(--color-border-subtle)]">
                   {finishedOrders.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="py-10 text-center text-[var(--color-text-muted)]">
+                      <td colSpan={6} className="py-[var(--space-10)] text-center text-[var(--color-text-muted)]">
                         No completed finished goods yet
                       </td>
                     </tr>
@@ -435,9 +435,9 @@ export function InventoryPage({ defaultTab = 'overview' }: { defaultTab?: Invent
       )}
 
       {activeTab === 'racks' && (
-        <div className="card space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <h2 className="text-heading-sm text-[var(--color-text-primary)]">A-Frame & Dispatch Rack Allocations</h2>
+        <div className="card space-y-[var(--space-4)]">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--space-3)]">
+            <h2 className="text-heading-sm text-[var(--color-text-primary)]">A-Frame &amp; Dispatch Rack Allocations</h2>
             <select
               value={effectiveRackJobCard}
               onChange={(e) => setSelectedRackJobCard(e.target.value)}
@@ -458,7 +458,7 @@ export function InventoryPage({ defaultTab = 'overview' }: { defaultTab?: Invent
               No packing batches recorded on racks for this job card yet.
             </p>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-[var(--space-4)]">
               {rackSummary.map((rack) => (
                 <div key={rack.rack_no} className="p-4 rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-primary)] space-y-1">
                   <div className="flex items-center justify-between">
@@ -480,7 +480,7 @@ export function InventoryPage({ defaultTab = 'overview' }: { defaultTab?: Invent
         title="Stock Movement / Adjustment"
         description={adjustTarget ? `${adjustTarget.material_code} · ${adjustTarget.material_name}` : undefined}
         footer={
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-[var(--space-2)]">
             <Button type="button" variant="secondary" onClick={() => setAdjustTarget(null)}>Cancel</Button>
             <Button type="button" variant="primary" loading={movementMutation.isPending} onClick={() => movementMutation.mutate()}>
               Save Movement
@@ -488,8 +488,8 @@ export function InventoryPage({ defaultTab = 'overview' }: { defaultTab?: Invent
           </div>
         }
       >
-        <div className="space-y-4">
-          <div className="grid grid-cols-2 gap-4">
+        <div className="space-y-[var(--space-4)]">
+          <div className="grid grid-cols-2 gap-[var(--space-4)]">
             <div>
               <label htmlFor="inv-move-type" className="label">Movement Type</label>
               <select id="inv-move-type" className="input" value={moveType} onChange={(e) => setMoveType(e.target.value as typeof moveType)}>

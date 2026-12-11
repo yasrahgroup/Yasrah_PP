@@ -1,10 +1,19 @@
 package com.project.modules.crm.application.service;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.project.modules.crm.api.OpportunitySalesOrderPort;
+import com.project.modules.crm.api.OpportunitySalesOrderPort.CreatedSalesOrder;
 import com.project.modules.crm.application.dto.CrmDtos.*;
 import com.project.modules.crm.domain.model.*;
 import com.project.modules.crm.infrastructure.repository.*;
+import com.project.modules.platformsettings.domain.exception.BusinessRuleException;
+import com.project.modules.platformsettings.domain.exception.ConflictException;
 import com.project.modules.platformsettings.domain.exception.ResourceNotFoundException;
+import com.project.modules.reporting.api.OutboxPublisher;
 import com.project.modules.tenancy.api.TenantContext;
+import org.slf4j.MDC;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
@@ -12,7 +21,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @Service
@@ -25,6 +36,11 @@ public class CrmService {
     private final CrmFollowUpRepository followUpRepo;
     private final CrmCommunicationRepository commRepo;
     private final CrmDocumentRepository docRepo;
+    private final CrmOpportunityRepository opportunityRepo;
+    private final OpportunitySalesOrderPort salesOrderPort;
+    private final OutboxPublisher outboxPublisher;
+    private final ObjectMapper objectMapper;
+    private final com.project.modules.subscriptionmanagement.api.EntitlementPort entitlementPort;
 
     public CrmService(
             CustomerRepository customerRepo,
@@ -33,7 +49,76 @@ public class CrmService {
             CrmEnquiryRepository enquiryRepo,
             CrmFollowUpRepository followUpRepo,
             CrmCommunicationRepository commRepo,
-            CrmDocumentRepository docRepo
+            CrmDocumentRepository docRepo,
+            CrmOpportunityRepository opportunityRepo
+    ) {
+        this(customerRepo, contactRepo, leadRepo, enquiryRepo, followUpRepo, commRepo, docRepo, opportunityRepo,
+                null, null, new ObjectMapper(), null);
+    }
+
+    @Autowired
+    public CrmService(
+            CustomerRepository customerRepo,
+            CustomerContactRepository contactRepo,
+            CrmLeadRepository leadRepo,
+            CrmEnquiryRepository enquiryRepo,
+            CrmFollowUpRepository followUpRepo,
+            CrmCommunicationRepository commRepo,
+            CrmDocumentRepository docRepo,
+            CrmOpportunityRepository opportunityRepo,
+            ObjectProvider<OpportunitySalesOrderPort> salesOrderPortProvider,
+            ObjectProvider<OutboxPublisher> outboxPublisherProvider,
+            ObjectProvider<ObjectMapper> objectMapperProvider,
+            ObjectProvider<com.project.modules.subscriptionmanagement.api.EntitlementPort> entitlementPortProvider
+    ) {
+        this(
+                customerRepo,
+                contactRepo,
+                leadRepo,
+                enquiryRepo,
+                followUpRepo,
+                commRepo,
+                docRepo,
+                opportunityRepo,
+                salesOrderPortProvider != null ? salesOrderPortProvider.getIfAvailable() : null,
+                outboxPublisherProvider != null ? outboxPublisherProvider.getIfAvailable() : null,
+                objectMapperProvider != null && objectMapperProvider.getIfAvailable() != null
+                        ? objectMapperProvider.getIfAvailable()
+                        : new ObjectMapper(),
+                entitlementPortProvider != null ? entitlementPortProvider.getIfAvailable() : null
+        );
+    }
+
+    public CrmService(
+            CustomerRepository customerRepo,
+            CustomerContactRepository contactRepo,
+            CrmLeadRepository leadRepo,
+            CrmEnquiryRepository enquiryRepo,
+            CrmFollowUpRepository followUpRepo,
+            CrmCommunicationRepository commRepo,
+            CrmDocumentRepository docRepo,
+            CrmOpportunityRepository opportunityRepo,
+            OpportunitySalesOrderPort salesOrderPort,
+            OutboxPublisher outboxPublisher,
+            ObjectMapper objectMapper
+    ) {
+        this(customerRepo, contactRepo, leadRepo, enquiryRepo, followUpRepo, commRepo, docRepo, opportunityRepo,
+                salesOrderPort, outboxPublisher, objectMapper, null);
+    }
+
+    public CrmService(
+            CustomerRepository customerRepo,
+            CustomerContactRepository contactRepo,
+            CrmLeadRepository leadRepo,
+            CrmEnquiryRepository enquiryRepo,
+            CrmFollowUpRepository followUpRepo,
+            CrmCommunicationRepository commRepo,
+            CrmDocumentRepository docRepo,
+            CrmOpportunityRepository opportunityRepo,
+            OpportunitySalesOrderPort salesOrderPort,
+            OutboxPublisher outboxPublisher,
+            ObjectMapper objectMapper,
+            com.project.modules.subscriptionmanagement.api.EntitlementPort entitlementPort
     ) {
         this.customerRepo = customerRepo;
         this.contactRepo = contactRepo;
@@ -42,6 +127,17 @@ public class CrmService {
         this.followUpRepo = followUpRepo;
         this.commRepo = commRepo;
         this.docRepo = docRepo;
+        this.opportunityRepo = opportunityRepo;
+        this.salesOrderPort = salesOrderPort;
+        this.outboxPublisher = outboxPublisher;
+        this.objectMapper = objectMapper != null ? objectMapper : new ObjectMapper();
+        this.entitlementPort = entitlementPort;
+    }
+
+    private void consumeQuota(UUID tenantId, String quotaCode, String idempotencyKey, String resourceType) {
+        if (entitlementPort != null) {
+            entitlementPort.consumeQuota(tenantId, quotaCode, idempotencyKey, resourceType);
+        }
     }
 
     private String currentActor() {
@@ -98,16 +194,16 @@ public class CrmService {
                 .orElseThrow(() -> new ResourceNotFoundException("Customer not found"));
         return new CustomerHistoryResponse(
                 toProfile(c),
-                contactRepo.findByTenantIdAndCustomerIdOrderByPrimaryDescFullNameAsc(tenantId, customerId),
-                enquiryRepo.findByTenantIdAndCustomerIdOrderByCreatedAtDesc(tenantId, customerId),
-                followUpRepo.findByTenantIdAndCustomerIdOrderByScheduledAtDesc(tenantId, customerId),
-                commRepo.findByTenantIdAndCustomerIdOrderByLoggedAtDesc(tenantId, customerId),
-                docRepo.findByTenantIdAndCustomerIdOrderByUploadedAtDesc(tenantId, customerId)
+                contactRepo.findByTenantIdAndCustomerIdOrderByPrimaryDescFullNameAsc(tenantId, customerId).stream().map(this::toContactResponse).toList(),
+                enquiryRepo.findByTenantIdAndCustomerIdOrderByCreatedAtDesc(tenantId, customerId).stream().map(this::toEnquiryResponse).toList(),
+                followUpRepo.findByTenantIdAndCustomerIdOrderByScheduledAtDesc(tenantId, customerId).stream().map(this::toFollowUpResponse).toList(),
+                commRepo.findByTenantIdAndCustomerIdOrderByLoggedAtDesc(tenantId, customerId).stream().map(this::toCommunicationResponse).toList(),
+                docRepo.findByTenantIdAndCustomerIdOrderByUploadedAtDesc(tenantId, customerId).stream().map(this::toDocumentResponse).toList()
         );
     }
 
     @Transactional
-    public CustomerContactEntity addContact(UUID customerId, ContactCreateRequest req) {
+    public ContactResponse addContact(UUID customerId, ContactCreateRequest req) {
         UUID tenantId = TenantContext.currentOrDefault();
         customerRepo.findByIdAndTenantId(customerId, tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Customer not found"));
@@ -119,7 +215,7 @@ public class CrmService {
         contact.setEmail(req.email());
         contact.setPhone(req.phone());
         contact.setPrimary(req.primary());
-        return contactRepo.save(contact);
+        return toContactResponse(contactRepo.save(contact));
     }
 
     @Transactional
@@ -130,18 +226,21 @@ public class CrmService {
         contactRepo.delete(c);
     }
 
-    public List<CrmLeadEntity> listLeads(String status) {
+    public List<LeadResponse> listLeads(String status) {
         UUID tenantId = TenantContext.currentOrDefault();
-        return (status != null && !status.isBlank())
+        List<CrmLeadEntity> list = (status != null && !status.isBlank())
                 ? leadRepo.findByTenantIdAndStatusOrderByCreatedAtDesc(tenantId, status)
                 : leadRepo.findByTenantIdOrderByCreatedAtDesc(tenantId);
+        return list.stream().map(this::toLeadResponse).toList();
     }
 
     @Transactional
-    public CrmLeadEntity createLead(LeadCreateRequest req) {
+    public LeadResponse createLead(LeadCreateRequest req) {
+        UUID tenantId = TenantContext.currentOrDefault();
         CrmLeadEntity lead = new CrmLeadEntity();
-        lead.setTenantId(TenantContext.currentOrDefault());
+        lead.setTenantId(tenantId);
         lead.setLeadNo(nextNo("LD"));
+        consumeQuota(tenantId, "CRM_LEADS", "crm-lead:" + lead.getLeadNo(), "CRM_LEAD");
         lead.setCompanyName(req.companyName());
         lead.setContactName(req.contactName());
         lead.setEmail(req.email());
@@ -151,16 +250,213 @@ public class CrmService {
         lead.setEstimatedValue(req.estimatedValue() != null ? req.estimatedValue() : BigDecimal.ZERO);
         lead.setAssignedTo(req.assignedTo());
         lead.setNotes(req.notes());
-        return leadRepo.save(lead);
+        return toLeadResponse(leadRepo.save(lead));
     }
 
     @Transactional
-    public CrmLeadEntity updateLeadStatus(UUID id, String status) {
+    public LeadResponse updateLeadStatus(UUID id, String status) {
         UUID tenantId = TenantContext.currentOrDefault();
         CrmLeadEntity lead = leadRepo.findByIdAndTenantId(id, tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Lead not found"));
         lead.setStatus(status);
-        return leadRepo.save(lead);
+        return toLeadResponse(leadRepo.save(lead));
+    }
+
+    private static final java.util.Set<String> OPPORTUNITY_STAGES = java.util.Set.of(
+            "QUALIFICATION", "DISCOVERY", "PROPOSAL", "NEGOTIATION", "WON", "LOST", "CANCELLED",
+            "REVISION", "APPROVED"
+    );
+
+    private void validateOpportunity(String stage, BigDecimal probability) {
+        if (!OPPORTUNITY_STAGES.contains(stage)) {
+            throw new IllegalArgumentException("Invalid opportunity stage: " + stage);
+        }
+        if (probability != null && (probability.signum() < 0 || probability.compareTo(new BigDecimal("100")) > 0)) {
+            throw new IllegalArgumentException("Opportunity probability must be between 0 and 100");
+        }
+    }
+
+    public List<OpportunityResponse> listOpportunities(String stage) {
+        UUID tenantId = TenantContext.currentOrDefault();
+        List<CrmOpportunityEntity> list = (stage != null && !stage.isBlank())
+                ? opportunityRepo.findByTenantIdAndStageOrderByCreatedAtDesc(tenantId, stage)
+                : opportunityRepo.findByTenantIdOrderByCreatedAtDesc(tenantId);
+        return list.stream().map(this::toOpportunityResponse).toList();
+    }
+
+    @Transactional
+    public OpportunityResponse createOpportunity(OpportunityCreateRequest req) {
+        String stage = req.stage() != null ? req.stage() : "QUALIFICATION";
+        validateOpportunity(stage, req.probability());
+        UUID tenantId = TenantContext.currentOrDefault();
+        if (req.customerId() == null && req.leadId() == null) {
+            throw new IllegalArgumentException("Opportunity must reference a customer or lead");
+        }
+        if (req.customerId() != null) {
+            customerRepo.findByIdAndTenantId(req.customerId(), tenantId)
+                    .filter(customer -> customer.getDeletedAt() == null)
+                    .orElseThrow(() -> new ResourceNotFoundException("Customer not found"));
+        }
+        if (req.leadId() != null) {
+            leadRepo.findByIdAndTenantId(req.leadId(), tenantId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Lead not found"));
+        }
+        CrmOpportunityEntity opportunity = new CrmOpportunityEntity();
+        opportunity.setTenantId(tenantId);
+        opportunity.setOpportunityNo(nextNo("OPP"));
+        consumeQuota(tenantId, "CRM_OPPORTUNITIES", "crm-opportunity:" + opportunity.getOpportunityNo(), "CRM_OPPORTUNITY");
+        opportunity.setCustomerId(req.customerId());
+        opportunity.setLeadId(req.leadId());
+        opportunity.setName(req.name());
+        opportunity.setStage(stage);
+        opportunity.setProbability(req.probability() != null ? req.probability() : BigDecimal.ZERO);
+        opportunity.setExpectedValue(req.expectedValue() != null ? req.expectedValue() : BigDecimal.ZERO);
+        opportunity.setExpectedCloseDate(req.expectedCloseDate());
+        opportunity.setOwnerName(req.ownerName());
+        opportunity.setProjectId(req.projectId());
+        opportunity.setNotes(req.notes());
+        return toOpportunityResponse(opportunityRepo.save(opportunity));
+    }
+
+    @Transactional
+    public OpportunityResponse updateOpportunity(UUID id, OpportunityUpdateRequest req) {
+        UUID tenantId = TenantContext.currentOrDefault();
+        validateOpportunity(req.stage(), req.probability());
+        CrmOpportunityEntity opportunity = opportunityRepo.findByIdAndTenantId(id, tenantId)
+                .orElseThrow(() -> new ResourceNotFoundException("Opportunity not found"));
+        if ("WON".equals(req.stage()) && req.lostReason() != null && !req.lostReason().isBlank()) {
+            throw new IllegalArgumentException("Won opportunities cannot have a lost reason");
+        }
+        if ("LOST".equals(req.stage()) && (req.lostReason() == null || req.lostReason().isBlank())) {
+            throw new IllegalArgumentException("Lost opportunities require a lost reason");
+        }
+        if ("REVISION".equals(req.stage()) && req.lostReason() != null && !req.lostReason().isBlank()) {
+            throw new IllegalArgumentException("Revision opportunities cannot have a lost reason");
+        }
+        if ("APPROVED".equals(req.stage()) && req.probability() != null && req.probability().compareTo(new BigDecimal("100")) < 0) {
+            throw new IllegalArgumentException("Approved opportunities must have 100% probability");
+        }
+        opportunity.setName(req.name());
+        opportunity.setStage(req.stage());
+        opportunity.setProbability(req.probability() != null ? req.probability() : BigDecimal.ZERO);
+        opportunity.setExpectedValue(req.expectedValue() != null ? req.expectedValue() : BigDecimal.ZERO);
+        opportunity.setExpectedCloseDate(req.expectedCloseDate());
+        opportunity.setOwnerName(req.ownerName());
+        opportunity.setProjectId(req.projectId());
+        opportunity.setLostReason(req.lostReason());
+        opportunity.setNotes(req.notes());
+        return toOpportunityResponse(opportunityRepo.save(opportunity));
+    }
+
+    @Transactional
+    public OpportunityResponse updateOpportunityRevision(UUID id, OpportunityRevisionRequest req) {
+        UUID tenantId = TenantContext.currentOrDefault();
+        CrmOpportunityEntity opportunity = opportunityRepo.findByIdAndTenantId(id, tenantId)
+                .orElseThrow(() -> new ResourceNotFoundException("Opportunity not found"));
+        if ("WON".equals(opportunity.getStage()) || "CANCELLED".equals(opportunity.getStage())) {
+            throw new BusinessRuleException("INVALID_OPPORTUNITY_STAGE",
+                    "Cannot update a " + opportunity.getStage() + " opportunity");
+        }
+        if ("APPROVED".equals(opportunity.getStage())) {
+            throw new BusinessRuleException("INVALID_OPPORTUNITY_STAGE",
+                    "Approved opportunities cannot be revised");
+        }
+        opportunity.setName(req.name());
+        opportunity.setStage(req.stage());
+        opportunity.setProbability(req.probability() != null ? req.probability() : BigDecimal.ZERO);
+        opportunity.setExpectedValue(req.expectedValue() != null ? req.expectedValue() : BigDecimal.ZERO);
+        opportunity.setExpectedCloseDate(req.expectedCloseDate());
+        opportunity.setOwnerName(req.ownerName());
+        opportunity.setProjectId(req.projectId());
+        opportunity.setNotes(req.notes());
+        return toOpportunityResponse(opportunityRepo.save(opportunity));
+    }
+
+    @Transactional
+    public OpportunityConversionResponse convertOpportunityToSalesOrder(UUID opportunityId, OpportunityConvertRequest req) {
+        if (salesOrderPort == null) {
+            throw new IllegalStateException("SalesOrder creation port is not available");
+        }
+        UUID tenantId = TenantContext.currentOrDefault();
+        CrmOpportunityEntity opportunity = opportunityRepo.findByIdAndTenantId(opportunityId, tenantId)
+                .orElseThrow(() -> new ResourceNotFoundException("Opportunity not found"));
+
+        if (opportunity.getConvertedSalesOrderId() != null) {
+            throw new ConflictException("Opportunity is already converted to sales order " + opportunity.getConvertedSalesOrderId());
+        }
+        if ("LOST".equalsIgnoreCase(opportunity.getStage()) || "CANCELLED".equalsIgnoreCase(opportunity.getStage())) {
+            throw new BusinessRuleException("INVALID_OPPORTUNITY_STAGE",
+                    "Cannot convert a " + opportunity.getStage() + " opportunity to a sales order");
+        }
+
+        UUID customerId = opportunity.getCustomerId();
+        if (customerId == null && opportunity.getLeadId() != null) {
+            CustomerProfileResponse convertedCustomer = convertLeadToCustomer(opportunity.getLeadId());
+            customerId = convertedCustomer.id();
+            opportunity.setCustomerId(customerId);
+        }
+        if (customerId == null) {
+            throw new BusinessRuleException("CUSTOMER_REQUIRED",
+                    "Opportunity must be linked to a customer or lead before conversion");
+        }
+
+        String notes = (req != null && req.notes() != null && !req.notes().isBlank())
+                ? req.notes()
+                : "Converted from Opportunity " + opportunity.getOpportunityNo() + " (" + opportunity.getName() + ")";
+
+        CreatedSalesOrder createdOrder = salesOrderPort.createFromOpportunity(
+                customerId,
+                opportunity.getProjectId(),
+                opportunity.getExpectedValue(),
+                req != null ? req.currencyCode() : null,
+                req != null ? req.taxPercent() : null,
+                req != null && req.deliveryDate() != null ? req.deliveryDate() : opportunity.getExpectedCloseDate(),
+                notes
+        );
+
+        opportunity.setConvertedSalesOrderId(createdOrder.id());
+        opportunity.setStage("WON");
+        opportunity.setProbability(new BigDecimal("100.00"));
+        CrmOpportunityEntity savedOpp = opportunityRepo.saveAndFlush(opportunity);
+
+        if (outboxPublisher != null) {
+            Map<String, Object> payload = new LinkedHashMap<>();
+            payload.put("opportunity_id", savedOpp.getId().toString());
+            payload.put("opportunity_no", savedOpp.getOpportunityNo());
+            payload.put("sales_order_id", createdOrder.id().toString());
+            payload.put("sales_order_no", createdOrder.salesOrderNo());
+            payload.put("customer_id", customerId.toString());
+            payload.put("total_amount", createdOrder.totalAmount());
+            try {
+                outboxPublisher.publish(
+                        UUID.randomUUID(),
+                        "crm.opportunity.converted",
+                        "CRM_OPPORTUNITY",
+                        savedOpp.getId(),
+                        MDC.get("correlationId"),
+                        objectMapper.writeValueAsString(payload)
+                );
+            } catch (Exception ex) {
+                throw new IllegalStateException("Failed to serialize crm.opportunity.converted outbox payload", ex);
+            }
+        }
+
+        return new OpportunityConversionResponse(
+                toOpportunityResponse(savedOpp),
+                new ConvertedSalesOrderSummary(
+                        createdOrder.id(),
+                        createdOrder.salesOrderNo(),
+                        createdOrder.customerId(),
+                        createdOrder.projectId(),
+                        createdOrder.status(),
+                        createdOrder.currencyCode(),
+                        createdOrder.subtotal(),
+                        createdOrder.taxAmount(),
+                        createdOrder.totalAmount(),
+                        createdOrder.deliveryDate(),
+                        createdOrder.createdAt()
+                )
+        );
     }
 
     @Transactional
@@ -177,6 +473,9 @@ public class CrmService {
         customer.setTenantId(tenantId);
         customer.setName(lead.getCompanyName());
         customer.setCode(nextNo("CUST"));
+        // Conversion creates a real customer: enforce the customer quota here.
+        // The convertedCustomerId guard above keeps retries idempotent.
+        consumeQuota(tenantId, "CRM_CUSTOMERS", "crm-customer:" + customer.getCode(), "CRM_CUSTOMER");
         customer.setClassification(lead.getClassification());
         customer.setEmail(lead.getEmail());
         customer.setPhone(lead.getPhone());
@@ -198,12 +497,13 @@ public class CrmService {
         return toProfile(savedCustomer);
     }
 
-    public List<CrmEnquiryEntity> listEnquiries() {
-        return enquiryRepo.findByTenantIdOrderByCreatedAtDesc(TenantContext.currentOrDefault());
+    public List<EnquiryResponse> listEnquiries() {
+        return enquiryRepo.findByTenantIdOrderByCreatedAtDesc(TenantContext.currentOrDefault())
+                .stream().map(this::toEnquiryResponse).toList();
     }
 
     @Transactional
-    public CrmEnquiryEntity createEnquiry(EnquiryCreateRequest req) {
+    public EnquiryResponse createEnquiry(EnquiryCreateRequest req) {
         CrmEnquiryEntity e = new CrmEnquiryEntity();
         e.setTenantId(TenantContext.currentOrDefault());
         e.setEnquiryNo(nextNo("ENQ"));
@@ -213,23 +513,24 @@ public class CrmService {
         e.setDescription(req.description());
         e.setPriority(req.priority() != null ? req.priority() : "NORMAL");
         e.setAssignedTo(req.assignedTo());
-        return enquiryRepo.save(e);
+        return toEnquiryResponse(enquiryRepo.save(e));
     }
 
     @Transactional
-    public CrmEnquiryEntity updateEnquiryStatus(UUID id, String status) {
+    public EnquiryResponse updateEnquiryStatus(UUID id, String status) {
         CrmEnquiryEntity e = enquiryRepo.findByIdAndTenantId(id, TenantContext.currentOrDefault())
                 .orElseThrow(() -> new ResourceNotFoundException("Enquiry not found"));
         e.setStatus(status);
-        return enquiryRepo.save(e);
+        return toEnquiryResponse(enquiryRepo.save(e));
     }
 
-    public List<CrmFollowUpEntity> listFollowUps() {
-        return followUpRepo.findByTenantIdOrderByScheduledAtAsc(TenantContext.currentOrDefault());
+    public List<FollowUpResponse> listFollowUps() {
+        return followUpRepo.findByTenantIdOrderByScheduledAtAsc(TenantContext.currentOrDefault())
+                .stream().map(this::toFollowUpResponse).toList();
     }
 
     @Transactional
-    public CrmFollowUpEntity createFollowUp(FollowUpCreateRequest req) {
+    public FollowUpResponse createFollowUp(FollowUpCreateRequest req) {
         CrmFollowUpEntity f = new CrmFollowUpEntity();
         f.setTenantId(TenantContext.currentOrDefault());
         f.setCustomerId(req.customerId());
@@ -239,28 +540,29 @@ public class CrmService {
         f.setScheduledAt(req.scheduledAt());
         f.setNotes(req.notes());
         f.setCreatedBy(currentActor());
-        return followUpRepo.save(f);
+        return toFollowUpResponse(followUpRepo.save(f));
     }
 
     @Transactional
-    public CrmFollowUpEntity completeFollowUp(UUID id, String outcome) {
+    public FollowUpResponse completeFollowUp(UUID id, String outcome) {
         CrmFollowUpEntity f = followUpRepo.findByIdAndTenantId(id, TenantContext.currentOrDefault())
                 .orElseThrow(() -> new ResourceNotFoundException("Follow-up not found"));
         f.setStatus("COMPLETED");
         f.setCompletedAt(Instant.now());
         f.setOutcome(outcome);
-        return followUpRepo.save(f);
+        return toFollowUpResponse(followUpRepo.save(f));
     }
 
-    public List<CrmCommunicationEntity> listCommunications(UUID customerId) {
+    public List<CommunicationResponse> listCommunications(UUID customerId) {
         UUID tenantId = TenantContext.currentOrDefault();
-        return customerId != null
+        List<CrmCommunicationEntity> list = customerId != null
                 ? commRepo.findByTenantIdAndCustomerIdOrderByLoggedAtDesc(tenantId, customerId)
                 : commRepo.findByTenantIdOrderByLoggedAtDesc(tenantId);
+        return list.stream().map(this::toCommunicationResponse).toList();
     }
 
     @Transactional
-    public CrmCommunicationEntity logCommunication(CommunicationCreateRequest req) {
+    public CommunicationResponse logCommunication(CommunicationCreateRequest req) {
         CrmCommunicationEntity c = new CrmCommunicationEntity();
         c.setTenantId(TenantContext.currentOrDefault());
         c.setCustomerId(req.customerId());
@@ -270,11 +572,11 @@ public class CrmService {
         c.setSubject(req.subject());
         c.setSummary(req.summary());
         c.setLoggedBy(currentActor());
-        return commRepo.save(c);
+        return toCommunicationResponse(commRepo.save(c));
     }
 
     @Transactional
-    public CrmDocumentEntity addDocument(UUID customerId, DocumentCreateRequest req) {
+    public CrmDocumentResponse addDocument(UUID customerId, DocumentCreateRequest req) {
         CrmDocumentEntity doc = new CrmDocumentEntity();
         doc.setTenantId(TenantContext.currentOrDefault());
         doc.setCustomerId(customerId);
@@ -282,7 +584,7 @@ public class CrmService {
         doc.setTitle(req.title());
         doc.setFileUrl(req.fileUrl());
         doc.setUploadedBy(currentActor());
-        return docRepo.save(doc);
+        return toDocumentResponse(docRepo.save(doc));
     }
 
     @Transactional
@@ -290,5 +592,46 @@ public class CrmService {
         CrmDocumentEntity doc = docRepo.findByIdAndTenantId(docId, TenantContext.currentOrDefault())
                 .orElseThrow(() -> new ResourceNotFoundException("Document not found"));
         docRepo.delete(doc);
+    }
+
+    private ContactResponse toContactResponse(CustomerContactEntity e) {
+        return new ContactResponse(e.getId(), e.getTenantId(), e.getCustomerId(), e.getFullName(),
+                e.getDesignation(), e.getEmail(), e.getPhone(), e.isPrimary(), e.getCreatedAt());
+    }
+
+    private LeadResponse toLeadResponse(CrmLeadEntity e) {
+        return new LeadResponse(e.getId(), e.getTenantId(), e.getLeadNo(), e.getCompanyName(),
+                e.getContactName(), e.getEmail(), e.getPhone(), e.getSource(), e.getClassification(),
+                e.getStatus(), e.getEstimatedValue(), e.getAssignedTo(), e.getConvertedCustomerId(),
+                e.getNotes(), e.getCreatedAt(), e.getUpdatedAt());
+    }
+
+    private OpportunityResponse toOpportunityResponse(CrmOpportunityEntity e) {
+        return new OpportunityResponse(e.getId(), e.getTenantId(), e.getOpportunityNo(), e.getCustomerId(),
+                e.getLeadId(), e.getName(), e.getStage(), e.getProbability(), e.getExpectedValue(),
+                e.getExpectedCloseDate(), e.getOwnerName(), e.getProjectId(), e.getConvertedSalesOrderId(),
+                e.getLostReason(), e.getNotes(), e.getCreatedAt(), e.getUpdatedAt());
+    }
+
+    private EnquiryResponse toEnquiryResponse(CrmEnquiryEntity e) {
+        return new EnquiryResponse(e.getId(), e.getTenantId(), e.getEnquiryNo(), e.getCustomerId(),
+                e.getLeadId(), e.getSubject(), e.getDescription(), e.getPriority(), e.getStatus(),
+                e.getAssignedTo(), e.getCreatedAt(), e.getUpdatedAt());
+    }
+
+    private FollowUpResponse toFollowUpResponse(CrmFollowUpEntity e) {
+        return new FollowUpResponse(e.getId(), e.getTenantId(), e.getCustomerId(), e.getLeadId(),
+                e.getEnquiryId(), e.getFollowUpType(), e.getScheduledAt(), e.getCompletedAt(),
+                e.getStatus(), e.getOutcome(), e.getNotes(), e.getCreatedBy(), e.getCreatedAt());
+    }
+
+    private CommunicationResponse toCommunicationResponse(CrmCommunicationEntity e) {
+        return new CommunicationResponse(e.getId(), e.getTenantId(), e.getCustomerId(), e.getLeadId(),
+                e.getChannel(), e.getDirection(), e.getSubject(), e.getSummary(), e.getLoggedBy(), e.getLoggedAt());
+    }
+
+    private CrmDocumentResponse toDocumentResponse(CrmDocumentEntity e) {
+        return new CrmDocumentResponse(e.getId(), e.getTenantId(), e.getCustomerId(), e.getDocumentType(),
+                e.getTitle(), e.getFileUrl(), e.getUploadedBy(), e.getUploadedAt());
     }
 }

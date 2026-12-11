@@ -8,6 +8,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.MDC;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.lang.NonNull;
@@ -23,6 +24,8 @@ import java.util.UUID;
  * 1. From X-Tenant-Id header if provided.
  * 2. From incoming request Host / X-Forwarded-Host (custom domain or slug matching) to support multi-tenant URL deployment.
  * 3. Defaulting to the primary tenant for backward compatibility.
+ *
+ * PostgreSQL session variables are enforced on each connection checkout by {@link TenantAwareDataSourceProxy}.
  */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE + 2)
@@ -35,6 +38,7 @@ public class TenantFilter extends OncePerRequestFilter {
         this(null);
     }
 
+    @Autowired
     public TenantFilter(TenantRepository tenantRepository) {
         this.tenantRepository = tenantRepository;
     }
@@ -87,6 +91,7 @@ public class TenantFilter extends OncePerRequestFilter {
         TenantContext.setTenantId(tenantId);
         MDC.put("tenantId", tenantId.toString());
         response.setHeader(TENANT_HEADER, tenantId.toString());
+
         try {
             filterChain.doFilter(request, response);
         } finally {

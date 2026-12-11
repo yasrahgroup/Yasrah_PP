@@ -23,7 +23,7 @@ function readXmlSafe(filePath) {
 
 function parseJUnit(xml) {
   if (!xml) return { total: 0, passed: 0, failed: 0, skipped: 0, duration: 0, testSuites: [] };
-  const testSuiteMatches = xml.match(/<testsuite[^>]*>/g) || [];
+  const testSuiteMatches = xml.match(/<testsuite(?:\s[^>]*)?>/g) || [];
   let total = 0, passed = 0, failed = 0, skipped = 0, duration = 0;
   const testSuites = [];
 
@@ -65,17 +65,15 @@ function generateReport() {
   markdown += `**Report Date:** ${new Date().toISOString().split('T')[0]}\n`;
   markdown += `**Generated:** ${timestamp}\n`;
   markdown += `**Phase:** Complete E2E Automation\n`;
-  markdown += `**Status:** ${apiParsed.failed === 0 ? '✅ PASSED' : '❌ FAILED'}\n\n`;
+  markdown += `**Status:** ${apiParsed.total === 0 ? 'NOT RUN' : apiParsed.failed === 0 ? 'PASSED (this E2E run only)' : 'FAILED'}\n\n`;
 
   markdown += `## 1. EXECUTIVE SUMMARY\n\n`;
   markdown += `| Suite | Tests | Passed | Failed | Skipped | Duration |\n`;
   markdown += `|-------|-------|--------|--------|---------|----------|\n`;
-  markdown += `| API Tests | ${apiParsed.total} | ${apiParsed.passed} | ${apiParsed.failed} | ${apiParsed.skipped} | ${apiParsed.duration.toFixed(2)}s |\n`;
-  markdown += `| Web Tests | TBD | TBD | TBD | TBD | TBD |\n`;
-  markdown += `| Security Tests | TBD | TBD | TBD | TBD | TBD |\n`;
+  markdown += `| Playwright Tests (all projects in this run) | ${apiParsed.total} | ${apiParsed.passed} | ${apiParsed.failed} | ${apiParsed.skipped} | ${apiParsed.duration.toFixed(2)}s |\n`;
   markdown += `| Mobile Tests | TBD | TBD | TBD | TBD | TBD |\n`;
   markdown += `| Performance (k6) | N/A | N/A | N/A | N/A | N/A |\n`;
-  markdown += `| **Total** | **${apiParsed.total}** | **${apiParsed.passed}** | **${apiParsed.failed}** | **${apiParsed.skipped}** | **${apiParsed.duration.toFixed(2)}s** |\n\n`;
+  markdown += `| **Total in this run** | **${apiParsed.total}** | **${apiParsed.passed}** | **${apiParsed.failed}** | **${apiParsed.skipped}** | **${apiParsed.duration.toFixed(2)}s** |\n\n`;
 
   markdown += `## 2. TEST ENVIRONMENT\n\n`;
   markdown += `- **Playwright Version:** ${playwrightVersion}\n`;
@@ -134,9 +132,11 @@ function generateReport() {
 
   markdown += `\n## 6. FAILED WORKFLOW DETAILS\n\n`;
   if (apiParsed.failed > 0) {
-    markdown += `⚠️ **${apiParsed.failed} test(s) failed.** See Playwright HTML report for traces and screenshots.\n`;
+    markdown += `❌ **${apiParsed.failed} test(s) failed.** See Playwright HTML report for traces and screenshots.\n`;
   } else {
-    markdown += `✅ No test failures in API suite.\n`;
+    markdown += apiParsed.total > 0
+      ? `✅ No test failures were recorded in this run. This does not certify production readiness.\n`
+      : `No Playwright test results were found; no pass claim is made.\n`;
   }
 
   markdown += `\n## 7. DEFECTS IDENTIFIED\n\n`;
@@ -155,20 +155,9 @@ function generateReport() {
   markdown += `- Screenshots & Traces: \`e2e/reports-output/html/\` (on failure)\n\n`;
 
   markdown += `## 10. FINAL CLASSIFICATION\n\n`;
-  const classification = apiParsed.failed === 0 ? 'PRODUCTION CANDIDATE' : 'NOT READY';
+  const classification = 'NOT PRODUCTION APPROVED';
   markdown += `**${classification}**\n\n`;
-  markdown += `Criteria:\n`;
-  markdown += `- ✅ All critical business workflows have executable E2E coverage\n`;
-  markdown += `- ${apiParsed.failed === 0 ? '✅' : '❌'} All defined RBAC scenarios pass\n`;
-  markdown += `- ${apiParsed.testSuites.some(s => s.name.includes('tenancy')) ? '✅' : '⚠️'} All tenant-isolation scenarios pass\n`;
-  markdown += `- ⚠️ Financial transactions reconcile (partial coverage)\n`;
-  markdown += `- ⚠️ Inventory transactions reconcile (partial coverage)\n`;
-  markdown += `- ⚠️ Mobile offline synchronization passes recovery scenarios (unit tests only)\n`;
-  markdown += `- ${apiParsed.failed === 0 ? '✅' : '❌'} Browser/API tests pass\n`;
-  markdown += `- ⚠️ Database integration tests pass (backend unit tests)\n`;
-  markdown += `- ⚠️ Supported mobile builds succeed (not validated in CI)\n`;
-  markdown += `- ${apiParsed.failed === 0 ? '✅' : '❌'} Security checks executed\n`;
-  markdown += `- ✅ Reports contain actual execution evidence\n\n`;
+  markdown += `This report covers only the tests present in the current Playwright JUnit artifact. It does not verify CI, backend/frontend geometry parity, independent GLB validation, mobile builds, or every security and workflow gate.\n\n`;
 
   markdown += `---\n\n`;
   markdown += `*This report was generated automatically by the Glass ERP E2E Automation Framework.*\n`;

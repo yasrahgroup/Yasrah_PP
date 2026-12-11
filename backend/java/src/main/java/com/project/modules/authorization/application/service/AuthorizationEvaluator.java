@@ -1,7 +1,15 @@
 package com.project.modules.authorization.application.service;
 
+import com.project.modules.authorization.domain.model.BranchEntity;
+import com.project.modules.authorization.domain.model.DepartmentEntity;
+import com.project.modules.authorization.domain.model.RbacUserRoleEntity;
 import com.project.modules.authorization.domain.model.RecordScope;
+import com.project.modules.authorization.infrastructure.repository.BranchRepository;
+import com.project.modules.authorization.infrastructure.repository.DepartmentRepository;
+import com.project.modules.authorization.infrastructure.repository.RbacUserRoleRepository;
+import com.project.modules.authorization.infrastructure.repository.UserBranchAssignmentRepository;
 import com.project.modules.featuremanagement.application.service.FeatureAccessService;
+import com.project.modules.identity.domain.model.UserRole;
 import com.project.modules.security.api.UserPrincipal;
 import com.project.modules.subscriptionmanagement.application.service.SubscriptionValidationService;
 import com.project.modules.tenancy.api.TenantContext;
@@ -9,6 +17,7 @@ import com.project.modules.tenancy.domain.model.TenantEntity;
 import com.project.modules.tenancy.infrastructure.repository.TenantRepository;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,29 +40,51 @@ public class AuthorizationEvaluator {
 
     private final FeatureAccessService featureAccessService;
     private final TenantRepository tenantRepository;
+    private final DepartmentRepository departmentRepository;
+    private final BranchRepository branchRepository;
+    private final RbacUserRoleRepository userRoleRepository;
+    private final UserBranchAssignmentRepository branchAssignmentRepository;
     private final SubscriptionValidationService subscriptionValidationService;
 
     // Permission cache with TTL support
     private final Map<String, CachedPermission> permissionCache = new ConcurrentHashMap<>();
     private static final long CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
 
+    /**
+     * Roles with company-wide visibility. Everyone else is restricted to their
+     * explicitly assigned branches/departments (fail-closed when unassigned).
+     */
+    private static final Set<UserRole> COMPANY_WIDE_ROLES = EnumSet.of(
+            UserRole.COMPANY_OWNER, UserRole.COMPANY_SUPER_ADMIN, UserRole.COMPANY_ADMIN,
+            UserRole.ADMIN, UserRole.MANAGER, UserRole.SALES_MANAGER, UserRole.PROCUREMENT_MANAGER,
+            UserRole.PRODUCTION_MANAGER, UserRole.QUALITY_MANAGER, UserRole.DISPATCH_MANAGER,
+            UserRole.FINANCE_MANAGER, UserRole.ACCOUNTANT, UserRole.AUDITOR, UserRole.VIEWER
+    );
+
     public AuthorizationEvaluator(
             FeatureAccessService featureAccessService,
             TenantRepository tenantRepository
     ) {
-        this(featureAccessService, tenantRepository, null);
+        this(featureAccessService, tenantRepository, null, null, null, null, null);
     }
 
     @Autowired
     public AuthorizationEvaluator(
             FeatureAccessService featureAccessService,
             TenantRepository tenantRepository,
+            ObjectProvider<DepartmentRepository> departmentRepository,
+            ObjectProvider<BranchRepository> branchRepository,
+            ObjectProvider<RbacUserRoleRepository> userRoleRepository,
+            ObjectProvider<UserBranchAssignmentRepository> branchAssignmentRepository,
             ObjectProvider<SubscriptionValidationService> subscriptionValidationProvider
     ) {
         this.featureAccessService = featureAccessService;
         this.tenantRepository = tenantRepository;
-        this.subscriptionValidationService =
-                subscriptionValidationProvider != null ? subscriptionValidationProvider.getIfAvailable() : null;
+        this.departmentRepository = departmentRepository != null ? departmentRepository.getIfAvailable() : null;
+        this.branchRepository = branchRepository != null ? branchRepository.getIfAvailable() : null;
+        this.userRoleRepository = userRoleRepository != null ? userRoleRepository.getIfAvailable() : null;
+        this.branchAssignmentRepository = branchAssignmentRepository != null ? branchAssignmentRepository.getIfAvailable() : null;
+        this.subscriptionValidationService = subscriptionValidationProvider != null ? subscriptionValidationProvider.getIfAvailable() : null;
     }
 
     /**
@@ -191,16 +222,73 @@ public class AuthorizationEvaluator {
 
     /**
      * Check if user has access to a specific branch.
+     * Company-wide roles see all branches; other users must hold an explicit
+     * branch assignment (user_branch_assignments) or a matching branch value on
+     * their profile. Missing scope information results in denial.
      */
     private boolean hasBranchAccess(UserPrincipal principal, UUID branchId) {
-        return branchId != null && !principal.isPlatformRole();
+        if (COMPANY_WIDE_ROLES.contains(principal.getRole())) {
+            return true;
+        }
+        if (principal.getTenantId() == null) {
+            return false;
+        }
+        BranchEntity branch = branchRepository != null ? branchRepository.findById(branchId).orElse(null) : null;
+        if (branch != null && branch.getTenantId() != null && !branch.getTenantId().equals(principal.getTenantId())) {
+            return false;
+        }
+        if (branchAssignmentRepository != null
+                && branchAssignmentRepository.findByUserIdAndActiveTrue(principal.getId()).stream()
+                        .anyMatch(a -> branchId.equals(a.getBranchId()))) {
+            return true;
+        }
+        return branch != null && matchesText(principal.getBranch(), branch.getCode(), branch.getName());
     }
 
     /**
      * Check if user has access to a specific department.
+     * Company-wide roles see all departments; other users must be the department
+     * manager, hold an explicit department-scoped role assignment, or have a
+     * matching department value on their profile.
      */
     private boolean hasDepartmentAccess(UserPrincipal principal, UUID departmentId) {
-        return departmentId != null && !principal.isPlatformRole();
+        if (COMPANY_WIDE_ROLES.contains(principal.getRole())) {
+            return true;
+        }
+        if (departmentRepository == null || principal.getTenantId() == null) {
+            return false;
+        }
+        DepartmentEntity department = departmentRepository.findById(departmentId).orElse(null);
+        if (department == null || !principal.getTenantId().equals(department.getTenantId())) {
+            return false;
+        }
+        if (principal.getId() != null && principal.getId().equals(department.getManagerUserId())) {
+            return true;
+        }
+        if (userRoleRepository != null) {
+            boolean hasExplicitAssignments = userRoleRepository.findByUserIdAndActiveTrue(principal.getId()).stream()
+                    .anyMatch(r -> r.getDepartmentId() != null);
+            if (hasExplicitAssignments) {
+                return userRoleRepository.findByUserIdAndActiveTrue(principal.getId()).stream()
+                        .map(RbacUserRoleEntity::getDepartmentId)
+                        .filter(Objects::nonNull)
+                        .anyMatch(departmentId::equals);
+            }
+        }
+        return matchesText(principal.getDepartment(), department.getCode(), department.getName());
+    }
+
+    private static boolean matchesText(String userValue, String... candidates) {
+        if (userValue == null || userValue.isBlank()) {
+            return false;
+        }
+        String normalized = userValue.trim();
+        for (String candidate : candidates) {
+            if (candidate != null && candidate.trim().equalsIgnoreCase(normalized)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

@@ -14,7 +14,7 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/v1/raw-materials")
-@PreAuthorize("hasAnyRole('ADMIN','MANAGER')")
+@PreAuthorize("isAuthenticated()")
 public class RawMaterialController {
 
     private final RawMaterialService rawMaterialService;
@@ -25,11 +25,13 @@ public class RawMaterialController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("@authz.hasPermission(authentication, 'INVENTORY.WRITE')")
     public RawMaterialResponse createMaterial(@Valid @RequestBody RawMaterialCreate req) {
         return rawMaterialService.createMaterial(req);
     }
 
     @GetMapping
+    @PreAuthorize("@authz.hasPermission(authentication, 'INVENTORY.READ')")
     public List<RawMaterialResponse> listMaterials(
             @RequestParam(name = "material_type", required = false) String materialType,
             @RequestParam(required = false) Boolean active,
@@ -39,6 +41,7 @@ public class RawMaterialController {
     }
 
     @GetMapping("/availability")
+    @PreAuthorize("@authz.hasPermission(authentication, 'INVENTORY.READ')")
     public List<StockAvailabilityResponse> getAvailability(
             @RequestParam(name = "material_type", required = false) String materialType,
             @RequestParam(name = "low_stock_only", defaultValue = "false") boolean lowStockOnly
@@ -48,6 +51,7 @@ public class RawMaterialController {
 
     @PostMapping("/movements")
     @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("@authz.hasPermission(authentication, 'INVENTORY.WRITE') or @authz.hasPermission(authentication, 'PRODUCTION.EXECUTE')")
     public RawMaterialMovementResponse createMovement(
             @Valid @RequestBody RawMaterialMovementCreate req,
             @AuthenticationPrincipal UserPrincipal user
@@ -57,6 +61,7 @@ public class RawMaterialController {
 
     @PostMapping("/stock-move")
     @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("@authz.hasPermission(authentication, 'INVENTORY.WRITE') or @authz.hasPermission(authentication, 'PRODUCTION.EXECUTE')")
     public RawMaterialMovementResponse simpleStockMove(
             @Valid @RequestBody RawMaterialMovementCreate req,
             @AuthenticationPrincipal UserPrincipal user
@@ -66,6 +71,7 @@ public class RawMaterialController {
 
     @PostMapping("/cutting-patterns")
     @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("@authz.hasPermission(authentication, 'INVENTORY.WRITE')")
     public CuttingPatternResponse createPattern(
             @Valid @RequestBody CuttingPatternCreate req,
             @AuthenticationPrincipal UserPrincipal user
@@ -74,16 +80,19 @@ public class RawMaterialController {
     }
 
     @GetMapping("/cutting-patterns")
+    @PreAuthorize("@authz.hasPermission(authentication, 'INVENTORY.READ')")
     public List<CuttingPatternResponse> listPatterns(@RequestParam(required = false) String search) {
         return rawMaterialService.listPatterns(search);
     }
 
     @GetMapping("/cutting-patterns/{patternId}")
+    @PreAuthorize("@authz.hasPermission(authentication, 'INVENTORY.READ')")
     public CuttingPatternResponse getPattern(@PathVariable UUID patternId) {
         return rawMaterialService.getPattern(patternId);
     }
 
     @PatchMapping("/cutting-patterns/{patternId}")
+    @PreAuthorize("@authz.hasPermission(authentication, 'INVENTORY.WRITE')")
     public CuttingPatternResponse updatePattern(
             @PathVariable UUID patternId,
             @Valid @RequestBody CuttingPatternUpdate req
@@ -93,16 +102,19 @@ public class RawMaterialController {
 
     @DeleteMapping("/cutting-patterns/{patternId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("@authz.hasPermission(authentication, 'INVENTORY.WRITE')")
     public void deletePattern(@PathVariable UUID patternId) {
         rawMaterialService.deletePattern(patternId);
     }
 
     @GetMapping("/{materialId}")
+    @PreAuthorize("@authz.hasPermission(authentication, 'INVENTORY.READ')")
     public RawMaterialResponse getMaterial(@PathVariable UUID materialId) {
         return rawMaterialService.getMaterial(materialId);
     }
 
     @PatchMapping("/{materialId}")
+    @PreAuthorize("@authz.hasPermission(authentication, 'INVENTORY.WRITE')")
     public RawMaterialResponse updateMaterial(
             @PathVariable UUID materialId,
             @Valid @RequestBody RawMaterialUpdate req
@@ -112,11 +124,13 @@ public class RawMaterialController {
 
     @DeleteMapping("/{materialId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("@authz.hasPermission(authentication, 'INVENTORY.WRITE')")
     public void deleteMaterial(@PathVariable UUID materialId) {
         rawMaterialService.deleteMaterial(materialId);
     }
 
     @GetMapping("/{materialId}/stock")
+    @PreAuthorize("@authz.hasPermission(authentication, 'INVENTORY.READ')")
     public List<RawMaterialStockResponse> getMaterialStock(
             @PathVariable UUID materialId,
             @RequestParam(required = false) String location
@@ -126,6 +140,7 @@ public class RawMaterialController {
 
     @PostMapping("/{materialId}/stock")
     @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("@authz.hasPermission(authentication, 'INVENTORY.WRITE') or @authz.hasPermission(authentication, 'PRODUCTION.EXECUTE')")
     public RawMaterialStockResponse createStockEntry(
             @PathVariable UUID materialId,
             @Valid @RequestBody RawMaterialStockCreate req
@@ -134,6 +149,7 @@ public class RawMaterialController {
     }
 
     @PatchMapping("/stock/{stockId}")
+    @PreAuthorize("@authz.hasPermission(authentication, 'INVENTORY.WRITE') or @authz.hasPermission(authentication, 'PRODUCTION.EXECUTE')")
     public RawMaterialStockResponse updateStockEntry(
             @PathVariable UUID stockId,
             @Valid @RequestBody RawMaterialStockUpdate req
@@ -142,6 +158,7 @@ public class RawMaterialController {
     }
 
     @GetMapping("/{materialId}/movements")
+    @PreAuthorize("@authz.hasPermission(authentication, 'INVENTORY.READ')")
     public List<RawMaterialMovementResponse> getMovements(
             @PathVariable UUID materialId,
             @RequestParam(name = "movement_type", required = false) String movementType,

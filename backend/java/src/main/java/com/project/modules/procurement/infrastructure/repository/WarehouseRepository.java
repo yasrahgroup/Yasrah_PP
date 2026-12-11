@@ -18,4 +18,6 @@ public interface WarehouseRepository extends JpaRepository<WarehouseEntity, UUID
     List<WarehouseEntity> findAllByTenantIdAndActiveTrueAndDeletedAtIsNullOrderByIsDefaultDescNameAsc(UUID tenantId);
 
     Optional<WarehouseEntity> findByTenantIdAndIsDefaultTrueAndActiveTrueAndDeletedAtIsNull(UUID tenantId);
+    long countByTenantIdAndDeletedAtIsNull(java.util.UUID tenantId);
+
 }

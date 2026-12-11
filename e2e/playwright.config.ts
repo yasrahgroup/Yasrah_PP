@@ -28,6 +28,8 @@ export default defineConfig({
     {
       name: 'api',
       testMatch: /.*\.api\.spec\.ts/,
+      // Authentication, tenancy, and RBAC cases run once in the dedicated security project.
+      testIgnore: /(authentication|rbac|tenancy|security)\/.*\.api\.spec\.ts/,
     },
     {
       name: 'security',

@@ -30,7 +30,7 @@ public class ProductController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'GLASS_ENGINEERING.MANAGE')")
     @Transactional
     public ProductResponse create(@Valid @RequestBody ProductCreate req) {
         if (productRepository.findByCode(req.code()).isPresent()) {
@@ -48,7 +48,7 @@ public class ProductController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER','AUDITOR','OPERATOR','QC','PACKING')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'GLASS_ENGINEERING.MANAGE') or @authz.hasPermission(authentication, 'INVENTORY.READ')")
     public List<ProductResponse> list(@RequestParam(required = false) String search) {
         List<ProductEntity> list = (search != null && !search.isBlank())
                 ? productRepository.findByDeletedAtIsNullAndNameContainingIgnoreCaseOrDeletedAtIsNullAndCodeContainingIgnoreCaseOrderByNameAsc(
@@ -58,7 +58,7 @@ public class ProductController {
     }
 
     @GetMapping("/routing-templates")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER','OPERATOR')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'GLASS_ENGINEERING.MANAGE') or @authz.hasPermission(authentication, 'PRODUCTION.EXECUTE')")
     public java.util.Map<String, List<java.util.Map<String, Object>>> getRoutingTemplates() {
         return java.util.Map.of(
             "TEMPERED", List.of(
@@ -87,7 +87,7 @@ public class ProductController {
     }
 
     @GetMapping("/{productId}")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'GLASS_ENGINEERING.MANAGE') or @authz.hasPermission(authentication, 'INVENTORY.READ')")
     public ProductResponse get(@PathVariable UUID productId) {
         ProductEntity entity = productRepository.findById(productId)
                 .filter(p -> p.getDeletedAt() == null)
@@ -97,7 +97,7 @@ public class ProductController {
 
     @DeleteMapping("/{productId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'GLASS_ENGINEERING.MANAGE')")
     @Transactional
     public void delete(@PathVariable UUID productId) {
         ProductEntity entity = productRepository.findById(productId)

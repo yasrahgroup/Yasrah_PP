@@ -31,7 +31,7 @@ public class WorkCenterController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'ORGANIZATION.MANAGE')")
     @Transactional
     public WorkCenterResponse create(@Valid @RequestBody WorkCenterCreate req) {
         if (workCenterRepository.findByCode(req.code()).isPresent()) {
@@ -48,7 +48,7 @@ public class WorkCenterController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER','OPERATOR','QC','PACKING','AUDITOR')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PRODUCTION.EXECUTE') or @authz.hasPermission(authentication, 'PRODUCTION.ORDER.VIEW')")
     public List<WorkCenterResponse> list(@RequestParam(required = false, defaultValue = "true") Boolean active) {
         List<WorkCenterEntity> list = active != null
                 ? workCenterRepository.findByDeletedAtIsNullAndActiveOrderByStageAscCodeAsc(active)
@@ -57,7 +57,7 @@ public class WorkCenterController {
     }
 
     @GetMapping("/{wcId}")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PRODUCTION.EXECUTE') or @authz.hasPermission(authentication, 'PRODUCTION.ORDER.VIEW')")
     public WorkCenterResponse get(@PathVariable UUID wcId) {
         WorkCenterEntity entity = workCenterRepository.findById(wcId)
                 .filter(w -> w.getDeletedAt() == null)
@@ -67,7 +67,7 @@ public class WorkCenterController {
 
     @DeleteMapping("/{wcId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'ORGANIZATION.MANAGE')")
     @Transactional
     public void delete(@PathVariable UUID wcId) {
         WorkCenterEntity entity = workCenterRepository.findById(wcId)

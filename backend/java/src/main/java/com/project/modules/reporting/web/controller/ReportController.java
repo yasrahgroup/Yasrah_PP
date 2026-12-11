@@ -36,7 +36,7 @@ public class ReportController {
     }
 
     @GetMapping("/production-summary")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'REPORTING.VIEW')")
     public ProductionSummaryResponse getProductionSummary(
             @RequestParam(name = "customer_id", required = false) UUID customerId,
             @RequestParam(required = false) String status,
@@ -47,19 +47,19 @@ public class ReportController {
     }
 
     @GetMapping("/job-card/{jobCardId}/audit")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'REPORTING.VIEW')")
     public List<ScanEventResponse> getAuditEvents(@PathVariable UUID jobCardId) {
         return jobCardService.getAuditEvents(jobCardId);
     }
 
     @GetMapping("/executive-analytics")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER','AUDITOR')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'REPORTING.VIEW')")
     public Map<String, Object> getExecutiveAnalytics() {
         return analyticsService.getExecutiveAnalytics();
     }
 
     @GetMapping("/export/invoices.csv")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER','AUDITOR')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'REPORTING.VIEW')")
     public ResponseEntity<String> exportInvoicesCsv() {
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=invoices-vat.csv")

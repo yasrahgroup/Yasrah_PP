@@ -50,11 +50,18 @@ export function LoginPage() {
     resolver: zodResolver(loginSchema),
   });
 
+  // Demo persona quick-login is only available in development builds or when
+  // explicitly enabled via VITE_ENABLE_DEMO_LOGIN=true. It is never exposed in production.
+  const demoLoginEnabled = import.meta.env.DEV || import.meta.env.VITE_ENABLE_DEMO_LOGIN === 'true';
+
   const PLATFORM_ROLES = [
     "PLATFORM_SUPER_ADMIN",
     "PLATFORM_ADMIN",
     "PLATFORM_SUPPORT",
     "PLATFORM_SUPPORT_ADMIN",
+    "PLATFORM_FINANCE_ADMIN",
+    "PLATFORM_OPERATIONS_ADMIN",
+    "PLATFORM_AUDITOR",
   ];
 
   const getCandidatePasswords = (username: string): string[] => {
@@ -362,7 +369,9 @@ export function LoginPage() {
                 Sign in to your manufacturing workspace
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
-                Enter your credentials or choose from 20 pre-configured role personas below for 1-click access
+                {demoLoginEnabled
+                  ? 'Enter your credentials or choose from 20 pre-configured role personas below for 1-click access'
+                  : 'Enter your credentials to sign in'}
               </p>
             </div>
           </div>
@@ -419,7 +428,7 @@ export function LoginPage() {
                     autoComplete="current-password"
                     className={`w-full border border-slate-300 rounded-xl pl-9 pr-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 ${errors.password ? "border-red-300 focus:ring-red-500" : ""
                       }`}
-                    placeholder="Enter password (default: password123)"
+                    placeholder="Enter password"
                   />
                 </div>
                 {errors.password && (
@@ -440,6 +449,7 @@ export function LoginPage() {
           </form>
 
           {/* 1-Click Persona Directory (Expanded & Full Width Without Clipping) */}
+          {demoLoginEnabled && (
           <div className="pt-6 border-t border-slate-100 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
               <div className="flex items-center gap-2">
@@ -450,7 +460,7 @@ export function LoginPage() {
               </div>
 
               {/* Persona Search Filter */}
-              <div className="relative w-full sm:w-64">
+              <div className="relative w-full sm:w-72 shrink-0">
                 <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
@@ -512,7 +522,7 @@ export function LoginPage() {
                     </div>
                     <div className="mt-2 flex items-center justify-between text-[10px] opacity-70">
                       <span>{p.department}</span>
-                      <span className="font-semibold text-blue-700">
+                      <span className="font-semibold text-blue-700 whitespace-nowrap shrink-0">
                         {isThisLoading ? "Signing in..." : "1-Click Sign In →"}
                       </span>
                     </div>
@@ -521,6 +531,7 @@ export function LoginPage() {
               })}
             </div>
           </div>
+          )}
         </div>
 
         <div className="text-center text-xs text-slate-400 font-medium">

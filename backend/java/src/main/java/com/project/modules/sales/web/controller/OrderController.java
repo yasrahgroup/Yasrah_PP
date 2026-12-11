@@ -41,7 +41,7 @@ public class OrderController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PRODUCTION.ORDER.CREATE')")
     public ProductionOrderResponse create(
             @Valid @RequestBody ProductionOrderCreate req,
             @AuthenticationPrincipal UserPrincipal user
@@ -50,7 +50,7 @@ public class OrderController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PRODUCTION.ORDER.VIEW')")
     public ProductionOrderListResponse list(
             @RequestParam(required = false) String status,
             @RequestParam(required = false) String search,
@@ -61,13 +61,13 @@ public class OrderController {
     }
 
     @GetMapping("/{orderId}")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PRODUCTION.ORDER.VIEW')")
     public ProductionOrderResponse get(@PathVariable UUID orderId) {
         return orderService.getOrder(orderId);
     }
 
     @PutMapping("/{orderId}")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PRODUCTION.ORDER.UPDATE')")
     public ProductionOrderResponse update(
             @PathVariable UUID orderId,
             @Valid @RequestBody ProductionOrderUpdate req
@@ -77,26 +77,26 @@ public class OrderController {
 
     @DeleteMapping("/{orderId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PRODUCTION.ORDER.UPDATE')")
     public void delete(@PathVariable UUID orderId) {
         orderService.deleteOrder(orderId);
     }
 
     @PostMapping("/{orderId}/job-card")
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PRODUCTION.ORDER.CREATE')")
     public JobCardResponse generateJobCard(@PathVariable UUID orderId) {
         return orderService.generateJobCard(orderId);
     }
 
     @GetMapping("/{orderId}/job-card/qr")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PRODUCTION.ORDER.VIEW')")
     public QrResponse getJobCardQr(@PathVariable UUID orderId) {
         return jobCardService.getQrForOrder(orderId);
     }
 
     @GetMapping("/{orderId}/certificate.pdf")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PRODUCTION.ORDER.VIEW')")
     public ResponseEntity<byte[]> getCertificate(@PathVariable UUID orderId) {
         com.project.modules.qualitymanagement.application.service.CertificateService.CertificatePdf certificate = certificateService.generate(orderId);
         String safeOrderNo = Pattern.compile("[^A-Za-z0-9._-]").matcher(certificate.orderNo()).replaceAll("-");

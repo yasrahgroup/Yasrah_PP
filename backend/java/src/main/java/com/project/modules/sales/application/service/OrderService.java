@@ -4,6 +4,7 @@ import com.project.modules.crm.domain.model.CustomerEntity;
 import com.project.modules.crm.infrastructure.repository.CustomerRepository;
 import com.project.modules.glassengineering.domain.model.ProductEntity;
 import com.project.modules.glassengineering.infrastructure.repository.ProductRepository;
+import com.project.modules.glassengineering.api.ApprovedDesignRevisionPort;
 import com.project.modules.identity.domain.model.UserRole;
 import com.project.modules.organization.domain.model.StageEnum;
 import com.project.modules.organization.domain.model.WorkCenterEntity;
@@ -28,6 +29,7 @@ import com.project.modules.platformsettings.domain.exception.ConflictException;
 import com.project.modules.platformsettings.domain.exception.ResourceNotFoundException;
 import com.project.modules.reporting.application.service.NotificationService;
 import com.project.modules.reporting.api.SyncChangePublisher;
+import com.project.modules.tenancy.api.TenantContext;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
 import jakarta.persistence.criteria.Subquery;
@@ -61,6 +63,8 @@ public class OrderService {
     private final SyncChangePublisher syncChangePublisher;
     private final NotificationService notificationService;
     private final AppProperties properties;
+    private final ApprovedDesignRevisionPort designRevisionPort;
+    private final com.project.modules.subscriptionmanagement.api.EntitlementPort entitlementPort;
 
     public OrderService(
             ProductionOrderRepository orderRepository,
@@ -72,7 +76,28 @@ public class OrderService {
             RoutingStepRepository routingStepRepository,
             SyncChangePublisher syncChangePublisher,
             NotificationService notificationService,
-            AppProperties properties
+            AppProperties properties,
+            ApprovedDesignRevisionPort designRevisionPort
+    ) {
+        this(orderRepository, customerRepository, projectRepository, productRepository, jobCardRepository,
+                workCenterRepository, routingStepRepository, syncChangePublisher, notificationService,
+                properties, designRevisionPort, null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public OrderService(
+            ProductionOrderRepository orderRepository,
+            CustomerRepository customerRepository,
+            ProjectRepository projectRepository,
+            ProductRepository productRepository,
+            JobCardRepository jobCardRepository,
+            WorkCenterRepository workCenterRepository,
+            RoutingStepRepository routingStepRepository,
+            SyncChangePublisher syncChangePublisher,
+            NotificationService notificationService,
+            AppProperties properties,
+            ApprovedDesignRevisionPort designRevisionPort,
+            org.springframework.beans.factory.ObjectProvider<com.project.modules.subscriptionmanagement.api.EntitlementPort> entitlementPortProvider
     ) {
         this.orderRepository = orderRepository;
         this.customerRepository = customerRepository;
@@ -84,18 +109,24 @@ public class OrderService {
         this.syncChangePublisher = syncChangePublisher;
         this.notificationService = notificationService;
         this.properties = properties;
+        this.designRevisionPort = designRevisionPort;
+        this.entitlementPort = entitlementPortProvider != null ? entitlementPortProvider.getIfAvailable() : null;
     }
 
     @Transactional
     public ProductionOrderResponse createOrder(ProductionOrderCreate req, UUID userId) {
-        CustomerEntity customer = customerRepository.findById(req.customerId())
+        UUID tenantId = TenantContext.currentOrDefault();
+        CustomerEntity customer = customerRepository.findByIdAndTenantId(req.customerId(), tenantId)
                 .orElseThrow(() -> new BusinessRuleException("Customer not found"));
-        ProductEntity product = productRepository.findById(req.productId())
+        ProductEntity product = productRepository.findByIdAndTenantId(req.productId(), tenantId)
                 .orElseThrow(() -> new BusinessRuleException("Product not found"));
         ProjectEntity project = null;
         if (req.projectId() != null) {
-            project = projectRepository.findById(req.projectId())
+            project = projectRepository.findByIdAndTenantId(req.projectId(), tenantId)
                     .orElseThrow(() -> new BusinessRuleException("Project not found"));
+        }
+        if (req.designRevisionId() != null && !designRevisionPort.isApprovedCurrentRevision(req.designRevisionId())) {
+            throw new BusinessRuleException("Production order requires a current approved design revision");
         }
 
         if (req.widthMm().compareTo(BigDecimal.ZERO) <= 0) {
@@ -109,9 +140,11 @@ public class OrderService {
         }
 
         ProductionOrderEntity order = new ProductionOrderEntity();
+        order.setTenantId(tenantId);
         order.setOrderNo(generateOrderNo());
         order.setCustomerId(customer.getId());
         order.setProjectId(project != null ? project.getId() : null);
+        order.setDesignRevisionId(req.designRevisionId());
         order.setProductId(product.getId());
         order.setGlassSpec(req.glassSpec());
         order.setWidthMm(req.widthMm());
@@ -158,6 +191,7 @@ public class OrderService {
         Specification<ProductionOrderEntity> spec = (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
             predicates.add(cb.isNull(root.get("deletedAt")));
+            predicates.add(cb.equal(root.get("tenantId"), TenantContext.currentOrDefault()));
             if (statusFilter != null) {
                 predicates.add(cb.equal(root.get("status"), statusFilter));
             }
@@ -166,7 +200,10 @@ public class OrderService {
                 Subquery<UUID> custSub = query.subquery(UUID.class);
                 Root<CustomerEntity> custRoot = custSub.from(CustomerEntity.class);
                 custSub.select(custRoot.get("id"))
-                        .where(cb.like(cb.lower(custRoot.get("name")), pattern));
+                        .where(
+                                cb.equal(custRoot.get("tenantId"), TenantContext.currentOrDefault()),
+                                cb.like(cb.lower(custRoot.get("name")), pattern)
+                        );
                 predicates.add(cb.or(
                         cb.like(cb.lower(root.get("orderNo")), pattern),
                         root.get("customerId").in(custSub)
@@ -191,7 +228,7 @@ public class OrderService {
 
     @Transactional(readOnly = true)
     public ProductionOrderResponse getOrder(UUID orderId) {
-        ProductionOrderEntity order = orderRepository.findById(orderId)
+        ProductionOrderEntity order = orderRepository.findByIdAndTenantId(orderId, TenantContext.currentOrDefault())
                 .filter(o -> o.getDeletedAt() == null)
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found"));
         return enrichOrder(order);
@@ -199,7 +236,7 @@ public class OrderService {
 
     @Transactional
     public ProductionOrderResponse updateOrder(UUID orderId, ProductionOrderUpdate req) {
-        ProductionOrderEntity order = orderRepository.findById(orderId)
+        ProductionOrderEntity order = orderRepository.findByIdAndTenantId(orderId, TenantContext.currentOrDefault())
                 .filter(o -> o.getDeletedAt() == null)
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found"));
 
@@ -219,12 +256,28 @@ public class OrderService {
         if (req.deliveryDate() != null) order.setDeliveryDate(req.deliveryDate());
         if (req.drawingRef() != null) order.setDrawingRef(req.drawingRef());
         if (req.instructions() != null) order.setInstructions(req.instructions());
+        if (req.designRevisionId() != null) {
+            if (!designRevisionPort.isApprovedCurrentRevision(req.designRevisionId())) {
+                throw new BusinessRuleException("Production order requires a current approved design revision");
+            }
+            if (jobCardRepository.findByProductionOrderId(orderId).isPresent()) {
+                throw new BusinessRuleException("Design revision cannot change after a job card is created");
+            }
+            order.setDesignRevisionId(req.designRevisionId());
+        }
         if (req.status() != null && !req.status().isBlank()) {
+            OrderStatus requestedStatus;
             try {
-                order.setStatus(OrderStatus.valueOf(req.status().trim().toUpperCase()));
+                requestedStatus = OrderStatus.valueOf(req.status().trim().toUpperCase());
             } catch (IllegalArgumentException e) {
                 throw new BusinessRuleException("Invalid order status: " + req.status());
             }
+            if ((requestedStatus == OrderStatus.READY_FOR_JOB_CARD || requestedStatus == OrderStatus.IN_PRODUCTION)
+                    && (order.getDesignRevisionId() == null
+                    || !designRevisionPort.isApprovedCurrentRevision(order.getDesignRevisionId()))) {
+                throw new BusinessRuleException("A current approved engineering design revision is required before production release");
+            }
+            order.setStatus(requestedStatus);
         }
 
         order.setAreaM2(calculateAreaM2(order.getWidthMm(), order.getHeightMm(), order.getQuantity()));
@@ -236,7 +289,7 @@ public class OrderService {
 
     @Transactional
     public void deleteOrder(UUID orderId) {
-        ProductionOrderEntity order = orderRepository.findById(orderId)
+        ProductionOrderEntity order = orderRepository.findByIdAndTenantId(orderId, TenantContext.currentOrDefault())
                 .filter(o -> o.getDeletedAt() == null)
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found"));
 
@@ -251,23 +304,33 @@ public class OrderService {
 
     @Transactional
     public JobCardResponse generateJobCard(UUID orderId) {
-        ProductionOrderEntity order = orderRepository.findById(orderId)
+        ProductionOrderEntity order = orderRepository.findByIdAndTenantId(orderId, TenantContext.currentOrDefault())
                 .filter(o -> o.getDeletedAt() == null)
                 .orElseThrow(() -> new BusinessRuleException("Order not found"));
 
         if (order.getStatus() != OrderStatus.READY_FOR_JOB_CARD && order.getStatus() != OrderStatus.DRAFT) {
             throw new BusinessRuleException("Order must be in DRAFT or READY_FOR_JOB_CARD status");
         }
+        if (order.getDesignRevisionId() == null
+                || !designRevisionPort.isApprovedCurrentRevision(order.getDesignRevisionId())) {
+            throw new BusinessRuleException("A current approved engineering design revision is required before production release");
+        }
 
         if (jobCardRepository.findByProductionOrderId(orderId).isPresent()) {
             throw new BusinessRuleException("Job card already exists for this order");
         }
 
-        ProductEntity product = productRepository.findById(order.getProductId()).orElse(null);
+        ProductEntity product = productRepository.findByIdAndTenantId(order.getProductId(), order.getTenantId()).orElse(null);
         int litesPerUnit = product != null && product.getLitesPerUnit() != null ? product.getLitesPerUnit() : 2;
 
         JobCardEntity jobCard = new JobCardEntity();
         jobCard.setJobCardNo(generateJobCardNo());
+        if (entitlementPort != null) {
+            // Active-job quota: only counts OPEN/IN_PRODUCTION cards, so
+            // completing a job releases capacity automatically.
+            entitlementPort.consumeQuota(order.getTenantId(), "PRODUCTION_ACTIVE_JOBS",
+                    "job-card:" + jobCard.getJobCardNo(), "JOB_CARD");
+        }
         jobCard.setProductionOrderId(order.getId());
         jobCard.setQrToken(UUID.randomUUID());
         int ttlHours = (properties != null && properties.getQrTokenTtlHours() > 0) ? properties.getQrTokenTtlHours() : 72;
@@ -336,11 +399,12 @@ public class OrderService {
     }
 
     public ProductionOrderResponse enrichOrder(ProductionOrderEntity order) {
-        CustomerEntity customer = customerRepository.findById(order.getCustomerId()).orElse(null);
+        UUID tenantId = order.getTenantId();
+        CustomerEntity customer = customerRepository.findByIdAndTenantId(order.getCustomerId(), tenantId).orElse(null);
         ProjectEntity project = order.getProjectId() != null
-                ? projectRepository.findById(order.getProjectId()).orElse(null)
+                ? projectRepository.findByIdAndTenantId(order.getProjectId(), tenantId).orElse(null)
                 : null;
-        ProductEntity product = productRepository.findById(order.getProductId()).orElse(null);
+        ProductEntity product = productRepository.findByIdAndTenantId(order.getProductId(), tenantId).orElse(null);
         JobCardEntity jc = jobCardRepository.findByProductionOrderId(order.getId()).orElse(null);
         return toResponse(order, customer, project, product, jc);
     }
@@ -364,12 +428,13 @@ public class OrderService {
             orderIds.add(order.getId());
         }
 
-        Map<UUID, CustomerEntity> customers = customerRepository.findAllById(customerIds).stream()
+        UUID tenantId = TenantContext.currentOrDefault();
+        Map<UUID, CustomerEntity> customers = customerRepository.findAllByTenantIdAndIdIn(tenantId, customerIds).stream()
                 .collect(Collectors.toMap(CustomerEntity::getId, Function.identity()));
         Map<UUID, ProjectEntity> projects = projectIds.isEmpty() ? Map.of()
-                : projectRepository.findAllById(projectIds).stream()
+                : projectRepository.findAllByTenantIdAndIdIn(tenantId, projectIds).stream()
                         .collect(Collectors.toMap(ProjectEntity::getId, Function.identity()));
-        Map<UUID, ProductEntity> products = productRepository.findAllById(productIds).stream()
+        Map<UUID, ProductEntity> products = productRepository.findAllByTenantIdAndIdIn(tenantId, productIds).stream()
                 .collect(Collectors.toMap(ProductEntity::getId, Function.identity()));
         Map<UUID, JobCardEntity> jobCards = jobCardRepository.findByProductionOrderIdIn(orderIds).stream()
                 .collect(Collectors.toMap(JobCardEntity::getProductionOrderId, Function.identity(), (a, b) -> a));
@@ -416,7 +481,8 @@ public class OrderService {
                 product != null ? product.getCode() : null,
                 product != null ? product.getLitesPerUnit() : 2,
                 jc != null ? jc.getJobCardNo() : null,
-                jc != null ? jc.getId() : null
+                jc != null ? jc.getId() : null,
+                order.getDesignRevisionId()
         );
     }
 

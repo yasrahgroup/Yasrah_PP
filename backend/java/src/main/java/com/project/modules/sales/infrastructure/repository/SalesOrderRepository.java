@@ -9,4 +9,6 @@ import java.util.UUID;
 public interface SalesOrderRepository extends JpaRepository<SalesOrderEntity, UUID> {
     List<SalesOrderEntity> findByTenantIdOrderByCreatedAtDesc(UUID tenantId);
     Optional<SalesOrderEntity> findByIdAndTenantId(UUID id, UUID tenantId);
+    long countByTenantId(java.util.UUID tenantId);
+
 }

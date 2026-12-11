@@ -5,7 +5,6 @@ import {
   TrendingUp,
   ShoppingCart,
   Factory,
-  Layers,
   FileText,
   QrCode,
   Scissors,
@@ -48,7 +47,7 @@ import {
 } from 'lucide-react';
 
 import { canAccessPath } from '../authorization/path-permissions';
-import { resolveUserEffectiveRole } from '../authorization/permissions';
+import { resolveUserEffectiveRole, type ModulePermission } from '../authorization/permissions';
 
 export interface NavItem {
   id: string;
@@ -282,24 +281,14 @@ export const NAVIGATION_CATEGORIES: NavCategory[] = [
         roles: ['ADMIN', 'MANAGER', 'PRODUCTION_MANAGER', 'PRODUCTION_SUPERVISOR', 'SUPERVISOR', 'PRODUCTION_OPERATOR', 'OPERATOR'],
         items: [
           {
-            id: 'production-workflow',
-            label: 'Production Workflow',
-            path: '/workflow',
-            matchPaths: ['/workflow', '/planning'],
-            icon: Layers,
-            featureKey: 'PRODUCTION',
-            staticBadge: '10 Steps',
-            roles: ['ADMIN', 'MANAGER', 'PRODUCTION_MANAGER', 'PRODUCTION_SUPERVISOR', 'SUPERVISOR', 'PRODUCTION_OPERATOR', 'OPERATOR'],
-            keywords: ['mes', '10 steps', 'workflow', 'planning', 'schedule'],
-          },
-          {
             id: 'cutting-optimization',
             label: 'Cutting Optimization',
             path: '/cutting-optimization',
+            matchPaths: ['/cutting-optimization', '/planning'],
             icon: Scissors,
             featureKey: 'PRODUCTION',
             roles: ['ADMIN', 'MANAGER', 'PRODUCTION_MANAGER', 'PRODUCTION_SUPERVISOR', 'SUPERVISOR', 'CUTTING_OPERATOR', 'PRODUCTION_OPERATOR', 'OPERATOR'],
-            keywords: ['sheet nesting', 'cut list', 'yield', 'glass sheets', 'optimizer'],
+            keywords: ['sheet nesting', 'cut list', 'yield', 'glass sheets', 'optimizer', 'planning', 'schedule'],
           },
           {
             id: 'production-orders',
@@ -932,8 +921,10 @@ export function hasFeatureAccess(
   featureKey?: string
 ): boolean {
   if (!featureKey) return true;
-  if (!enabledFeatures || Object.keys(enabledFeatures).length === 0) return true;
-  return enabledFeatures[featureKey] !== false;
+  // Fail closed: when the effective feature set is unavailable (loading/error/empty)
+  // a gated item must not be shown. Backend enforcement remains authoritative.
+  if (!enabledFeatures || Object.keys(enabledFeatures).length === 0) return false;
+  return enabledFeatures[featureKey] === true;
 }
 
 export function filterNavigationCategories(
@@ -941,7 +932,8 @@ export function filterNavigationCategories(
   query: string,
   userRole?: string | null,
   enabledFeatures?: Record<string, boolean>,
-  username?: string | null
+  username?: string | null,
+  checkModulePermission?: (permission: ModulePermission) => boolean | null
 ): NavCategory[] {
   const q = query.trim().toLowerCase();
 
@@ -953,7 +945,7 @@ export function filterNavigationCategories(
           (item) =>
             hasRoleAccess(userRole, item.roles, username) &&
             hasFeatureAccess(enabledFeatures, item.featureKey) &&
-            canAccessPath(item.path, userRole, username) &&
+            canAccessPath(item.path, userRole, username, checkModulePermission) &&
             itemMatchesQuery(item, q, [cat.label])
         );
         return items.length > 0 ? { ...cat, items } : null;
@@ -967,7 +959,7 @@ export function filterNavigationCategories(
               (item) =>
                 hasRoleAccess(userRole, item.roles, username) &&
                 hasFeatureAccess(enabledFeatures, item.featureKey) &&
-                canAccessPath(item.path, userRole, username) &&
+                canAccessPath(item.path, userRole, username, checkModulePermission) &&
                 itemMatchesQuery(item, q, [cat.label, sg.label])
             );
             return items.length > 0 ? { ...sg, items } : null;

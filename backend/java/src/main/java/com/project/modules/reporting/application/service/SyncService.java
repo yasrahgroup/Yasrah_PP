@@ -34,6 +34,7 @@ import com.project.modules.platformsettings.domain.exception.ConflictException;
 import com.project.modules.platformsettings.domain.exception.ResourceNotFoundException;
 import com.project.modules.authorization.api.RoleGuard;
 import com.project.modules.security.api.UserPrincipal;
+import com.project.modules.tenancy.api.TenantContext;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -279,7 +280,9 @@ public class SyncService {
                             LocalDate.parse(String.valueOf(payload.get("delivery_date"))),
                             payload.get("drawing_ref") != null ? String.valueOf(payload.get("drawing_ref")) : null,
                             payload.get("instructions") != null ? String.valueOf(payload.get("instructions")) : null,
-                            payload.get("lites_per_unit") instanceof Number n ? n.intValue() : 2
+                            payload.get("lites_per_unit") instanceof Number n ? n.intValue() : 2,
+                            payload.get("design_revision_id") != null
+                                    ? UUID.fromString(String.valueOf(payload.get("design_revision_id"))) : null
                     );
                     ProductionOrderResponse created = orderService.createOrder(req, user.getId());
                     yield new SyncOperationResult(op.operationId(), "accepted", "production_order",
@@ -296,7 +299,9 @@ public class SyncService {
                             payload.get("drawing_ref") != null ? String.valueOf(payload.get("drawing_ref")) : null,
                             payload.get("instructions") != null ? String.valueOf(payload.get("instructions")) : null,
                             payload.get("status") != null ? String.valueOf(payload.get("status")) : null,
-                            expected
+                            expected,
+                            payload.get("design_revision_id") != null
+                                    ? UUID.fromString(String.valueOf(payload.get("design_revision_id"))) : null
                     );
                     ProductionOrderResponse updated = orderService.updateOrder(orderId, req);
                     yield new SyncOperationResult(op.operationId(), "accepted", "production_order",
@@ -397,15 +402,16 @@ public class SyncService {
         if (entityId == null || entityType == null) return null;
         try {
             UUID uuid = UUID.fromString(entityId);
+            UUID tenantId = TenantContext.currentOrDefault();
             return switch (entityType.toLowerCase()) {
-                case "production_order" -> orderRepository.findById(uuid)
+                case "production_order" -> orderRepository.findByIdAndTenantId(uuid, tenantId)
                         .map(o -> toMap(orderService.enrichOrder(o))).orElse(null);
                 case "job_card" -> jobCardRepository.findById(uuid)
                         .map(jc -> toMap(jobCardService.getJobCardDetail(jc.getId()))).orElse(null);
                 case "routing_step" -> routingStepRepository.findById(uuid).map(this::toMap).orElse(null);
-                case "customer" -> customerRepository.findById(uuid).map(this::toMap).orElse(null);
-                case "project" -> projectRepository.findById(uuid).map(this::toMap).orElse(null);
-                case "product" -> productRepository.findById(uuid).map(this::toMap).orElse(null);
+                case "customer" -> customerRepository.findByIdAndTenantId(uuid, tenantId).map(this::toMap).orElse(null);
+                case "project" -> projectRepository.findByIdAndTenantId(uuid, tenantId).map(this::toMap).orElse(null);
+                case "product" -> productRepository.findByIdAndTenantId(uuid, tenantId).map(this::toMap).orElse(null);
                 case "work_center" -> workCenterRepository.findById(uuid).map(this::toMap).orElse(null);
                 default -> null;
             };

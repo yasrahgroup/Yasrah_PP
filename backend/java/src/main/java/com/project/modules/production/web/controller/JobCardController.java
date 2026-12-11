@@ -23,31 +23,31 @@ public class JobCardController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PRODUCTION.ORDER.VIEW')")
     public List<JobCardResponse> list(@RequestParam(required = false) String status) {
         return jobCardService.listJobCards(status);
     }
 
     @GetMapping("/{jobCardId}")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PRODUCTION.ORDER.VIEW')")
     public JobCardDetailResponse get(@PathVariable UUID jobCardId) {
         return jobCardService.getJobCardDetail(jobCardId);
     }
 
     @GetMapping("/{jobCardId}/qr")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PRODUCTION.ORDER.VIEW')")
     public QrResponse getQr(@PathVariable UUID jobCardId) {
         return jobCardService.getQrForJobCard(jobCardId);
     }
 
     @PostMapping("/{jobCardId}/qr/rotate")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PRODUCTION.ORDER.UPDATE')")
     public QrResponse rotateQr(@PathVariable UUID jobCardId) {
         return jobCardService.rotateQrToken(jobCardId);
     }
 
     @PostMapping("/{jobCardId}/close")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PRODUCTION.ORDER.UPDATE')")
     public JobCardCloseResponse close(
             @PathVariable UUID jobCardId,
             @AuthenticationPrincipal UserPrincipal user
@@ -60,7 +60,7 @@ public class JobCardController {
     }
 
     @GetMapping("/{jobCardId}/audit-events")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER','AUDITOR','QC','PACKING','OPERATOR')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PRODUCTION.ORDER.VIEW')")
     public List<ScanEventResponse> auditEvents(@PathVariable UUID jobCardId) {
         return jobCardService.getAuditEvents(jobCardId);
     }

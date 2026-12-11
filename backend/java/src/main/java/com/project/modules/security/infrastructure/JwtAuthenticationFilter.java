@@ -12,6 +12,9 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.MDC;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.lang.NonNull;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -31,15 +34,41 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private final JwtService jwtService;
     private final UserRepository userRepository;
     private final PermissionService permissionService;
+    private final JdbcTemplate jdbcTemplate;
 
     public JwtAuthenticationFilter(
             JwtService jwtService,
             UserRepository userRepository,
             PermissionService permissionService
     ) {
+        this(jwtService, userRepository, permissionService, (JdbcTemplate) null);
+    }
+
+    @Autowired
+    public JwtAuthenticationFilter(
+            JwtService jwtService,
+            UserRepository userRepository,
+            PermissionService permissionService,
+            ObjectProvider<JdbcTemplate> jdbcTemplateProvider
+    ) {
+        this(
+                jwtService,
+                userRepository,
+                permissionService,
+                jdbcTemplateProvider != null ? jdbcTemplateProvider.getIfAvailable() : null
+        );
+    }
+
+    public JwtAuthenticationFilter(
+            JwtService jwtService,
+            UserRepository userRepository,
+            PermissionService permissionService,
+            JdbcTemplate jdbcTemplate
+    ) {
         this.jwtService = jwtService;
         this.userRepository = userRepository;
         this.permissionService = permissionService;
+        this.jdbcTemplate = jdbcTemplate;
     }
 
     @Override
@@ -59,9 +88,28 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         if (claims != null && SecurityContextHolder.getContext().getAuthentication() == null) {
             try {
                 UUID userId = UUID.fromString(claims.getSubject());
+                String claimRole = claims.get("role", String.class);
+                if ("PLATFORM_SUPER_ADMIN".equals(claimRole)) {
+                    TenantContext.clear();
+                }
                 UserEntity user = userRepository.findById(userId).orElse(null);
+                if (user == null && !"PLATFORM_SUPER_ADMIN".equals(claimRole)) {
+                    UUID resolvedTenantId = resolveActiveUserTenantId(userId);
+                    if (resolvedTenantId != null) {
+                        String requestedTenant = request.getHeader(TENANT_HEADER);
+                        if (requestedTenant != null && !requestedTenant.isBlank()
+                                && !resolvedTenantId.toString().equals(requestedTenant.trim())) {
+                            response.sendError(HttpServletResponse.SC_FORBIDDEN,
+                                    "Cross-tenant access denied for company user");
+                            return;
+                        }
+                        TenantContext.setTenantId(resolvedTenantId);
+                        user = userRepository.findById(userId).orElse(null);
+                    }
+                }
                 if (user != null && user.isActive()) {
                     // Enforce strict tenant isolation for company-scoped users.
+                    // Database RLS session variables are applied on connection checkout by TenantAwareDataSourceProxy.
                     if (!user.getRole().isPlatformRole() && user.getTenantId() != null) {
                         String requestedTenant = request.getHeader(TENANT_HEADER);
                         if (requestedTenant != null && !requestedTenant.isBlank()
@@ -73,6 +121,13 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                         TenantContext.setTenantId(user.getTenantId());
                         MDC.put("tenantId", user.getTenantId().toString());
                         response.setHeader(TENANT_HEADER, user.getTenantId().toString());
+                    } else if (user.getRole().isPlatformRole() && user.getTenantId() != null) {
+                        TenantContext.setTenantId(user.getTenantId());
+                        MDC.put("tenantId", user.getTenantId().toString());
+                        response.setHeader(TENANT_HEADER, user.getTenantId().toString());
+                    } else if (user.getRole().isPlatformRole()) {
+                        TenantContext.clear();
+                        MDC.remove("tenantId");
                     }
 
                     Set<String> perms = permissionService.resolveEffectivePermissionCodes(user);
@@ -87,5 +142,20 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             }
         }
         filterChain.doFilter(request, response);
+    }
+
+    private UUID resolveActiveUserTenantId(UUID userId) {
+        if (jdbcTemplate == null) {
+            return null;
+        }
+        try {
+            return jdbcTemplate.queryForObject(
+                    "SELECT resolve_active_user_tenant_id(?)",
+                    UUID.class,
+                    userId
+            );
+        } catch (Exception ignored) {
+            return null;
+        }
     }
 }

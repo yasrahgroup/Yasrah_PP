@@ -12,6 +12,8 @@ import com.project.modules.companymanagement.infrastructure.repository.CompanyRo
 import com.project.modules.identity.domain.model.UserEntity;
 import com.project.modules.identity.domain.model.UserRole;
 import com.project.modules.identity.infrastructure.repository.UserRepository;
+import com.project.modules.platformsettings.domain.exception.BusinessRuleException;
+import com.project.modules.subscriptionmanagement.api.EntitlementPort;
 import com.project.modules.tenancy.api.TenantContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -85,6 +87,7 @@ public class CompanyAdminService {
     private final SecurityAuditService securityAuditService;
     private final SecurityAuditLogRepository auditLogRepository;
     private final ObjectMapper objectMapper;
+    private final EntitlementPort entitlementPort;
 
     public CompanyAdminService(
             UserRepository userRepository,
@@ -92,7 +95,8 @@ public class CompanyAdminService {
             PasswordEncoder passwordEncoder,
             SecurityAuditService securityAuditService,
             SecurityAuditLogRepository auditLogRepository,
-            ObjectMapper objectMapper
+            ObjectMapper objectMapper,
+            EntitlementPort entitlementPort
     ) {
         this.userRepository = userRepository;
         this.companyRoleRepository = companyRoleRepository;
@@ -100,6 +104,7 @@ public class CompanyAdminService {
         this.securityAuditService = securityAuditService;
         this.auditLogRepository = auditLogRepository;
         this.objectMapper = objectMapper;
+        this.entitlementPort = entitlementPort;
     }
 
     public List<CompanyUserView> listCompanyUsers() {
@@ -121,6 +126,13 @@ public class CompanyAdminService {
         if (userRepository.findByUsername(req.username().trim()).isPresent()) {
             throw new IllegalArgumentException("Username already exists: " + req.username());
         }
+
+        // Subscription entitlement: the tenant must have a usable subscription
+        // and active-user capacity. The reservation and the user insert share
+        // this transaction, and the idempotency key makes retries safe.
+        entitlementPort.assertSubscriptionActive(tenantId);
+        entitlementPort.consumeQuota(tenantId, "USERS",
+                "company-user:" + req.username().trim().toLowerCase(), "COMPANY_USER");
 
         UserEntity user = new UserEntity();
         user.setTenantId(tenantId);
@@ -154,8 +166,29 @@ public class CompanyAdminService {
         boolean prevActive = user.isActive();
         String prevPerms = user.getCustomPermissionsJson();
 
+        UserRole requestedRole = (req.role() != null && !req.role().isBlank())
+                ? parseAndValidateCompanyRole(req.role())
+                : user.getRole();
+        boolean wasActiveAdmin = prevActive && isAdminCompanyRole(user.getRole());
+        boolean remainsActiveAdmin = (req.active() == null || req.active())
+                && isAdminCompanyRole(requestedRole);
+        if (wasActiveAdmin && !remainsActiveAdmin) {
+            if (actorId != null && actorId.equals(userId)) {
+                throw new BusinessRuleException("CANNOT_CHANGE_OWN_ADMIN_ACCESS",
+                        "You cannot deactivate or demote your own administrator account");
+            }
+            boolean anotherActiveAdmin = userRepository.findByTenantId(tenantId).stream()
+                    .anyMatch(u -> !u.getId().equals(userId)
+                            && u.isActive()
+                            && isAdminCompanyRole(u.getRole()));
+            if (!anotherActiveAdmin) {
+                throw new BusinessRuleException("LAST_ADMIN_REQUIRED",
+                        "At least one active company administrator must remain");
+            }
+        }
+
         if (req.role() != null && !req.role().isBlank()) {
-            user.setRole(parseAndValidateCompanyRole(req.role()));
+            user.setRole(requestedRole);
         }
         if (req.fullName() != null && !req.fullName().isBlank()) {
             user.setFullName(req.fullName().trim());
@@ -170,6 +203,15 @@ public class CompanyAdminService {
             user.setCustomPermissionsJson(toJson(req.customPermissions()));
         }
         if (req.active() != null) {
+            // Reactivation consumes user quota again; deactivation never does.
+            // Deactivation is always allowed so tenants can reduce usage even
+            // when the subscription has expired.
+            if (req.active() && !prevActive) {
+                entitlementPort.assertSubscriptionActive(tenantId);
+                // Pure quota check: live active-user count is the usage, so
+                // repeated deactivate/reactivate cycles never double-count.
+                entitlementPort.assertWithinQuota(tenantId, "USERS", 1);
+            }
             user.setActive(req.active());
         }
 
@@ -264,6 +306,13 @@ public class CompanyAdminService {
         int clamped = Math.max(1, Math.min(limit, 200));
         return auditLogRepository.findByCompanyIdOrderByCreatedAtDesc(
                 tenantId, org.springframework.data.domain.PageRequest.of(0, clamped));
+    }
+
+    private boolean isAdminCompanyRole(UserRole role) {
+        return switch (role) {
+            case COMPANY_OWNER, COMPANY_SUPER_ADMIN, COMPANY_ADMIN, ADMIN -> true;
+            default -> false;
+        };
     }
 
     private UserRole parseAndValidateCompanyRole(String rawRole) {

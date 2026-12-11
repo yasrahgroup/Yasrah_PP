@@ -1,0 +1,20 @@
+# ERP/MES 2.0 Risk Register
+
+Status reflects repository and test evidence available on 2026-12-04. “Open” means implementation or verification is incomplete.
+
+| ID | Priority | Risk | Evidence / impact | Mitigation / exit criterion | Status |
+|---|---|---|---|---|---|
+| R1 | Critical | PostgreSQL migration behavior is unverified | Prior `PostgresTestcontainersTest` failed to load its application context; H2 is not a substitute for PostgreSQL RLS/Flyway behavior | Run V32/V33 on PostgreSQL 16, validate Hibernate, RLS and rollback on a production-like database | Open |
+| R2 | Critical | Full backend regression has known failures | Baseline suite: 82 tests, 3 failures and 2 errors; Glass 3D RBAC, procurement and RBAC status expectations failed; Testcontainers errored | Fix the failing assertions/behavior and rerun full suite in Docker-enabled CI | Open |
+| R3 | Critical | Cross-tenant access may remain in legacy query paths | New lifecycle APIs scope reads by tenant, but legacy records, reports, exports, and background consumers require systematic audit | Add tenant-scoped repository methods and negative cross-tenant API tests for every module and async consumer | Open |
+| R4 | High | Production can bypass design release guard through untested paths | Job-card release and production status updates now require a current approved revision; other sync/background release paths need verification | Cover REST, mobile sync, scheduled jobs and event consumers; prove superseded revision is rejected | In progress |
+| R5 | High | Engineering impact analysis is not executable yet | Design revisions store submitted impact-analysis JSON; no automatic stock, quote, production or delivery recalculation is wired | Add module-owned impact handlers and approval gates with reconciled before/after totals | Open |
+| R6 | High | Outbox is not yet a complete delivery system | Events are enqueued idempotently, but business transactions do not yet publish through it and no dispatcher/retry/dead-letter worker is verified | Publish within producer transactions; implement leased dispatch, bounded retry, dead-letter recovery and consumer idempotency tests | Open |
+| R7 | High | Project 360 is not yet a full lifecycle view | It aggregates project-owned data, after-sales records and manually written lifecycle references; module-owned commercial/finance/production APIs are not fully connected | Add public module read ports and event-driven reference projection; test data ownership and tenant isolation | Open |
+| R8 | High | Financial/inventory/procurement reconciliation is not proven | Existing domain modules are present, but no complete reconciliation E2E evidence is available | Build transactional reconciliation tests across PO, receipt, stock ledger, AP, AR, GL and tax | Open |
+| R9 | High | Offline synchronization may lose or duplicate business changes | Local SQLite queue and conflict UI exist, but server-backed offline inventory/site flows are not proven end-to-end | Test replay/idempotency, conflict resolution, intermittent connectivity and duplicate QR scans on server-backed flows | Open |
+| R10 | Medium | CAD and 2D-to-3D engineering capability is incomplete | GLB 3D workflows exist; verified CAD import/export, geometric constraints and production drawing generation are absent | Implement format-specific import/export and geometry constraints with calculation and fidelity tests | Open |
+| R11 | Medium | Performance characteristics are unknown | No controlled API latency, database query, inventory concurrency or job reliability measurements were captured | Define workload/data size, run repeatable load tests, publish latency/error/throughput and query plans | Open |
+| R12 | Medium | Full lead-to-warranty E2E path is missing | Existing E2E tests cover separate modules; no complete golden-path evidence is recorded | Automate lead→quote→design→order→procurement→production→delivery→invoice/payment→warranty, including negative paths | Open |
+
+This register is not a security certification or production-readiness declaration. Reassess after each verified implementation phase.

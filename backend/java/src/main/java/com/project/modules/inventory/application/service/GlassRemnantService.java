@@ -1,5 +1,6 @@
 package com.project.modules.inventory.application.service;
 
+import com.project.modules.inventory.api.GlassRemnantPort;
 import com.project.modules.inventory.application.dto.GlassRemnantDtos.*;
 import com.project.modules.inventory.domain.model.*;
 import com.project.modules.inventory.infrastructure.repository.GlassRemnantEventRepository;
@@ -21,7 +22,7 @@ import java.time.Instant;
 import java.util.*;
 
 @Service
-public class GlassRemnantService {
+public class GlassRemnantService implements GlassRemnantPort {
 
     private final GlassRemnantRepository remnantRepository;
     private final GlassRemnantEventRepository eventRepository;
@@ -41,6 +42,53 @@ public class GlassRemnantService {
         this.rackRepository = rackRepository;
         this.movementRepository = movementRepository;
         this.syncChangePublisher = syncChangePublisher;
+    }
+
+    // ---- GlassRemnantPort adapter (used by cutting optimization) ----
+    // Maps the port contract onto this service's lifecycle. expectedVersion is
+    // not enforced: the remnant entity carries no optimistic-locking column.
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<RemnantView> findMatchingAvailable(RemnantMatchQuery query) {
+        return matchAvailableRemnants(new MatchRemnantRequest(
+                query.glassType(), query.thicknessMm(), query.minWidthMm(), query.minHeightMm(), true))
+                .stream().map(r -> toView(r.remnant())).toList();
+    }
+
+    @Override
+    @Transactional
+    public RemnantView createRemnant(RemnantCreateCommand command) {
+        RemnantResponse created = createRemnant(new CreateRemnantRequest(
+                command.sourceMaterialId(), command.glassType(), command.thicknessMm(),
+                command.widthMm(), command.heightMm(), null, command.sourceRunId(), null,
+                null, null, command.location(), null, null, command.notes(), false));
+        return toView(created);
+    }
+
+    @Override
+    @Transactional
+    public RemnantView reserveRemnant(UUID remnantId, UUID runId, Long expectedVersion) {
+        return toView(reserve(remnantId, new ReserveRemnantRequest(null, runId, null)));
+    }
+
+    @Override
+    @Transactional
+    public RemnantView consumeRemnant(UUID remnantId, UUID runId, Long expectedVersion) {
+        return toView(markReused(remnantId, new ReuseRemnantRequest(null, runId, null, null)));
+    }
+
+    private RemnantView toView(RemnantResponse r) {
+        String status = r.status() == null ? "" : r.status();
+        String portStatus = switch (status) {
+            case "REUSED" -> "CONSUMED";
+            case "SCRAPPED" -> "SCRAPPED";
+            case "RESERVED" -> "RESERVED";
+            default -> "AVAILABLE";
+        };
+        return new RemnantView(r.id(), r.remnantCode(), r.parentMaterialId(), r.sourceJobCardId(),
+                r.glassType(), r.thicknessMm(), r.widthMm(), r.heightMm(), r.areaM2(),
+                null, r.location(), portStatus, r.reservedForJobId(), null);
     }
 
     private String actor() {

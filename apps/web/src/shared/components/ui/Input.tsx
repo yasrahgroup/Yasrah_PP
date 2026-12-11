@@ -20,8 +20,9 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
     const describedBy = [hasError && errorId, hasHelper && helperId].filter(Boolean).join(' ') || undefined;
 
     // Build className: base input + variants + optional custom class + focus-visible-ring-custom
+    // Ensures touch targets meet 44px minimum via var(--touch-target-min)
     const baseClasses = `
-      input w-full
+      input w-full h-input
       ${leftIcon ? 'pl-10' : ''}
       ${rightIcon ? 'pr-10' : ''}
       ${hasError ? 'input-error' : ''}
@@ -162,7 +163,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
         <select
           ref={ref}
           id={selectId}
-          className={`input w-full ${hasError ? 'input-error' : ''} ${className}`}
+          className={`input w-full h-input ${hasError ? 'input-error' : ''} ${className}`}
           aria-invalid={hasError}
           aria-describedby={describedBy}
           aria-required={required}

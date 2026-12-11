@@ -12,7 +12,6 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/v1/integrations")
-@PreAuthorize("hasRole('ADMIN')")
 public class IntegrationController {
     private final WebhookService webhookService;
 
@@ -22,23 +21,27 @@ public class IntegrationController {
 
     @PostMapping("/webhooks")
     @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("@authz.hasPermission(authentication, 'COMPANY.ADMIN')")
     public WebhookResponse createWebhook(@Valid @RequestBody WebhookCreateRequest request) {
         return webhookService.createWebhook(request);
     }
 
     @GetMapping("/webhooks")
+    @PreAuthorize("@authz.hasPermission(authentication, 'COMPANY.ADMIN')")
     public List<WebhookResponse> listWebhooks() {
         return webhookService.listWebhooks();
     }
 
     @DeleteMapping("/webhooks/{webhookId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("@authz.hasPermission(authentication, 'COMPANY.ADMIN')")
     public void disableWebhook(@PathVariable UUID webhookId) {
         webhookService.disableWebhook(webhookId);
     }
 
     @PostMapping("/events")
     @ResponseStatus(HttpStatus.ACCEPTED)
+    @PreAuthorize("@authz.hasPermission(authentication, 'COMPANY.ADMIN')")
     public EventPublishResponse publishEvent(
             @RequestHeader(name = "Idempotency-Key", required = false) String idempotencyKey,
             @Valid @RequestBody EventPublishRequest request
@@ -47,6 +50,7 @@ public class IntegrationController {
     }
 
     @GetMapping("/events/{eventId}/deliveries")
+    @PreAuthorize("@authz.hasPermission(authentication, 'COMPANY.ADMIN')")
     public List<DeliveryResponse> getDeliveries(@PathVariable UUID eventId) {
         return webhookService.getDeliveries(eventId);
     }

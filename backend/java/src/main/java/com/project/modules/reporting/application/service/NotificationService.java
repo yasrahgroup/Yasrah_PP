@@ -38,13 +38,14 @@ public class NotificationService {
             NotificationRepository notificationRepository,
             MobileDeviceRepository mobileDeviceRepository,
             UserRepository userRepository,
-            AppProperties properties
+            AppProperties properties,
+            RestClient restClient
     ) {
         this.notificationRepository = notificationRepository;
         this.mobileDeviceRepository = mobileDeviceRepository;
         this.userRepository = userRepository;
         this.properties = properties;
-        this.restClient = RestClient.create();
+        this.restClient = restClient;
     }
 
     @Transactional
@@ -136,6 +137,7 @@ public class NotificationService {
     ) {
         NotificationEntity entity = new NotificationEntity();
         entity.setUserId(userId);
+        entity.setTenantId(com.project.modules.tenancy.api.TenantContext.currentOrDefault());
         entity.setTitle(title);
         entity.setBody(body);
         entity.setCategory(category);

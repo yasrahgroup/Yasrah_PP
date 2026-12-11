@@ -123,6 +123,7 @@ public class Glass3dConfigurationService {
         entity.setCompanyId(companyId);
         entity.setModelId(dto.getModelId());
         entity.setProductId(dto.getProductId());
+        entity.setGlassConfigurationId(dto.getGlassConfigurationId());
         entity.setQuotationId(dto.getQuotationId());
         entity.setSalesOrderId(dto.getSalesOrderId());
         entity.setCustomerId(dto.getCustomerId());
@@ -187,6 +188,7 @@ public class Glass3dConfigurationService {
         if (dto.getCustomProperties() != null) entity.setCustomProperties(dto.getCustomProperties());
         if (dto.getModelId() != null) entity.setModelId(dto.getModelId());
         if (dto.getProductId() != null) entity.setProductId(dto.getProductId());
+        if (dto.getGlassConfigurationId() != null) entity.setGlassConfigurationId(dto.getGlassConfigurationId());
         if (dto.getQuotationId() != null) entity.setQuotationId(dto.getQuotationId());
         if (dto.getSalesOrderId() != null) entity.setSalesOrderId(dto.getSalesOrderId());
         if (dto.getCustomerId() != null) entity.setCustomerId(dto.getCustomerId());
@@ -247,6 +249,7 @@ public class Glass3dConfigurationService {
         copy.setCompanyId(companyId);
         copy.setModelId(source.getModelId());
         copy.setProductId(source.getProductId());
+        copy.setGlassConfigurationId(source.getGlassConfigurationId());
         copy.setQuotationId(source.getQuotationId());
         copy.setSalesOrderId(source.getSalesOrderId());
         copy.setCustomerId(source.getCustomerId());
@@ -365,6 +368,7 @@ public class Glass3dConfigurationService {
         dto.setCompanyId(entity.getCompanyId());
         dto.setModelId(entity.getModelId());
         dto.setProductId(entity.getProductId());
+        dto.setGlassConfigurationId(entity.getGlassConfigurationId());
         dto.setQuotationId(entity.getQuotationId());
         dto.setSalesOrderId(entity.getSalesOrderId());
         dto.setCustomerId(entity.getCustomerId());

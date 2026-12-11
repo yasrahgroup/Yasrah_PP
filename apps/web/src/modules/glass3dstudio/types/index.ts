@@ -105,6 +105,8 @@ export type ViewerMode = 'assembled' | 'exploded' | 'cross-section';
 export type CameraPreset = 'isometric' | 'front' | 'side' | 'top' | 'edge';
 
 export interface Glass3dCustomProperties {
+  /** Solid glass + interlayer thickness, excluding insulating cavities (mm). */
+  solidStackThicknessMm?: number;
   bendRadiusMm?: number;
   arcAngleDeg?: number;
   customShapePreset?: CustomShapePreset;

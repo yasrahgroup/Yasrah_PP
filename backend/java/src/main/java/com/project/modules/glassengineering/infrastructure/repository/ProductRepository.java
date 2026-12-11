@@ -9,6 +9,8 @@ import java.util.UUID;
 
 public interface ProductRepository extends JpaRepository<ProductEntity, UUID> {
     Optional<ProductEntity> findByCode(String code);
+    Optional<ProductEntity> findByIdAndTenantId(UUID id, UUID tenantId);
+    List<ProductEntity> findAllByTenantIdAndIdIn(UUID tenantId, Iterable<UUID> ids);
     List<ProductEntity> findByDeletedAtIsNullOrderByNameAsc();
     List<ProductEntity> findByDeletedAtIsNullAndNameContainingIgnoreCaseOrDeletedAtIsNullAndCodeContainingIgnoreCaseOrderByNameAsc(String name, String code);
 }

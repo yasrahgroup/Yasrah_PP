@@ -1,5 +1,6 @@
 package com.project.modules.projects.domain.model;
 
+import com.project.modules.tenancy.api.TenantContext;
 import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -13,6 +14,9 @@ public class ProjectEntity {
     @Id
     @Column(columnDefinition = "uuid")
     private UUID id;
+
+    @Column(name = "tenant_id", nullable = false, columnDefinition = "uuid")
+    private UUID tenantId;
 
     @Column(name = "customer_id", nullable = false, columnDefinition = "uuid")
     private UUID customerId;
@@ -60,6 +64,7 @@ public class ProjectEntity {
     @PrePersist
     void onCreate() {
         if (id == null) id = UUID.randomUUID();
+        if (tenantId == null) tenantId = TenantContext.currentOrDefault();
         Instant now = Instant.now();
         if (createdAt == null) createdAt = now;
         updatedAt = now;
@@ -72,6 +77,8 @@ public class ProjectEntity {
 
     public UUID getId() { return id; }
     public void setId(UUID id) { this.id = id; }
+    public UUID getTenantId() { return tenantId; }
+    public void setTenantId(UUID tenantId) { this.tenantId = tenantId; }
     public UUID getCustomerId() { return customerId; }
     public void setCustomerId(UUID customerId) { this.customerId = customerId; }
     public String getName() { return name; }

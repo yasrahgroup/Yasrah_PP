@@ -1,5 +1,6 @@
 package com.project.modules.production.domain.model;
 
+import com.project.modules.tenancy.api.TenantContext;
 import jakarta.persistence.*;
 import java.time.Instant;
 import java.util.UUID;
@@ -11,6 +12,9 @@ public class JobCardEntity {
     @Id
     @Column(columnDefinition = "uuid")
     private UUID id;
+
+    @Column(name = "tenant_id", nullable = false, columnDefinition = "uuid")
+    private UUID tenantId;
 
     @Column(name = "job_card_no", nullable = false, unique = true, length = 40)
     private String jobCardNo;
@@ -50,6 +54,7 @@ public class JobCardEntity {
     @PrePersist
     void onCreate() {
         if (id == null) id = UUID.randomUUID();
+        if (tenantId == null) tenantId = TenantContext.currentOrDefault();
         if (qrToken == null) qrToken = UUID.randomUUID();
         Instant now = Instant.now();
         if (createdAt == null) createdAt = now;
@@ -63,6 +68,8 @@ public class JobCardEntity {
 
     public UUID getId() { return id; }
     public void setId(UUID id) { this.id = id; }
+    public UUID getTenantId() { return tenantId; }
+    public void setTenantId(UUID tenantId) { this.tenantId = tenantId; }
     public String getJobCardNo() { return jobCardNo; }
     public void setJobCardNo(String jobCardNo) { this.jobCardNo = jobCardNo; }
     public UUID getProductionOrderId() { return productionOrderId; }

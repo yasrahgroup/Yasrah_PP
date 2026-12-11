@@ -20,11 +20,11 @@ interface ModalProps {
 }
 
 const sizeStyles: Record<ModalSize, string> = {
-  sm: 'max-w-sm',
-  md: 'max-w-md',
-  lg: 'max-w-lg',
-  xl: 'max-w-xl',
-  full: 'max-w-4xl',
+  sm: 'max-w-modal-sm',
+  md: 'max-w-modal-md',
+  lg: 'max-w-modal-lg',
+  xl: 'max-w-modal-xl',
+  full: 'max-w-modal-full',
 };
 
 export function Modal({
@@ -82,7 +82,11 @@ export function Modal({
     // Focus the modal only if focus is not already inside it
     setTimeout(() => {
       if (modalRef.current && !modalRef.current.contains(document.activeElement)) {
-        modalRef.current.focus();
+        // Focus first focusable element instead of modal container
+        const firstFocusable = modalRef.current.querySelector<HTMLElement>(
+          'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+        );
+        firstFocusable?.focus();
       }
     }, 0);
 
@@ -129,10 +133,10 @@ export function Modal({
             <button
               type="button"
               onClick={onClose}
-              className="p-1 text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-bg-primary)] rounded-lg transition-colors focus-ring"
+              className="p-1 text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-bg-primary)] rounded-lg transition-colors focus-ring min-w-[var(--touch-target-min)] min-h-[var(--touch-target-min)] flex items-center justify-center"
               aria-label="Close modal"
             >
-              <X className="w-5 h-5" aria-hidden="true" />
+              <X className="w-icon-md h-icon-md" aria-hidden="true" />
             </button>
           )}
         </div>

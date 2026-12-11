@@ -39,7 +39,7 @@ public class RecordController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PRODUCTION.ORDER.CREATE')")
     public ProductionOrderResponse create(
             @Valid @RequestBody ProductionOrderCreate request,
             @AuthenticationPrincipal UserPrincipal user
@@ -48,7 +48,7 @@ public class RecordController {
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PRODUCTION.ORDER.UPDATE')")
     public ProductionOrderResponse update(
             @PathVariable UUID id,
             @Valid @RequestBody ProductionOrderUpdate request
@@ -58,7 +58,7 @@ public class RecordController {
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PRODUCTION.ORDER.UPDATE')")
     public void delete(@PathVariable UUID id) {
         orderService.deleteOrder(id);
     }

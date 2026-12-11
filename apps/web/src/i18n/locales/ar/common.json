@@ -1,0 +1,12 @@
+{
+  "welcome.title": "مرحباً بكم في نظام إدارة الزجاج",
+  "button.save": "حفظ",
+  "button.cancel": "إلغاء",
+  "button.reset": "إعادة تعيين",
+  "language.title": "اللغة",
+  "language.english": "الإنجليزية",
+  "language.arabic": "العربية",
+  "language.disabled": "دعم تعدد اللغات غير مفعل",
+  "language.saved": "تم حفظ تفضيل اللغة",
+  "language.failed": "تعذر حفظ تفضيل اللغة"
+}
