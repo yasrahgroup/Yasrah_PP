@@ -20,16 +20,36 @@ public class CrmController {
         this.crmService = crmService;
     }
 
+    @PostMapping("/customers")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("@authz.allow(authentication, 'CRM.CUSTOMER.CREATE', 'CRM.CUSTOMER_MANAGEMENT')")
+    public CustomerProfileResponse createCustomer(@Valid @RequestBody CustomerCreateRequest req) {
+        return crmService.createCustomer(req);
+    }
+
     @GetMapping("/customers")
     @PreAuthorize("@authz.allow(authentication, 'CRM.CUSTOMER.VIEW', 'CRM.CUSTOMER_MANAGEMENT')")
     public List<CustomerProfileResponse> listCustomers(@RequestParam(required = false) String search) {
         return crmService.listCustomerProfiles(search);
     }
 
+    @GetMapping("/customers/{customerId}")
+    @PreAuthorize("@authz.allow(authentication, 'CRM.CUSTOMER.VIEW', 'CRM.CUSTOMER_MANAGEMENT')")
+    public CustomerProfileResponse getCustomer(@PathVariable UUID customerId) {
+        return crmService.getCustomerProfile(customerId);
+    }
+
     @PutMapping("/customers/{customerId}")
     @PreAuthorize("@authz.allow(authentication, 'CRM.CUSTOMER.UPDATE', 'CRM.CUSTOMER_MANAGEMENT')")
     public CustomerProfileResponse updateCustomer(@PathVariable UUID customerId, @Valid @RequestBody CustomerUpdateRequest req) {
         return crmService.updateCustomer(customerId, req);
+    }
+
+    @DeleteMapping("/customers/{customerId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("@authz.allow(authentication, 'CRM.CUSTOMER.DELETE', 'CRM.CUSTOMER_MANAGEMENT')")
+    public void deleteCustomer(@PathVariable UUID customerId) {
+        crmService.deleteCustomer(customerId);
     }
 
     @GetMapping("/customers/{customerId}/history")
@@ -73,8 +93,11 @@ public class CrmController {
 
     @PostMapping("/leads/{leadId}/convert")
     @PreAuthorize("@authz.allow(authentication, 'CRM.CUSTOMER.CREATE', 'CRM.LEAD_MANAGEMENT')")
-    public CustomerProfileResponse convertLead(@PathVariable UUID leadId) {
-        return crmService.convertLeadToCustomer(leadId);
+    public CustomerProfileResponse convertLead(
+            @PathVariable UUID leadId,
+            @RequestBody(required = false) LeadConvertRequest req
+    ) {
+        return crmService.convertLeadToCustomer(leadId, req);
     }
 
     @GetMapping("/opportunities")

@@ -1,1051 +1,1278 @@
-import { useState, useRef, useCallback } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  Calculator,
+  AlertTriangle,
+  CheckCircle2,
+  ClipboardCheck,
+  Cog,
+  Edit3,
   Layers,
-  Shield,
-  TrendingUp,
-  Menu,
-  Loader2,
-  Settings,
-  Layer,
-  LucideIcon,
-  Corners,
-  Settings as SettingsIcon,
-  Palette,
-  Eye,
-  Export,
-  ZoomIn,
-  ZoomOut,
-  Grid,
-  Layout,
-  View,
-  Globe,
-  Folder,
-  FileText,
-  FolderOpen,
-  MenuRounded,
-  LogOut,
-  ArrowLeft,
-  ArrowRight,
+  Plus,
   RefreshCw,
-  HelpCircle,
+  Search,
+  ShieldCheck,
+  Trash2,
+  X,
 } from 'lucide-react';
-import { useTranslation } from 'react-i18next';
+import {
+  glassConfigurationApi,
+  type GlassConfigurationCreatePayload,
+  type GlassConfigurationRecord,
+  type GlassLayerPayload,
+} from '../../../shared/api/endpoints';
+import { Button } from '../../../shared/components/ui/Button';
 import { useAppToast } from '../../../App';
-import { useNavigate } from 'react-router-dom';
-import { GlassLayerRequest, GlassConfigurationCreateRequest, GlassConfigurationUpdateRequest, GlassValidationResult, BomComponentDto, RoutingStepDto } from '@yasrah/api-client';
+import { getApiErrorMessage } from '../../../shared/utilities/errors';
 
-import { GLASS_SUBSTRATE_PRESETS, EDGE_FINISH_PRESETS } from './EstimationPage';
+type GlazingType = GlassConfigurationRecord['glazing_type'];
+type LayerType = GlassLayerPayload['layer_type'];
+type InspectorTab = 'buildup' | 'bom' | 'routing';
 
-// ============================================================
-// Master Data Types
-// ============================================================
+const GLAZING_TYPES: ReadonlyArray<GlazingType> = ['SINGLE', 'DOUBLE', 'TRIPLE', 'LAMINATED', 'CUSTOM'];
+const LAYER_TYPES: ReadonlyArray<{ value: LayerType; label: string }> = [
+  { value: 'GLASS_PANE', label: 'Glass Pane' },
+  { value: 'SPACER_CAVITY', label: 'Spacer Cavity' },
+  { value: 'PVB_INTERLAYER', label: 'PVB Interlayer' },
+  { value: 'SGP_INTERLAYER', label: 'SGP Interlayer' },
+  { value: 'COATING', label: 'Coating' },
+];
+const EDGE_PROCESS_OPTIONS = ['SEAMED', 'FLAT_POLISHED', 'BEVELED', 'MITERED', 'PENCIL_POLISHED'] as const;
 
-export type LayerType = 'STRUCTURAL' | 'INSULATION' | 'COATING' | 'LAMINATION' | 'PRINT' | 'CUSTOM';
-
-export interface LayerFormValues {
-  layerSequence: number;
-  layerType: LayerType;
-  materialId: UUID | null;
-  glassType: string;
-  thicknessMm: number;
-  tint: string;
-  coating: string;
-  spacerMaterial: string;
-  gasFill: string;
-  propertiesJson: string;
-}
-
-export interface EdgeProcessingFormValues {
-  edgeType: 'NONE' | 'ARRIS' | 'FLAT_POLISH' | 'BEVEL' | 'MITER';
-  edgeWidthMm: number;
-  edgeAngleDegrees: number;
-  polishLevel: string;
-  arrisRemoval: boolean;
-}
-
-export interface DrillingCutoutFormValues {
-  drillingCount: number;
-  cutoutCount: number;
-  customPropertiesJson: string;
-}
-
-export interface GlassConfigurationFormValues {
+interface ConfigurationFormState {
   code: string;
   name: string;
   description: string;
-  glazingType: string;
+  glazing_type: GlazingType;
   shape: string;
-  widthMm: number;
-  heightMm: number;
-  temperingRequired: boolean;
-  heatSoakRequired: boolean;
-  edgeProcessType: string;
-  drillingCount: number;
-  cutoutCount: number;
-  customPropertiesJson: string;
-  layers: LayerFormValues[];
+  width_mm: number;
+  height_mm: number;
+  tempering_required: boolean;
+  heat_soak_required: boolean;
+  edge_process_type: string;
+  drilling_count: number;
+  cutout_count: number;
+  layers: GlassLayerPayload[];
 }
 
-export type ConfigurationView = 'overview' | 'layers' | 'edge-processing' | 'drilling-cutouts' | '3d-preview' | 'thermal-cert';
-
-export interface ThermalCertData {
-  uValue: number;
-  acousticDb: number;
-  lightTransmission: number;
-  shgc: number;
-  totalThickness: number;
-  areaM2: number;
-  certificationId: string;
-  generatedAt: string;
-}
-
-// ============================================================
-// ConfigurationPage - Main Component
-// ============================================================
-
-export const ConfigurationPage = () => {
-  const { t } = useTranslation();
-  const toast = useAppToast();
-  const navigate = useNavigate();
-  const queryClient = useQueryClient();
-
-  // Form state
-  const [form, setForm] = useState<GlassConfigurationFormValues>({
+function createDefaultForm(): ConfigurationFormState {
+  return {
     code: '',
     name: '',
     description: '',
-    glazingType: 'CLEAR',
-    shape: 'RECTANGULAR',
-    widthMm: 1000,
-    heightMm: 1000,
-    temperingRequired: false,
-    heatSoakRequired: false,
-    edgeProcessType: 'FLAT_POLISH',
-    drillingCount: 0,
-    cutoutCount: 0,
-    customPropertiesJson: '{}',
-    layers: [],
-  });
+    glazing_type: 'DOUBLE',
+    shape: 'RECTANGLE',
+    width_mm: 1200,
+    height_mm: 2400,
+    tempering_required: true,
+    heat_soak_required: false,
+    edge_process_type: 'FLAT_POLISHED',
+    drilling_count: 0,
+    cutout_count: 0,
+    layers: [
+      {
+        layer_sequence: 1,
+        layer_type: 'GLASS_PANE',
+        glass_type: 'CLEAR_FLOAT',
+        thickness_mm: 6,
+        tint: 'CLEAR',
+        coating: 'LOW_E',
+      },
+      {
+        layer_sequence: 2,
+        layer_type: 'SPACER_CAVITY',
+        thickness_mm: 16,
+        spacer_material: 'WARM_EDGE',
+        gas_fill: 'ARGON_90',
+      },
+      {
+        layer_sequence: 3,
+        layer_type: 'GLASS_PANE',
+        glass_type: 'CLEAR_FLOAT',
+        thickness_mm: 6,
+        tint: 'CLEAR',
+      },
+    ],
+  };
+}
 
-  const [view, setView] = useState<ConfigurationView>('overview');
-  const [layersExpanded, setLayersExpanded] = useState(false);
-  const [edgeExpanded, setEdgeExpanded] = useState(false);
-  const [drillingExpanded, setDrillingExpanded] = useState(false);
+function formFromRecord(record: GlassConfigurationRecord): ConfigurationFormState {
+  return {
+    code: record.code,
+    name: record.name,
+    description: record.description ?? '',
+    glazing_type: record.glazing_type,
+    shape: record.shape || 'RECTANGLE',
+    width_mm: Number(record.width_mm) || 1200,
+    height_mm: Number(record.height_mm) || 2400,
+    tempering_required: Boolean(record.tempering_required),
+    heat_soak_required: Boolean(record.heat_soak_required),
+    edge_process_type: record.edge_process_type ?? 'FLAT_POLISHED',
+    drilling_count: record.drilling_count ?? 0,
+    cutout_count: record.cutout_count ?? 0,
+    layers: record.layers.length
+      ? record.layers.map((layer, index) => ({
+          layer_sequence: layer.layer_sequence || index + 1,
+          layer_type: layer.layer_type,
+          material_id: layer.material_id ?? null,
+          glass_type: layer.glass_type ?? '',
+          thickness_mm: Number(layer.thickness_mm) || 0,
+          tint: layer.tint ?? '',
+          coating: layer.coating ?? '',
+          spacer_material: layer.spacer_material ?? '',
+          gas_fill: layer.gas_fill ?? '',
+          interlayer_type: layer.interlayer_type ?? '',
+        }))
+      : createDefaultForm().layers,
+  };
+}
 
-  // Ref for 3D canvas
-  const canvasRef = useRef<HTMLDivElement>(null);
+function statusBadgeStyle(status: string): string {
+  switch (status) {
+    case 'APPROVED':
+    case 'VALID':
+      return 'bg-[var(--color-status-success-bg)] text-[var(--color-status-success-text)] border-[var(--color-status-success-border)]';
+    case 'VALIDATED':
+    case 'PENDING':
+      return 'bg-[var(--color-status-info-bg)] text-[var(--color-status-info-text)] border-[var(--color-status-info-border)]';
+    case 'WARNING':
+      return 'bg-[var(--color-status-warning-bg)] text-[var(--color-status-warning-text)] border-[var(--color-status-warning-border)]';
+    case 'INVALID':
+      return 'bg-[var(--color-status-danger-bg)] text-[var(--color-status-danger-text)] border-[var(--color-status-danger-border)]';
+    default:
+      return 'bg-[var(--color-status-neutral-bg)] text-[var(--color-status-neutral-text)] border-[var(--color-status-neutral-border)]';
+  }
+}
 
-  // Modal states
-  const [showLayerModal, setShowLayerModal] = useState(false);
-  const [showEditLayerModal, setShowEditLayerModal] = useState(false);
-  const [editingLayerIndex, setEditingLayerIndex] = useState(-1);
-  const [showThermalCertModal, setShowThermalCertModal] = useState(false);
-  const [thermalCertData, setThermalCertData] = useState<ThermalCertData>({
-    uValue: 0,
-    acousticDb: 0,
-    lightTransmission: 0,
-    shgc: 0,
-    totalThickness: 0,
-    areaM2: 0,
-    certificationId: '',
-    generatedAt: new Date().toISOString(),
-  });
+function layerColorClass(type: LayerType): string {
+  switch (type) {
+    case 'GLASS_PANE':
+      return 'bg-[#dbeafe] border-[#60a5fa] text-[#1e3a8a]';
+    case 'SPACER_CAVITY':
+      return 'bg-[#f1f5f9] border-[#94a3b8] text-[#334155]';
+    case 'PVB_INTERLAYER':
+    case 'SGP_INTERLAYER':
+      return 'bg-[#fef3c7] border-[#f59e0b] text-[#78350f]';
+    case 'COATING':
+      return 'bg-[#ccfbf1] border-[#14b8a6] text-[#134e4a]';
+  }
+}
 
-  // API calls (mock/inject - backend endpoints will be connected in integration)
-  const { data: configurations = [], isLoading } = useQuery({
+export function ConfigurationPage() {
+  const toast = useAppToast();
+  const queryClient = useQueryClient();
+
+  const [searchQuery, setSearchQuery] = useState('');
+  const [glazingFilter, setGlazingFilter] = useState<string>('ALL');
+  const [statusFilter, setStatusFilter] = useState<string>('ALL');
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [inspectorTab, setInspectorTab] = useState<InspectorTab>('buildup');
+
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editingRecord, setEditingRecord] = useState<GlassConfigurationRecord | null>(null);
+  const [formState, setFormState] = useState<ConfigurationFormState>(createDefaultForm);
+  const [formError, setFormError] = useState<string | null>(null);
+
+  const configsQuery = useQuery({
     queryKey: ['glass-configurations'],
-    queryFn: async () => {
-      // TODO: Replace with actual API call once backend is integrated
-      return [];
-    },
+    queryFn: () => glassConfigurationApi.list(),
   });
 
-  const { mutate: createConfigMutation } = useMutation({
-    mutationFn: (data: GlassConfigurationCreateRequest) => {
-      // TODO: Replace with actual API call
-      console.log('Create config:', data);
-      return {} as any;
-    },
-    onSuccess: () => {
-      toast.success(t('configuration.create_success'));
-      queryClient.invalidateQueries({ queryKey: ['glass-configurations'] });
-      setForm({
-        code: '',
-        name: '',
-        description: '',
-        glazingType: 'CLEAR',
-        shape: 'RECTANGULAR',
-        widthMm: 1000,
-        heightMm: 1000,
-        temperingRequired: false,
-        heatSoakRequired: false,
-        edgeProcessType: 'FLAT_POLISH',
-        drillingCount: 0,
-        cutoutCount: 0,
-        customPropertiesJson: '{}',
-        layers: [],
-      });
-      setView('overview');
-    },
-    onError: (err) => {
-      toast.error(t('configuration.create_error') || 'Failed to create configuration');
-    },
-  });
+  const configurations = useMemo(() => configsQuery.data ?? [], [configsQuery.data]);
 
-  const { mutate: updateConfigMutation } = useMutation({
-    mutationFn: (data: GlassConfigurationUpdateRequest) => {
-      // TODO: Replace with actual API call
-      console.log('Update config:', data);
-      return {} as any;
-    },
-    onSuccess: () => {
-      toast.success(t('configuration.update_success'));
-      queryClient.invalidateQueries({ queryKey: ['glass-configurations'] });
-      setView('overview');
-    },
-    onError: (err) => {
-      toast.error(t('configuration.update_error') || 'Failed to update configuration');
-    },
-  });
-
-  // Add layer
-  const addLayer = useCallback(() => {
-    const newLayer: LayerFormValues = {
-      layerSequence: form.layers.length + 1,
-      layerType: 'STRUCTURAL',
-      materialId: null,
-      glassType: 'CLEAR',
-      thicknessMm: 10,
-      tint: '',
-      coating: '',
-      spacerMaterial: '',
-      gasFill: '',
-      propertiesJson: '{}',
-    };
-    setForm(prev => ({
-      ...prev,
-      layers: [...prev.layers, newLayer],
-    }));
-  }, []);
-
-  // Remove layer
-  const removeLayer = useCallback((index: number) => {
-    setForm(prev => {
-      const newLayers = [...prev.layers];
-      newLayers.splice(index, 1);
-      // Renumber sequences
-      newLayers.forEach((layer, i) => {
-        layer.layerSequence = i + 1;
-      });
-      return { ...prev, layers: newLayers };
+  const filteredConfigurations = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return configurations.filter((cfg) => {
+      if (glazingFilter !== 'ALL' && cfg.glazing_type !== glazingFilter) return false;
+      if (statusFilter !== 'ALL' && cfg.status !== statusFilter) return false;
+      if (!q) return true;
+      return (
+        cfg.code.toLowerCase().includes(q) ||
+        cfg.name.toLowerCase().includes(q) ||
+        (cfg.description ?? '').toLowerCase().includes(q)
+      );
     });
-  }, []);
+  }, [configurations, searchQuery, glazingFilter, statusFilter]);
 
-  // Edit layer
-  const editLayer = useCallback((index: number, layerData: LayerFormValues) => {
-    setEditingLayerIndex(index);
-    setForm(prev => ({
-      ...prev,
-      layers: prev.layers.map((l, i) =>
-        i === index ? { ...l, ...layerData } : l
-      ),
-    }));
-    setShowEditLayerModal(true);
-  }, []);
+  const selectedConfig = useMemo(() => {
+    if (!filteredConfigurations.length) return null;
+    if (selectedId) {
+      const exact = filteredConfigurations.find((c) => c.id === selectedId);
+      if (exact) return exact;
+    }
+    return filteredConfigurations[0];
+  }, [filteredConfigurations, selectedId]);
 
-  // Save edited layer
-  const saveEditedLayer = useCallback(() => {
-    if (editingLayerIndex >= 0 && editingLayerIndex < form.layers.length) {
-      setForm(prev => ({
-        ...prev,
-        layers: prev.layers.map((l, i) =>
-          i === editingLayerIndex
-            ? { ...l, layerSequence: editingLayerIndex + 1 }
-            : l
-        ),
+  const metrics = useMemo(() => {
+    const total = configurations.length;
+    const approved = configurations.filter((c) => c.status === 'APPROVED').length;
+    const withUValue = configurations.filter((c) => typeof c.u_value_wm2k === 'number' && c.u_value_wm2k > 0);
+    const avgUValue = withUValue.length
+      ? withUValue.reduce((sum, c) => sum + Number(c.u_value_wm2k ?? 0), 0) / withUValue.length
+      : 0;
+    const temperedCount = configurations.filter((c) => c.tempering_required).length;
+    return { total, approved, avgUValue, temperedCount };
+  }, [configurations]);
+
+  const saveMutation = useMutation({
+    mutationFn: async (payload: ConfigurationFormState) => {
+      const normalizedLayers: GlassLayerPayload[] = payload.layers.map((layer, index) => ({
+        layer_sequence: index + 1,
+        layer_type: layer.layer_type,
+        glass_type: layer.glass_type?.trim() || undefined,
+        thickness_mm: Number(layer.thickness_mm),
+        tint: layer.tint?.trim() || undefined,
+        coating: layer.coating?.trim() || undefined,
+        spacer_material: layer.spacer_material?.trim() || undefined,
+        gas_fill: layer.gas_fill?.trim() || undefined,
+        interlayer_type: layer.interlayer_type?.trim() || undefined,
       }));
-    }
-    setShowEditLayerModal(false);
-    setEditingLayerIndex(-1);
-  }, []);
 
-  // ============================================================
-  // U-Value Calculation (EN 673 physics engine)
-  // ============================================================
-
-  const calculateUValue = useCallback((layers: LayerFormValues[]): BigDecimal => {
-    // Physics engine: U-value calculation per EN 673
-    // Based on layer thermal resistances
-    let totalRsi = BigDecimal.ZERO;
-    let totalThickness = BigDecimal.ZERO;
-
-    for (const layer of layers) {
-      const thickness = BigDecimal.valueOf(layer.thicknessMm || 0);
-      totalThickness = totalThickness.add(thickness);
-
-      // Approximate R-values per meter thickness (m²·K/W per mm)
-      // Structural glass: ~0.01 per mm
-      // Insulation: ~0.04 per mm
-      // Coating: ~0.005 per mm
-      let rValue: BigDecimal;
-      switch (layer.layerType) {
-        case 'STRUCTURAL':
-          rValue = BigDecimal.valueOf(0.01).multiply(thickness);
-          break;
-        case 'INSULATION':
-          rValue = BigDecimal.valueOf(0.04).multiply(thickness);
-          break;
-        case 'COATING':
-          rValue = BigDecimal.valueOf(0.005).multiply(thickness);
-          break;
-        case 'LAMINATION':
-          rValue = BigDecimal.valueOf(0.02).multiply(thickness);
-          break;
-        case 'PRINT':
-          rValue = BigDecimal.valueOf(0.008).multiply(thickness);
-          break;
-        default:
-          rValue = BigDecimal.valueOf(0.01).multiply(thickness);
+      if (editingRecord) {
+        return glassConfigurationApi.update(editingRecord.id, {
+          name: payload.name.trim(),
+          description: payload.description.trim() || undefined,
+          glazing_type: payload.glazing_type,
+          shape: payload.shape.trim() || 'RECTANGLE',
+          width_mm: Number(payload.width_mm),
+          height_mm: Number(payload.height_mm),
+          tempering_required: payload.tempering_required,
+          heat_soak_required: payload.heat_soak_required,
+          edge_process_type: payload.edge_process_type || undefined,
+          drilling_count: Number(payload.drilling_count) || 0,
+          cutout_count: Number(payload.cutout_count) || 0,
+          layers: normalizedLayers,
+          expected_version: editingRecord.version,
+        });
       }
-      totalRsi = totalRsi.add(rValue);
+
+      const createPayload: GlassConfigurationCreatePayload = {
+        code: payload.code.trim().toUpperCase(),
+        name: payload.name.trim(),
+        description: payload.description.trim() || undefined,
+        glazing_type: payload.glazing_type,
+        shape: payload.shape.trim() || 'RECTANGLE',
+        width_mm: Number(payload.width_mm),
+        height_mm: Number(payload.height_mm),
+        tempering_required: payload.tempering_required,
+        heat_soak_required: payload.heat_soak_required,
+        edge_process_type: payload.edge_process_type || undefined,
+        drilling_count: Number(payload.drilling_count) || 0,
+        cutout_count: Number(payload.cutout_count) || 0,
+        layers: normalizedLayers,
+      };
+      return glassConfigurationApi.create(createPayload);
+    },
+    onSuccess: (saved) => {
+      void queryClient.invalidateQueries({ queryKey: ['glass-configurations'] });
+      setSelectedId(saved.id);
+      setModalOpen(false);
+      setEditingRecord(null);
+      toast.success(
+        editingRecord ? 'Configuration updated' : 'Configuration created',
+        `${saved.code} — ${saved.name} saved with ${saved.layers.length} layer(s).`
+      );
+    },
+    onError: (error: unknown) => {
+      const message = getApiErrorMessage(error, 'Unable to save glass configuration.');
+      setFormError(message);
+      toast.error('Save failed', message);
+    },
+  });
+
+  const validateMutation = useMutation({
+    mutationFn: (id: string) => glassConfigurationApi.validate(id),
+    onSuccess: (result) => {
+      void queryClient.invalidateQueries({ queryKey: ['glass-configurations'] });
+      if (result.valid) {
+        toast.success(
+          'Engineering validation passed',
+          `Total thickness ${Number(result.total_thickness_mm).toFixed(1)} mm · U-value ${Number(result.estimated_u_value_wm2k).toFixed(2)} W/m²K.`
+        );
+      } else {
+        toast.error(
+          'Validation issues detected',
+          `${result.issues.length} engineering issue(s) flagged on this buildup.`
+        );
+      }
+    },
+    onError: (error: unknown) =>
+      toast.error('Validation failed', getApiErrorMessage(error, 'Could not validate configuration.')),
+  });
+
+  const bomRoutingMutation = useMutation({
+    mutationFn: (id: string) => glassConfigurationApi.generateBomAndRouting(id),
+    onSuccess: (result) => {
+      void queryClient.invalidateQueries({ queryKey: ['glass-configurations'] });
+      setInspectorTab('bom');
+      toast.success(
+        'BOM & routing generated',
+        `${result.bom.length} BOM item(s) and ${result.routing.length} routing step(s) calculated.`
+      );
+    },
+    onError: (error: unknown) =>
+      toast.error(
+        'Generation failed',
+        getApiErrorMessage(error, 'Could not generate BOM and routing.')
+      ),
+  });
+
+  const approveMutation = useMutation({
+    mutationFn: (cfg: GlassConfigurationRecord) =>
+      glassConfigurationApi.approve(cfg.id, cfg.version),
+    onSuccess: (approved) => {
+      void queryClient.invalidateQueries({ queryKey: ['glass-configurations'] });
+      toast.success(
+        'Configuration approved',
+        `${approved.code} is now approved for estimation and production release.`
+      );
+    },
+    onError: (error: unknown) =>
+      toast.error('Approval failed', getApiErrorMessage(error, 'Could not approve configuration.')),
+  });
+
+  const openCreateModal = () => {
+    setEditingRecord(null);
+    setFormState(createDefaultForm());
+    setFormError(null);
+    setModalOpen(true);
+  };
+
+  const openEditModal = (record: GlassConfigurationRecord) => {
+    setEditingRecord(record);
+    setFormState(formFromRecord(record));
+    setFormError(null);
+    setModalOpen(true);
+  };
+
+  const updateLayer = (index: number, patch: Partial<GlassLayerPayload>) => {
+    setFormState((prev) => ({
+      ...prev,
+      layers: prev.layers.map((layer, idx) => (idx === index ? { ...layer, ...patch } : layer)),
+    }));
+  };
+
+  const addLayer = () => {
+    setFormState((prev) => ({
+      ...prev,
+      layers: [
+        ...prev.layers,
+        {
+          layer_sequence: prev.layers.length + 1,
+          layer_type: 'GLASS_PANE',
+          glass_type: 'CLEAR_FLOAT',
+          thickness_mm: 6,
+          tint: 'CLEAR',
+        },
+      ],
+    }));
+  };
+
+  const removeLayer = (index: number) => {
+    setFormState((prev) => {
+      if (prev.layers.length <= 1) return prev;
+      return {
+        ...prev,
+        layers: prev.layers
+          .filter((_, idx) => idx !== index)
+          .map((layer, idx) => ({ ...layer, layer_sequence: idx + 1 })),
+      };
+    });
+  };
+
+  const handleSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    setFormError(null);
+
+    if (!editingRecord && !formState.code.trim()) {
+      setFormError('Configuration code is required.');
+      return;
+    }
+    if (!formState.name.trim()) {
+      setFormError('Configuration name is required.');
+      return;
+    }
+    if (formState.width_mm < 10 || formState.height_mm < 10) {
+      setFormError('Width and height must be at least 10 mm.');
+      return;
+    }
+    if (formState.layers.length === 0) {
+      setFormError('At least one glass or spacer layer is required.');
+      return;
+    }
+    if (formState.layers.some((l) => !Number.isFinite(l.thickness_mm) || l.thickness_mm <= 0)) {
+      setFormError('Every layer must have a positive thickness in mm.');
+      return;
     }
 
-    // U-value = 1 / total RSI
-    if (totalRsi.compareTo(BigDecimal.ZERO) > 0) {
-      return BigDecimal.ONE.divide(totalRsi, 4, BigDecimal.ROUND_HALF_UP);
-    }
-    return BigDecimal.valueOf(5.0); // Fallback: single pane approx 5.0 W/m²K
-  }, []);
+    saveMutation.mutate(formState);
+  };
 
-  // Acoustic calculation (Rw per EN ISO 140)
-  const calculateAcousticRw = useCallback((layers: LayerFormValues[]): BigDecimal => {
-    // Mass law: Rw ≈ 20 * log10(mass per m²) - 47
-    // For glass: mass = density × thickness
-    // Typical glass density: 2500 kg/m³
-    let totalMass = BigDecimal.ZERO;
-
-    for (const layer of layers) {
-      const thickness = BigDecimal.valueOf(layer.thicknessMm || 0).divide(BigDecimal.valueOf(1000), 4, BigDecimal.ROUND_HALF_UP); // m
-      const density = layer.layerType === 'INSULATION'
-        ? BigDecimal.valueOf(50) // insulation density kg/m³
-        : BigDecimal.valueOf(2500); // glass density kg/m³
-      const areaMass = density.multiply(thickness); // kg/m²
-      totalMass = totalMass.add(areaMass);
-    }
-
-    // Mass law approximation
-    if (totalMass.compareTo(BigDecimal.ZERO) > 0) {
-      const logMass = totalMass.multiply(BigDecimal.valueOf(20)).log10();
-      return logMass.multiply(BigDecimal.valueOf(20)).subtract(BigDecimal.valueOf(47)).max(BigDecimal.valueOf(0));
-    }
-    return BigDecimal.valueOf(20); // Fallback
-  }, []);
-
-  // VLT (Visible Light Transmission) calculation
-  const calculateVlt = useCallback((layers: LayerFormValues[]): BigDecimal => {
-    // Start with 100% for clear glass, reduce based on coatings/layers
-    let vlt = BigDecimal.valueOf(100);
-
-    for (const layer of layers) {
-      // Each layer reduces VLT based on type
-      const reductionFactor = layer.layerType === 'COATING'
-        ? BigDecimal.valueOf(0.9) // 10% reduction for coating
-        : layer.layerType === 'PRINT'
-          ? BigDecimal.valueOf(0.95)
-          : BigDecimal.valueOf(1.0); // No reduction for structural/insulation
-
-      vlt = vlt.multiply(reductionFactor);
-    }
-
-    return vlt.min(BigDecimal.valueOf(100)).max(BigDecimal.valueOf(0));
-  }, []);
-
-  // SHGC (Solar Heat Gain Coefficient) calculation
-  const calculateShgc = useCallback((layers: LayerFormValues[]): BigDecimal => {
-    // SHGC ≈ 0.85 × VLT for simple glazing, adjusted for low-E coatings
-    const vlt = calculateVlt(layers);
-
-    // Low-E coating significantly reduces SHGC
-    const hasLowE = layers.some(l => l.layerType === 'COATING');
-
-    let shgc = vlt.divide(BigDecimal.valueOf(100), 2, BigDecimal.ROUND_HALF_UP).multiply(BigDecimal.valueOf(0.85));
-
-    if (hasLowE) {
-      shgc = shgc.multiply(BigDecimal.valueOf(0.4)); // Low-E reduces SHGC by ~60%
-    }
-
-    return shgc.min(BigDecimal.valueOf(1.0)).max(BigDecimal.valueOf(0));
-  }, [calculateVlt]);
-
-  // ============================================================
-  // Thermal Certification Data
-  // ============================================================
-
-  const generateThermalCertification = useCallback(() => {
-    const totalThickness = BigDecimal.valueOf(form.widthMm).multiply(BigDecimal.valueOf(form.heightMm)).divide(BigDecimal.valueOf(1_000_000), 2, BigDecimal.ROUND_HALF_UP).multiply(
-      calculateUValue(form.layers)
-    ).abs();
-
-    const areaM2 = BigDecimal.valueOf(form.widthMm).divide(BigDecimal.valueOf(1000), 3, BigDecimal.ROUND_HALF_UP)
-      .multiply(BigDecimal.valueOf(form.heightMm).divide(BigDecimal.valueOf(1000), 3, BigDecimal.ROUND_HALF_UP));
-
-    const certData: ThermalCertData = {
-      uValue: calculateUValue(form.layers).doubleValue(),
-      acousticDb: calculateAcousticRw(form.layers).doubleValue(),
-      lightTransmission: calculateVlt(form.layers).doubleValue(),
-      shgc: calculateShgc(form.layers).doubleValue(),
-      totalThickness: Math.max(...form.layers.map(l => l.thicknessMm || 0), 0),
-      areaM2: areaM2.doubleValue(),
-      certificationId: `GLASS-CERT-${Date.now()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`,
-      generatedAt: new Date().toISOString(),
-    };
-
-    setThermalCertData(certData);
-    setShowThermalCertModal(true);
-  }, [calculateUValue, calculateAcousticRw, calculateVlt, calculateShgc]);
-
-  // ============================================================
-  // Rendering
-  // ============================================================
+  const formTotalThickness = useMemo(
+    () => formState.layers.reduce((sum, l) => sum + (Number(l.thickness_mm) || 0), 0),
+    [formState.layers]
+  );
 
   return (
-    <div className="min-h-screen bg-[var(--color-bg)] text-[var(--color-text)]">
-      <nav className="border-b border-[var(--color-border-subtle)] bg-[var(--color-bg-secondary)]/50 sticky top-0 z-20">
-        <div className="max-w-[1800px] mx-auto px-6 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <Calculator className="w-6 h-6 text-[var(--color-brand-primary)]" />
-            <h1 className="text-2xl font-bold page-title">{t('configuration.title', 'Glass Configuration')}</h1>
+    <div className="space-y-6">
+      {/* Page Header */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-[var(--color-border-subtle)] pb-4">
+        <div>
+          <h1 className="text-display-sm text-[var(--color-text-primary)]">
+            Glass Configurations
+          </h1>
+          <p className="text-body-sm text-[var(--color-text-secondary)] mt-1">
+            Define glazing buildups, run thermal &amp; structural validation, and generate manufacturing BOM and routing.
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="secondary"
+            size="sm"
+            leftIcon={<RefreshCw className="w-4 h-4" />}
+            onClick={() => void configsQuery.refetch()}
+            disabled={configsQuery.isFetching}
+          >
+            Refresh
+          </Button>
+          <Button
+            variant="primary"
+            size="sm"
+            leftIcon={<Plus className="w-4 h-4" />}
+            onClick={openCreateModal}
+          >
+            New Configuration
+          </Button>
+        </div>
+      </div>
+
+      {/* KPI Strip */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] p-4">
+          <div className="text-overline text-[var(--color-text-muted)]">Total Buildups</div>
+          <div className="mt-2 font-mono text-2xl font-semibold tabular-nums text-[var(--color-text-primary)]">
+            {metrics.total}
           </div>
-
-          <div className="flex items-center gap-4">
-            <button
-              type="button"
-              className="btn-secondary"
-              onClick={() => setView('overview')}
-              title={t('configuration.back_to_overview', 'Back to Overview')}
-            >
-              <ArrowLeft className="w-4 h-4" />
-              {t('common.overview', 'Overview')}
-            </button>
-
-            <button
-              type="button"
-              className="btn-primary"
-              onClick={() => createConfigMutation.mutate({
-                code: form.code,
-                name: form.name,
-                description: form.description,
-                glazingType: form.glazingType,
-                shape: form.shape,
-                widthMm: form.widthMm,
-                heightMm: form.heightMm,
-                temperingRequired: form.temperingRequired,
-                heatSoakRequired: form.heatSoakRequired,
-                edgeProcessType: form.edgeProcessType,
-                drillingCount: form.drillingCount,
-                cutoutCount: form.cutoutCount,
-                customPropertiesJson: form.customPropertiesJson,
-                layers: form.layers,
-              })}
-              disabled={createConfigMutation.isPending || form.code.trim().length === 0 || form.name.trim().length === 0}
-              title={t('configuration.create', 'Create Configuration')}
-            >
-              {createConfigMutation.isPending ? 'Creating...' : t('configuration.create_btn', 'Create Configuration')}
-            </button>
+          <div className="mt-1 text-caption text-[var(--color-text-secondary)]">
+            Active tenant specifications
           </div>
         </div>
-      </nav>
 
-      <main className="max-w-[1800px] mx-auto p-6">
-        {isLoading && (
-          <div className="flex min-h-[400px] items-center justify-center text-[var(--color-text-muted)]">
-            {t('common.loading', 'Loading configurations...')}
+        <div className="rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] p-4">
+          <div className="text-overline text-[var(--color-text-muted)]">Approved for Production</div>
+          <div className="mt-2 font-mono text-2xl font-semibold tabular-nums text-[var(--color-status-success-text)]">
+            {metrics.approved}
           </div>
-        )}
+          <div className="mt-1 text-caption text-[var(--color-text-secondary)]">
+            {metrics.total > 0 ? `${Math.round((metrics.approved / metrics.total) * 100)}% release-ready` : 'No specifications yet'}
+          </div>
+        </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Left Column: Configuration Form */}
-          <div className="lg:col-span-2 space-y-4">
-            <div className="card p-5 border border-[var(--color-border-subtle)]">
-              <h2 className="text-base font-semibold mb-4 flex items-center gap-2">
-                <Settings className="w-5 h-5 text-[var(--color-brand-primary)]" /> {t('configuration.details', 'Configuration Details')}
-              </h2>
+        <div className="rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] p-4">
+          <div className="text-overline text-[var(--color-text-muted)]">Avg. U-Value</div>
+          <div className="mt-2 font-mono text-2xl font-semibold tabular-nums text-[var(--color-text-primary)]">
+            {metrics.avgUValue > 0 ? metrics.avgUValue.toFixed(2) : '—'}
+            <span className="ml-1 text-xs font-normal text-[var(--color-text-muted)]">W/m²K</span>
+          </div>
+          <div className="mt-1 text-caption text-[var(--color-text-secondary)]">
+            Thermal transmittance across catalog
+          </div>
+        </div>
 
-              <form className="space-y-4">
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="label">{t('configuration.code', 'Code')} <span className="text-red-500">*</span></label>
-                    <input
-                      className="input"
-                      value={form.code}
-                      onChange={(e) => setForm({ ...form, code: e.target.value })}
-                      placeholder={t('configuration.code_placeholder', 'e.g., GLASS-001')}
-                    />
-                  </div>
-                  <div>
-                    <label className="label">{t('configuration.name', 'Name')} <span className="text-red-500">*</span></label>
-                    <input
-                      className="input"
-                      value={form.name}
-                      onChange={(e) => setForm({ ...form, name: e.target.value })}
-                      placeholder={t('configuration.name_placeholder', 'e.g., Clear Single Pane')}
-                    />
-                  </div>
-                </div>
+        <div className="rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] p-4">
+          <div className="text-overline text-[var(--color-text-muted)]">Tempered Specs</div>
+          <div className="mt-2 font-mono text-2xl font-semibold tabular-nums text-[var(--color-text-primary)]">
+            {metrics.temperedCount}
+          </div>
+          <div className="mt-1 text-caption text-[var(--color-text-secondary)]">
+            Require furnace tempering stage
+          </div>
+        </div>
+      </div>
 
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="label">{t('configuration.glazing_type', 'Glazing Type')}</label>
-                    <select
-                      className="input"
-                      value={form.glazingType}
-                      onChange={(e) => setForm({ ...form, glazingType: e.target.value })}
-                    >
-                      <option value="CLEAR">{t('configuration.clears', 'Clear')}</option>
-                      <option value="LOW_E">{t('configuration.low_e', 'Low-E')}</option>
-                      <option value="TINTED_GREY">{t('configuration.tinted_grey', 'Tinted Grey')}</option>
-                      <option value="EXTRA_CLEAR">{t('configuration.extra_clear', 'Extra Clear (Low Iron)')}</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="label">{t('configuration.shape', 'Shape')}</label>
-                    <select
-                      className="input"
-                      value={form.shape}
-                      onChange={(e) => setForm({ ...form, shape: e.target.value })}
-                    >
-                      <option value="RECTANGULAR">{t('configuration.rectangular', 'Rectangular')}</option>
-                      <option value="CIRCULAR">{t('configuration.circular', 'Circular')}</option>
-                      <option value="ARCHED">{t('configuration.arched', 'Arched')}</option>
-                      <option value="CUSTOM">{t('configuration.custom', 'Custom')}</option>
-                    </select>
-                  </div>
-                </div>
+      {/* Filter Bar */}
+      <div className="flex flex-col gap-3 rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] p-3 sm:flex-row sm:items-center">
+        <div className="relative flex-1">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-text-muted)]" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search by code, name, or specification..."
+            aria-label="Search glass configurations"
+            className="h-9 w-full rounded-md border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] pl-9 pr-3 text-body-sm text-[var(--color-text-primary)] focus:border-[var(--color-border-focus)] focus:outline-none"
+          />
+        </div>
+        <div className="flex items-center gap-2">
+          <select
+            aria-label="Filter by glazing type"
+            value={glazingFilter}
+            onChange={(e) => setGlazingFilter(e.target.value)}
+            className="h-9 rounded-md border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] px-3 text-body-sm text-[var(--color-text-primary)]"
+          >
+            <option value="ALL">All Glazing Types</option>
+            {GLAZING_TYPES.map((type) => (
+              <option key={type} value={type}>
+                {type}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="Filter by status"
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="h-9 rounded-md border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] px-3 text-body-sm text-[var(--color-text-primary)]"
+          >
+            <option value="ALL">All Statuses</option>
+            <option value="DRAFT">Draft</option>
+            <option value="VALIDATED">Validated</option>
+            <option value="APPROVED">Approved</option>
+          </select>
+        </div>
+      </div>
 
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="label">{t('configuration.width', 'Width (mm)')} <span className="text-red-500">*</span></label>
-                    <input
-                      className="input"
-                      type="number"
-                      value={form.widthMm}
-                      onChange={(e) => setForm({ ...form, widthMm: Number(e.target.value) })}
-                      min="100"
-                      max="3600"
-                      step="10"
-                    />
-                  </div>
-                  <div>
-                    <label className="label">{t('configuration.height', 'Height (mm)')} <span className="text-red-500">*</span></label>
-                    <input
-                      className="input"
-                      type="number"
-                      value={form.heightMm}
-                      onChange={(e) => setForm({ ...form, heightMm: Number(e.target.value) })}
-                      min="100"
-                      max="3600"
-                      step="10"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="label">{t('configuration.tempering', 'Tempering Required')}</label>
-                    <label className="relative flex items-center">
-                      <input
-                        type="checkbox"
-                        checked={form.temperingRequired}
-                        onChange={(e) => setForm({ ...form, temperingRequired: e.target.checked })}
-                        className="checkbox"
-                      />
-                      <span className="absolute left-2 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)] text-xs">{t('common.yes', 'Yes')}</span>
-                    </label>
-                  </div>
-                  <div>
-                    <label className="label">{t('configuration.heat_soak', 'Heat Soak Required')}</label>
-                    <label className="relative flex items-center">
-                      <input
-                        type="checkbox"
-                        checked={form.heatSoakRequired}
-                        onChange={(e) => setForm({ ...form, heatSoakRequired: e.target.checked })}
-                        className="checkbox"
-                      />
-                      <span className="absolute left-2 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)] text-xs">{t('common.yes', 'Yes')}</span>
-                    </label>
-                  </div>
-                </div>
-
-                <div>
-                  <label className="label">{t('configuration.edge_process', 'Edge Processing')}</label>
-                  <select
-                    className="input"
-                    value={form.edgeProcessType}
-                    onChange={(e) => setForm({ ...form, edgeProcessType: e.target.value })}
-                  >
-                    <option value="NONE">{t('configuration.no_edge', 'None / Raw Cut')}</option>
-                    <option value="ARRIS">{t('configuration.arris', 'Arrised / Seamed Edge')}</option>
-                    <option value="FLAT_POLISH">{t('configuration.flat_polish', 'Flat Ground & Polished')}</option>
-                    <option value="BEVEL">{t('configuration.bevel', 'Decorative Beveled Edge')}</option>
-                    <option value="MITER">{t('configuration.miter', '45° Mitered Chamfer')}</option>
-                  </select>
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="label">{t('configuration.drilling_count', 'Drilling Count')}</label>
-                    <input
-                      className="input"
-                      type="number"
-                      value={form.drillingCount}
-                      onChange={(e) => setForm({ ...form, drillingCount: Number(e.target.value) })}
-                      min="0"
-                      max="50"
-                    />
-                  </div>
-                  <div>
-                    <label className="label">{t('configuration.cutout_count', 'Cutout Count')}</label>
-                    <input
-                      className="input"
-                      type="number"
-                      value={form.cutoutCount}
-                      onChange={(e) => setForm({ ...form, cutoutCount: Number(e.target.value) })}
-                      min="0"
-                      max="50"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="label">{t('configuration.custom_properties', 'Custom Properties (JSON)')}</label>
-                  <textarea
-                    className="input textarea h-24 resize-y"
-                    value={form.customPropertiesJson}
-                    onChange={(e) => setForm({ ...form, customPropertiesJson: e.target.value })}
-                    placeholder={t('configuration.properties_placeholder', 'e.g., {"max_temp": 80, "certification": "CE"}')}
-                  />
-                </div>
-              </form>
-            </div>
-
-            {/* Layers Section */}
-            <div className="card p-5 border border-[var(--color-border-subtle)]">
-              <div className="flex items-center justify-between mb-3">
-                <h2 className="text-base font-semibold flex items-center gap-2">
-                  <Layers className="w-5 h-5 text-[var(--color-brand-primary)]" /> {t('configuration.layers', 'Layers ({})', form.layers.length)}
+      {/* Main Content: Loading / Error / Empty / Split Master-Detail */}
+      {configsQuery.isLoading ? (
+        <div className="rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] p-8 text-center">
+          <p className="text-body-sm text-[var(--color-text-secondary)]">
+            Loading glass configurations...
+          </p>
+        </div>
+      ) : configsQuery.isError ? (
+        <div className="rounded-lg border border-[var(--color-status-danger-border)] bg-[var(--color-status-danger-bg)] p-6">
+          <div className="flex items-start justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <AlertTriangle className="mt-0.5 h-5 w-5 text-[var(--color-status-danger-text)]" />
+              <div>
+                <h2 className="text-heading-sm text-[var(--color-status-danger-text)]">
+                  Unable to load glass configurations
                 </h2>
-                <button
-                  type="button"
-                  className="btn-sm btn-ghost text-[var(--color-brand-primary)] hover:text-[var(--color-brand-secondary)]"
-                  onClick={addLayer}
-                  title={t('configuration.add_layer', 'Add Layer')}
-                >
-                  <Plus className="w-3.5 h-3.5" /> {t('common.add', 'Add')}
-                </button>
+                <p className="mt-1 text-body-sm text-[var(--color-text-secondary)]">
+                  {getApiErrorMessage(configsQuery.error, 'The configuration catalog could not be retrieved.')}
+                </p>
+              </div>
+            </div>
+            <Button variant="secondary" size="sm" onClick={() => void configsQuery.refetch()}>
+              Retry
+            </Button>
+          </div>
+        </div>
+      ) : filteredConfigurations.length === 0 ? (
+        <div className="rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] p-10 text-center">
+          <Layers className="mx-auto h-10 w-10 text-[var(--color-text-muted)]" />
+          <h2 className="mt-3 text-heading-md text-[var(--color-text-primary)]">
+            No glass configurations found
+          </h2>
+          <p className="mt-1 text-body-sm text-[var(--color-text-secondary)]">
+            {configurations.length === 0
+              ? 'Create your first DGU, laminated, or monolithic glazing buildup to begin BOM and routing engineering.'
+              : 'Adjust your search or status filters to see matching configurations.'}
+          </p>
+          <div className="mt-4">
+            <Button variant="primary" size="sm" leftIcon={<Plus className="w-4 h-4" />} onClick={openCreateModal}>
+              New Configuration
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
+          {/* Specification Catalog Table */}
+          <div className="xl:col-span-6 rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] overflow-hidden">
+            <div className="border-b border-[var(--color-border-subtle)] px-4 py-3 flex items-center justify-between">
+              <h2 className="text-heading-sm text-[var(--color-text-primary)]">
+                Specification Catalog
+              </h2>
+              <span className="font-mono text-xs tabular-nums text-[var(--color-text-muted)]">
+                {filteredConfigurations.length} item(s)
+              </span>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-[var(--color-border-subtle)] bg-[var(--color-neutral-50)] text-caption text-[var(--color-text-secondary)]">
+                    <th className="px-4 py-2.5 font-semibold">Code / Name</th>
+                    <th className="px-3 py-2.5 font-semibold">Type</th>
+                    <th className="px-3 py-2.5 font-semibold text-right">Thickness</th>
+                    <th className="px-3 py-2.5 font-semibold text-right">U-Value</th>
+                    <th className="px-4 py-2.5 font-semibold">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--color-border-subtle)] text-body-sm">
+                  {filteredConfigurations.map((cfg) => {
+                    const isSelected = selectedConfig?.id === cfg.id;
+                    return (
+                      <tr
+                        key={cfg.id}
+                        onClick={() => setSelectedId(cfg.id)}
+                        className={`cursor-pointer transition-colors ${
+                          isSelected
+                            ? 'bg-[var(--color-brand-primary-light)]'
+                            : 'hover:bg-[var(--color-bg-surface-hover)]'
+                        }`}
+                      >
+                        <td className="px-4 py-3">
+                          <div className="font-mono text-xs font-semibold text-[var(--color-brand-primary-text)]">
+                            {cfg.code}
+                          </div>
+                          <div className="font-medium text-[var(--color-text-primary)]">
+                            {cfg.name}
+                          </div>
+                        </td>
+                        <td className="px-3 py-3 text-caption text-[var(--color-text-secondary)]">
+                          {cfg.glazing_type}
+                        </td>
+                        <td className="px-3 py-3 text-right font-mono text-xs tabular-nums text-[var(--color-text-primary)]">
+                          {Number(cfg.total_thickness_mm).toFixed(1)} mm
+                        </td>
+                        <td className="px-3 py-3 text-right font-mono text-xs tabular-nums text-[var(--color-text-primary)]">
+                          {typeof cfg.u_value_wm2k === 'number' ? Number(cfg.u_value_wm2k).toFixed(2) : '—'}
+                        </td>
+                        <td className="px-4 py-3">
+                          <span
+                            className={`inline-flex items-center rounded border px-2 py-0.5 text-xs font-medium ${statusBadgeStyle(cfg.status)}`}
+                          >
+                            {cfg.status}
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Engineering Inspector */}
+          {selectedConfig && (
+            <div className="xl:col-span-6 rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] flex flex-col">
+              <div className="border-b border-[var(--color-border-subtle)] px-5 py-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono text-xs font-semibold text-[var(--color-brand-primary-text)]">
+                      {selectedConfig.code}
+                    </span>
+                    <span
+                      className={`inline-flex items-center rounded border px-2 py-0.5 text-xs font-medium ${statusBadgeStyle(selectedConfig.status)}`}
+                    >
+                      {selectedConfig.status}
+                    </span>
+                    <span
+                      className={`inline-flex items-center rounded border px-2 py-0.5 text-xs font-medium ${statusBadgeStyle(selectedConfig.validation_status)}`}
+                    >
+                      {selectedConfig.validation_status}
+                    </span>
+                  </div>
+                  <h2 className="mt-1 text-heading-md text-[var(--color-text-primary)]">
+                    {selectedConfig.name}
+                  </h2>
+                  <p className="mt-0.5 text-caption text-[var(--color-text-secondary)]">
+                    {selectedConfig.glazing_type} · {selectedConfig.width_mm} × {selectedConfig.height_mm} mm ·{' '}
+                    {Number(selectedConfig.total_thickness_mm).toFixed(1)} mm total · v{selectedConfig.version}
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    leftIcon={<Edit3 className="w-3.5 h-3.5" />}
+                    onClick={() => openEditModal(selectedConfig)}
+                  >
+                    Edit
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    leftIcon={<ClipboardCheck className="w-3.5 h-3.5" />}
+                    loading={validateMutation.isPending}
+                    onClick={() => validateMutation.mutate(selectedConfig.id)}
+                  >
+                    Validate
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    leftIcon={<Cog className="w-3.5 h-3.5" />}
+                    loading={bomRoutingMutation.isPending}
+                    onClick={() => bomRoutingMutation.mutate(selectedConfig.id)}
+                  >
+                    Generate BOM
+                  </Button>
+                  {selectedConfig.status !== 'APPROVED' && (
+                    <Button
+                      variant="success"
+                      size="sm"
+                      leftIcon={<ShieldCheck className="w-3.5 h-3.5" />}
+                      loading={approveMutation.isPending}
+                      onClick={() => approveMutation.mutate(selectedConfig)}
+                    >
+                      Approve
+                    </Button>
+                  )}
+                </div>
               </div>
 
-              {form.layers.length === 0 && (
-                <p className="text-[var(--color-text-muted)] text-sm mb-4">
-                  {t('configuration.no_layers_yet', 'No layers added. Add layers to define the glass structure.')}
-                </p>
-              )}
-
-              <div className="space-y-3" ref={canvasRef}>
-                {form.layers.map((layer, idx) => (
-                  <div
-                    key={idx}
-                    className="p-4 bg-[var(--color-bg-secondary)] rounded-lg border border-[var(--color-border-subtle)] hover:border-blue-300/30 transition-colors"
+              {/* Inspector Tabs */}
+              <div className="border-b border-[var(--color-border-subtle)] px-5 flex gap-6 text-body-sm">
+                {(
+                  [
+                    { key: 'buildup', label: `Buildup & Thermal (${selectedConfig.layers.length})` },
+                    { key: 'bom', label: `BOM (${selectedConfig.bom.length})` },
+                    { key: 'routing', label: `Routing (${selectedConfig.routing.length})` },
+                  ] as const
+                ).map((tab) => (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    onClick={() => setInspectorTab(tab.key)}
+                    className={`border-b-2 py-2.5 font-medium transition-colors ${
+                      inspectorTab === tab.key
+                        ? 'border-[var(--color-brand-primary)] text-[var(--color-brand-primary)]'
+                        : 'border-transparent text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]'
+                    }`}
                   >
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-3">
-                        <span className="font-medium">{t('configuration.layer', 'Layer')} {layer.layerSequence}</span>
-                        <span className="text-xs text-[var(--color-text-muted)]">{t('configuration.layer_type', 'Type')}: {layer.layerType}</span>
-                      </div>
-                      <button
-                        type="button"
-                        className="btn-ghost text-[var(--color-text-muted)] text-sm hover:text-red-600"
-                        onClick={() => removeLayer(idx)}
-                        title={t('configuration.remove_layer', 'Remove layer')}
-                      >
-                        <Trash className="w-3.5 h-3.5" /> {t('common.remove', 'Remove')}
-                      </button>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-2 text-xs mt-2">
-                      <div>
-                        <span className="block text-[var(--color-text-muted)]">{t('configuration.material', 'Material')}</span>
-                        <input
-                          type="text"
-                          value={layer.materialId ? 'Assigned' : t('configuration.none', 'None')}
-                          readOnly
-                          className="input input-sm w-full bg-transparent p-1 border-0"
-                        />
-                      </div>
-                      <div>
-                        <span className="block text-[var(--color-text-muted)]">{t('configuration.thickness', 'Thickness')}</span>
-                        <span className="font-mono text-primary">{layer.thicknessMm} mm</span>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-3 gap-2 text-xs mt-2">
-                      <div>
-                        <span className="block text-[var(--color-text-muted)]">{t('configuration.glass_type', 'Glass Type')}</span>
-                        <span>{layer.glassType}</span>
-                      </div>
-                      <div>
-                        <span className="block text-[var(--color-text-muted)]">{t('configuration.tint', 'Tint')}</span>
-                        <span>{layer.tint || t('common.none', 'None')}</span>
-                      </div>
-                      <div>
-                        <span className="block text-[var(--color-text-muted)]">{t('configuration.coating', 'Coating')}</span>
-                        <span>{layer.coating || t('common.none', 'None')}</span>
-                      </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      className="btn-ghost text-[var(--color-brand-primary)] text-sm mt-2 flex items-center gap-1"
-                      onClick={() => editLayer(idx, layer)}
-                      title={t('configuration.edit_layer', 'Edit layer')}
-                    >
-                      <Edit className="w-3.5 h-3.5" /> {t('common.edit', 'Edit')}
-                    </button>
-                  </div>
+                    {tab.label}
+                  </button>
                 ))}
               </div>
-            </div>
 
-            {/* Edge Processing Preview */}
-            <div className="card p-5 border border-[var(--color-border-subtle)]" v-show={edgeExpanded}>
-              <h2 className="text-base font-semibold mb-3 flex items-center gap-2">
-                <Shield className="w-5 h-5 text-[var(--color-brand-primary)]" /> {t('configuration.edge_processing', 'Edge Processing Preview')}
-              </h2>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="label">{t('configuration.edge_type', 'Edge Type')}</label>
-                  <select
-                    className="input"
-                    value={form.edgeProcessType}
-                    onChange={(e) => setForm({ ...form, edgeProcessType: e.target.value })}
-                  >
-                    <option value="NONE">{t('configuration.no_edge', 'None / Raw Cut')}</option>
-                    <option value="ARRIS">{t('configuration.arris', 'Arrised / Seamed Edge')}</option>
-                    <option value="FLAT_POLISH">{t('configuration.flat_polish', 'Flat Ground & Polished')}</option>
-                    <option value="BEVEL">{t('configuration.bevel', 'Decorative Beveled Edge')}</option>
-                    <option value="MITER">{t('configuration.miter', '45° Mitered Chamfer')}</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="label">{t('configuration.edge_width', 'Width (mm)')}</label>
-                  <input
-                    className="input"
-                    type="number"
-                    value={form.edgeWidthMm || 0}
-                    onChange={(e) => setForm({ ...form, edgeWidthMm: Number(e.target.value) })}
-                    min="0"
-                    max="100"
-                  />
-                </div>
-              </div>
-
-              <div className="mt-3 p-3 bg-[var(--color-bg-secondary)] rounded-lg">
-                <p className="text-xs text-[var(--color-text-muted)]">{t('configuration.arris_removal', 'Arris Removal')}: {form.arrisRemoval ? t('common.yes', 'Yes') : t('common.no', 'No')}</p>
-              </div>
-            </div>
-
-            {/* Drilling & Cutouts */}
-            <div className="card p-5 border border-[var(--color-border-subtle)]" v-show={drillingExpanded}>
-              <h2 className="text-base font-semibold mb-3 flex items-center gap-2">
-                <Corners className="w-5 h-5 text-[var(--color-brand-primary)]" /> {t('configuration.drilling_cutouts', 'Drilling & Cutouts')}
-              </h2>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="label">{t('configuration.drilling_count', 'Drilling Count')}</label>
-                  <input
-                    className="input"
-                    type="number"
-                    value={form.drillingCount}
-                    onChange={(e) => setForm({ ...form, drillingCount: Number(e.target.value) })}
-                    min="0"
-                    max="50"
-                  />
-                </div>
-                <div>
-                  <label className="label">{t('configuration.cutout_count', 'Cutout Count')}</label>
-                  <input
-                    className="input"
-                    type="number"
-                    value={form.cutoutCount}
-                    onChange={(e) => setForm({ ...form, cutoutCount: Number(e.target.value) })}
-                    min="0"
-                    max="50"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="label">{t('configuration.custom_properties', 'Custom Properties (JSON)')}</label>
-                <textarea
-                  className="input textarea h-24 resize-y"
-                  value={form.customPropertiesJson}
-                  onChange={(e) => setForm({ ...form, customPropertiesJson: e.target.value })}
-                  placeholder={t('configuration.properties_placeholder', 'e.g., {"max_diameter": 20, "pattern": "grid"}')}
-                />
-              </div>
-            </div>
-
-            {/* 3D Preview */}
-            <div className="card p-5 border border-[var(--color-border-subtle)]">
-              <h2 className="text-base font-semibold mb-3 flex items-center gap-2">
-                <Globe className="w-5 h-5 text-[var(--color-brand-primary)]" /> {t('configuration.preview_3d', '3D Preview')}
-              </h2>
-
-              {view === '3d-preview' && canvasRef.current ? (
-                <div
-                  ref={canvasRef}
-                  className="aspect-[4/3] bg-[var(--color-bg-secondary)] rounded-lg border border-[var(--color-border-subtle)] min-h-[300px]"
-                >
-                  <div className="p-6 text-[var(--color-text-muted)] text-center min-h-[300px] flex items-center justify-center">
-                    <Loader2 className="w-8 h-8 animate-spin text-[var(--color-brand-primary)]" />
-                    {t('configuration.loading_3d', 'Loading 3D preview...')}
-                  </div>
-                </div>
-              ) : view !== '3d-preview' && (
-                <div className="aspect-[4/3] bg-[var(--color-bg-secondary)] rounded-lg border border-[var(--color-border-subtle)] min-h-[300px] flex items-center justify-center">
-                  <Loader2 className="w-8 h-8 animate-spin text-[var(--color-brand-primary)]" />
-                  {t('configuration.click_configure', 'Configure above then click 3D Preview')}
-                </div>
-              )}
-
-              <button
-                type="button"
-                className="btn-sm btn-ghost mt-3 flex items-center gap-1"
-                onClick={() => setView('3d-preview')}
-                title={t('configuration.view_3d', 'View 3D Preview')}
-              >
-                <Eye className="w-3.5 h-3.5" /> {t('configuration.view_3d', 'View 3D')}
-              </button>
-            </div>
-
-            {/* Thermal Certification */}
-            <div className="card p-5 border border-[var(--color-border-subtle)]">
-              <h2 className="text-base font-semibold mb-3 flex items-center gap-2">
-                <Export className="w-5 h-5 text-[var(--color-brand-primary)]" /> {t('configuration.thermal_cert', 'Thermal Certification')
-                  } {form.layers.length > 0 ? '' : t('configuration.no_cert_when_no_layers', '(requires layers)')}
-                </h2>
-
-                <p className="text-xs text-[var(--color-text-muted)] mb-4">
-                  {t('configuration.cert_desc', 'Generates thermal certification PDF with U-value, acoustic rating, VLT, and SHGC per EN standards')}
-                </p>
-
-                <div className="grid grid-cols-2 gap-3 mb-4">
-                  <div>
-                    <p className="text-sm font-medium">{t('configuration.u_value', 'U-Value')}: <span className="font-mono text-primary">{thermalCertData.uValue.toFixed(2)} W/m²K</span></p>
-                    <p className="text-sm font-medium">{t('configuration.acoustic', 'Acoustic Rw')}: <span className="font-mono text-primary">{thermalCertData.acousticDb.toFixed(1)} dB</span></p>
-                  </div>
-                  <div>
-                    <p className="text-sm font-medium">{t('configuration.vlt', 'VLT')}: <span className="font-mono text-primary">{thermalCertData.lightTransmission.toFixed(1)} %</span></p>
-                    <p className="text-sm font-medium">{t('configuration.shgc', 'SHGC')}: <span className="font-mono text-primary">{thermalCertData.shgc.toFixed(3)}</span></p>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <p className="text-sm font-medium">{t('configuration.thickness', 'Total Thickness')}: <span className="font-mono text-primary">{thermalCertData.totalThickness} mm</span></p>
-                    <p className="text-sm font-medium">{t('configuration.cert_id', 'Certification ID')}: <span className="font-mono text-secondary">{thermalCertData.certificationId}</span></p>
-                  </div>
-                  <div>
-                    <p className="text-sm font-medium">{t('configuration.area', 'Area')}: <span className="font-mono text-primary">{thermalCertData.areaM2.toFixed(2)} m²</span></p>
-                    <p className="text-sm font-medium">{t('configuration.generated', 'Generated')}: <span className="font-mono text-secondary">{new Date(thermalCertData.generatedAt).toLocaleDateString()}</span></p>
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  className="btn-primary w-full mt-4"
-                  onClick={generateThermalCertification}
-                  disabled={form.layers.length === 0}
-                >
-                  {t('configuration.generate_cert', 'Generate Thermal Certification PDF')}
-                </button>
-
-                {showThermalCertModal && (
-                  <div className="modal overlay-center mt-4">
-                    <div className="modal-content p-6 max-w-xl">
-                      <h3 className="text-xl font-bold mb-4">{t('configuration.certification_title', 'Thermal Certification')}</h3>
-
-                      <div className="grid grid-cols-2 gap-3 mb-4">
-                        <div>
-                          <p className="text-sm text-[var(--color-text-muted)]">{t('configuration.u_value', 'U-Value')}</p>
-                          <p className="text-3xl font-bold">{thermalCertData.uValue.toFixed(2)} W/m²K</p>
-                        </div>
-                        <div>
-                          <p className="text-sm text-[var(--color-text-muted)]">{t('configuration.acoustic', 'Acoustic Rw')}</p>
-                          <p className="text-3xl font-bold">{thermalCertData.acousticDb.toFixed(1)} dB</p>
+              <div className="p-5 space-y-5">
+                {inspectorTab === 'buildup' && (
+                  <>
+                    {/* Thermal & Optical Summary */}
+                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                      <div className="rounded border border-[var(--color-border-subtle)] px-3 py-2">
+                        <div className="text-caption text-[var(--color-text-muted)]">U-Value</div>
+                        <div className="font-mono text-sm font-semibold tabular-nums text-[var(--color-text-primary)]">
+                          {typeof selectedConfig.u_value_wm2k === 'number'
+                            ? `${Number(selectedConfig.u_value_wm2k).toFixed(2)} W/m²K`
+                            : '—'}
                         </div>
                       </div>
-
-                      <div className="grid grid-cols-2 gap-3 mb-4">
-                        <div>
-                          <p className="text-sm text-[var(--color-text-muted)]">{t('configuration.vlt', 'VLT')}</p>
-                          <p className="text-3xl font-bold">{thermalCertData.lightTransmission.toFixed(1)}%</p>
-                        </div>
-                        <div>
-                          <p className="text-sm text-[var(--color-text-muted)]">{t('configuration.shgc', 'SHGC')}</p>
-                          <p className="text-3xl font-bold">{thermalCertData.shgc.toFixed(3)}</p>
+                      <div className="rounded border border-[var(--color-border-subtle)] px-3 py-2">
+                        <div className="text-caption text-[var(--color-text-muted)]">Acoustic</div>
+                        <div className="font-mono text-sm font-semibold tabular-nums text-[var(--color-text-primary)]">
+                          {typeof selectedConfig.acoustic_db === 'number'
+                            ? `${Number(selectedConfig.acoustic_db).toFixed(1)} dB`
+                            : '—'}
                         </div>
                       </div>
-
-                      <div className="grid grid-cols-2 gap-3 mb-4">
-                        <div>
-                          <p className="text-sm text-[var(--color-text-muted)]">{t('configuration.thickness', 'Thickness')}</p>
-                          <p className="text-lg font-bold">{thermalCertData.totalThickness} mm</p>
-                        </div>
-                        <div>
-                          <p className="text-sm text-[var(--color-text-muted)]">{t('configuration.area', 'Area')}</p>
-                          <p className="text-lg font-bold">{thermalCertData.areaM2.toFixed(2)} m²</p>
+                      <div className="rounded border border-[var(--color-border-subtle)] px-3 py-2">
+                        <div className="text-caption text-[var(--color-text-muted)]">Light Trans.</div>
+                        <div className="font-mono text-sm font-semibold tabular-nums text-[var(--color-text-primary)]">
+                          {typeof selectedConfig.light_transmission_pct === 'number'
+                            ? `${Number(selectedConfig.light_transmission_pct).toFixed(0)}%`
+                            : '—'}
                         </div>
                       </div>
-
-                      <p className="text-sm text-[var(--color-text-muted)] mb-3">{t('configuration.cert_id', 'Certification ID')}: {thermalCertData.certificationId}</p>
-
-                      <div className="flex gap-2">
-                        <button
-                          type="button"
-                          className="btn-ghost flex-1"
-                          onClick={() => setShowThermalCertModal(false)}
-                        >
-                          {t('common.close', 'Close')}
-                        </button>
-                        <button
-                          type="button"
-                          className="btn-primary flex-1"
-                          onClick={() => window.print()}
-                        >
-                          {t('configuration.print_cert', 'Print Certification')}
-                        </button>
+                      <div className="rounded border border-[var(--color-border-subtle)] px-3 py-2">
+                        <div className="text-caption text-[var(--color-text-muted)]">SHGC</div>
+                        <div className="font-mono text-sm font-semibold tabular-nums text-[var(--color-text-primary)]">
+                          {typeof selectedConfig.shgc === 'number'
+                            ? Number(selectedConfig.shgc).toFixed(2)
+                            : '—'}
+                        </div>
                       </div>
                     </div>
+
+                    {/* Visual Cross-Section Layer Stack */}
+                    <div>
+                      <h3 className="text-heading-sm text-[var(--color-text-primary)] mb-2">
+                        Cross-Section Layer Stack
+                      </h3>
+                      <div className="space-y-2">
+                        {selectedConfig.layers.map((layer) => (
+                          <div
+                            key={layer.id}
+                            className={`flex items-center justify-between rounded border px-3 py-2 text-body-sm ${layerColorClass(layer.layer_type)}`}
+                          >
+                            <div className="flex items-center gap-3">
+                              <span className="font-mono text-xs font-semibold">
+                                L{layer.layer_sequence}
+                              </span>
+                              <div>
+                                <div className="font-semibold">{layer.layer_type.replace(/_/g, ' ')}</div>
+                                <div className="text-xs opacity-85">
+                                  {[
+                                    layer.glass_type,
+                                    layer.tint,
+                                    layer.coating,
+                                    layer.spacer_material,
+                                    layer.gas_fill,
+                                    layer.interlayer_type,
+                                  ]
+                                    .filter(Boolean)
+                                    .join(' · ') || 'Standard material'}
+                                </div>
+                              </div>
+                            </div>
+                            <span className="font-mono text-xs font-semibold tabular-nums">
+                              {Number(layer.thickness_mm).toFixed(2)} mm
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Process Attributes */}
+                    <div className="grid grid-cols-2 gap-3 border-t border-[var(--color-border-subtle)] pt-4 text-body-sm sm:grid-cols-4">
+                      <div>
+                        <span className="block text-caption text-[var(--color-text-muted)]">Tempering</span>
+                        <span className="font-medium text-[var(--color-text-primary)]">
+                          {selectedConfig.tempering_required ? 'Required' : 'Annealed'}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="block text-caption text-[var(--color-text-muted)]">Heat Soak</span>
+                        <span className="font-medium text-[var(--color-text-primary)]">
+                          {selectedConfig.heat_soak_required ? 'Required' : 'No'}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="block text-caption text-[var(--color-text-muted)]">Edge Work</span>
+                        <span className="font-medium text-[var(--color-text-primary)]">
+                          {selectedConfig.edge_process_type ?? 'SEAMED'}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="block text-caption text-[var(--color-text-muted)]">CNC Holes / Cutouts</span>
+                        <span className="font-mono text-xs font-medium tabular-nums text-[var(--color-text-primary)]">
+                          {selectedConfig.drilling_count} / {selectedConfig.cutout_count}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Validation Issues */}
+                    {selectedConfig.validation_issues.length > 0 && (
+                      <div className="border-t border-[var(--color-border-subtle)] pt-4">
+                        <h3 className="text-heading-sm text-[var(--color-text-primary)] mb-2">
+                          Validation Findings
+                        </h3>
+                        <ul className="space-y-1.5">
+                          {selectedConfig.validation_issues.map((issue, idx) => (
+                            <li
+                              key={`${issue.code}-${idx}`}
+                              className="flex items-start gap-2 rounded border border-[var(--color-border-subtle)] px-3 py-2 text-body-sm"
+                            >
+                              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-status-warning-icon)]" />
+                              <div>
+                                <span className="font-mono text-xs font-semibold mr-2">
+                                  [{issue.severity}] {issue.code}
+                                </span>
+                                <span className="text-[var(--color-text-secondary)]">{issue.message}</span>
+                              </div>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </>
+                )}
+
+                {inspectorTab === 'bom' && (
+                  <div>
+                    {selectedConfig.bom.length === 0 ? (
+                      <div className="rounded border border-dashed border-[var(--color-border-default)] p-6 text-center">
+                        <p className="text-body-sm text-[var(--color-text-secondary)]">
+                          No BOM generated yet. Run Generate BOM to calculate glass panes, spacer, desiccant, and sealant quantities.
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-left border-collapse text-body-sm">
+                          <thead>
+                            <tr className="border-b border-[var(--color-border-subtle)] bg-[var(--color-neutral-50)] text-caption text-[var(--color-text-secondary)]">
+                              <th className="px-3 py-2">#</th>
+                              <th className="px-3 py-2">Material</th>
+                              <th className="px-3 py-2">Description</th>
+                              <th className="px-3 py-2 text-right">Qty</th>
+                              <th className="px-3 py-2">Unit</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-[var(--color-border-subtle)]">
+                            {selectedConfig.bom.map((item) => (
+                              <tr key={`${item.line_no}-${item.material_code}`}>
+                                <td className="px-3 py-2 font-mono text-xs tabular-nums">{item.line_no}</td>
+                                <td className="px-3 py-2 font-mono text-xs font-medium">{item.material_code}</td>
+                                <td className="px-3 py-2">{item.description}</td>
+                                <td className="px-3 py-2 text-right font-mono text-xs tabular-nums">
+                                  {Number(item.quantity).toFixed(3)}
+                                </td>
+                                <td className="px-3 py-2 text-caption text-[var(--color-text-secondary)]">
+                                  {item.unit}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {inspectorTab === 'routing' && (
+                  <div>
+                    {selectedConfig.routing.length === 0 ? (
+                      <div className="rounded border border-dashed border-[var(--color-border-default)] p-6 text-center">
+                        <p className="text-body-sm text-[var(--color-text-secondary)]">
+                          No manufacturing routing generated yet. Run Generate BOM to compute work-center stages and cycle times.
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-left border-collapse text-body-sm">
+                          <thead>
+                            <tr className="border-b border-[var(--color-border-subtle)] bg-[var(--color-neutral-50)] text-caption text-[var(--color-text-secondary)]">
+                              <th className="px-3 py-2">Seq</th>
+                              <th className="px-3 py-2">Operation</th>
+                              <th className="px-3 py-2">Work Center</th>
+                              <th className="px-3 py-2 text-right">Est. Min</th>
+                              <th className="px-3 py-2 text-right">Rate</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-[var(--color-border-subtle)]">
+                            {selectedConfig.routing.map((step) => (
+                              <tr key={`${step.sequence}-${step.operation_code}`}>
+                                <td className="px-3 py-2 font-mono text-xs tabular-nums">{step.sequence}</td>
+                                <td className="px-3 py-2">
+                                  <div className="font-medium text-[var(--color-text-primary)]">
+                                    {step.operation_name}
+                                  </div>
+                                  <div className="font-mono text-xs text-[var(--color-text-muted)]">
+                                    {step.stage} · {step.operation_code}
+                                  </div>
+                                </td>
+                                <td className="px-3 py-2 font-mono text-xs">{step.work_center_code ?? '—'}</td>
+                                <td className="px-3 py-2 text-right font-mono text-xs tabular-nums">
+                                  {Number(step.estimated_minutes).toFixed(1)}
+                                </td>
+                                <td className="px-3 py-2 text-right font-mono text-xs tabular-nums">
+                                  {Number(step.rate_per_unit).toFixed(2)}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {selectedConfig.approved_by && (
+                  <div className="flex items-center gap-2 border-t border-[var(--color-border-subtle)] pt-3 text-caption text-[var(--color-status-success-text)]">
+                    <CheckCircle2 className="h-4 w-4" />
+                    <span>
+                      Approved by <strong>{selectedConfig.approved_by}</strong>
+                      {selectedConfig.approved_at ? ` on ${new Date(selectedConfig.approved_at).toLocaleDateString()}` : ''}
+                    </span>
                   </div>
                 )}
               </div>
             </div>
+          )}
+        </div>
+      )}
 
-          {/* Right Column: Configurations List & Summary */}
-          <div>
-            {/* Configurations List */}
-            <div className="card p-5 border border-[var(--color-border-subtle)]">
-              <h2 className="text-base font-semibold mb-4 flex items-center gap-2">
-                <Folder className="w-5 h-5 text-[var(--color-brand-primary)]" /> {t('configuration.list', 'Existing Configurations')}
-              </h2>
-
-              {configurations.length === 0 && (
-                <p className="text-[var(--color-text-muted)] text-sm">
-                  {t('configuration.no_configs_yet', 'No configurations yet. Create your first configuration above.')}
+      {/* Create / Edit Modal */}
+      {modalOpen && (
+        <div
+          className="fixed inset-0 z-[var(--z-modal)] flex items-center justify-center bg-[var(--color-bg-modal-backdrop)] p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="glass-config-modal-title"
+        >
+          <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] shadow-xl">
+            <div className="sticky top-0 z-10 flex items-center justify-between border-b border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] px-6 py-4">
+              <div>
+                <h2 id="glass-config-modal-title" className="text-heading-lg text-[var(--color-text-primary)]">
+                  {editingRecord ? `Edit Configuration — ${editingRecord.code}` : 'New Glass Configuration'}
+                </h2>
+                <p className="text-caption text-[var(--color-text-secondary)]">
+                  Calculated stack thickness:{' '}
+                  <span className="font-mono font-semibold tabular-nums">
+                    {formTotalThickness.toFixed(2)} mm
+                  </span>
                 </p>
-              )}
-
-              <div className="space-y-2 max-h-64 overflow-y-auto">
-                {configurations.map((config: any) => (
-                  <div
-                    key={config.id}
-                    className="p-3 rounded-lg cursor-pointer hover:bg-[var(--color-bg-secondary)] transition-colors"
-                    onClick={() => {
-                      // TODO: Navigate to config detail or pre-fill form
-                      navigate(`/glass-engineering/config/${config.id}`);
-                    }}
-                  >
-                    <div className="flex items-center gap-3">
-                      <span className="font-mono text-sm text-[var(--color-text-muted)]">{config.code || '—'}</span>
-                      <span className="flex-1 truncate">{config.name || '—'}</span>
-                      <span className="text-xs text-[var(--color-text-muted)]">{config.glazingType || '—'}</span>
-                    </div>
-                    <div className="text-xs text-[var(--color-text-muted)]">
-                      {t('configuration.created', 'Created')} {new Date(config.createdAt).toLocaleDateString()}
-                    </div>
-                  </div>
-                ))}
               </div>
+              <button
+                type="button"
+                aria-label="Close modal"
+                onClick={() => setModalOpen(false)}
+                className="rounded p-1 text-[var(--color-text-muted)] hover:bg-[var(--color-bg-primary)] hover:text-[var(--color-text-primary)]"
+              >
+                <X className="h-5 w-5" />
+              </button>
             </div>
 
-            {/* Quick Stats */}
-            {form.layers.length > 0 && (
-              <div className="card p-5 border border-[var(--color-border-subtle)] mt-4">
-                <h2 className="text-base font-semibold mb-4 flex items-center gap-2">
-                  <TrendingUp className="w-5 h-5 text-[var(--color-brand-primary)]" /> {t('configuration.quick_stats', 'Quick Statistics')}
-                </h2>
+            <form onSubmit={handleSubmit} className="space-y-5 p-6">
+              {formError && (
+                <div className="rounded border border-[var(--color-status-danger-border)] bg-[var(--color-status-danger-bg)] px-3 py-2 text-body-sm text-[var(--color-status-danger-text)]">
+                  {formError}
+                </div>
+              )}
 
-                <div className="grid grid-cols-2 gap-2 text-sm">
-                  <div>
-                    <p className="text-[var(--color-text-muted)]">{t('configuration.layers_total', 'Total Layers')}</p>
-                    <p className="text-2xl font-bold text-primary">{form.layers.length}</p>
-                  </div>
-                  <div>
-                    <p className="text-[var(--color-text-muted)]">{t('configuration.avg_uvalue', 'Avg U-Value')}</p>
-                    <p className="text-2xl font-bold">{calculateUValue(form.layers).toFixed(2)} W/m²K</p>
-                  </div>
-                  <div>
-                    <p className="text-[var(--color-text-muted)]">{t('configuration.acoustic_rw', 'Acoustic Rw')}</p>
-                    <p className="text-2xl font-bold">{calculateAcousticRw(form.layers).toFixed(1)} dB</p>
-                  </div>
-                  <div>
-                    <p className="text-[var(--color-text-muted)]">{t('configuration.vlt', 'VLT')}</p>
-                    <p className="text-2xl font-bold">{calculateVlt(form.layers).toFixed(1)}%</p>
-                  </div>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="block text-caption text-[var(--color-text-secondary)] mb-1" htmlFor="cfg-code">
+                    Specification Code *
+                  </label>
+                  <input
+                    id="cfg-code"
+                    type="text"
+                    required
+                    disabled={Boolean(editingRecord)}
+                    value={formState.code}
+                    onChange={(e) => setFormState((prev) => ({ ...prev, code: e.target.value }))}
+                    placeholder="DGU-28-LOWE"
+                    className="h-9 w-full rounded-md border border-[var(--color-border-default)] px-3 font-mono text-body-sm disabled:bg-[var(--color-neutral-100)]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-caption text-[var(--color-text-secondary)] mb-1" htmlFor="cfg-name">
+                    Configuration Name *
+                  </label>
+                  <input
+                    id="cfg-name"
+                    type="text"
+                    required
+                    value={formState.name}
+                    onChange={(e) => setFormState((prev) => ({ ...prev, name: e.target.value }))}
+                    placeholder="28mm Double Glazed Low-E Argon"
+                    className="h-9 w-full rounded-md border border-[var(--color-border-default)] px-3 text-body-sm"
+                  />
                 </div>
               </div>
-            )}
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
+                <div>
+                  <label className="block text-caption text-[var(--color-text-secondary)] mb-1" htmlFor="cfg-type">
+                    Glazing Type
+                  </label>
+                  <select
+                    id="cfg-type"
+                    value={formState.glazing_type}
+                    onChange={(e) =>
+                      setFormState((prev) => ({ ...prev, glazing_type: e.target.value as GlazingType }))
+                    }
+                    className="h-9 w-full rounded-md border border-[var(--color-border-default)] px-2.5 text-body-sm"
+                  >
+                    {GLAZING_TYPES.map((type) => (
+                      <option key={type} value={type}>
+                        {type}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-caption text-[var(--color-text-secondary)] mb-1" htmlFor="cfg-width">
+                    Width (mm) *
+                  </label>
+                  <input
+                    id="cfg-width"
+                    type="number"
+                    min={10}
+                    required
+                    value={formState.width_mm}
+                    onChange={(e) => setFormState((prev) => ({ ...prev, width_mm: Number(e.target.value) }))}
+                    className="h-9 w-full rounded-md border border-[var(--color-border-default)] px-3 font-mono text-body-sm tabular-nums"
+                  />
+                </div>
+                <div>
+                  <label className="block text-caption text-[var(--color-text-secondary)] mb-1" htmlFor="cfg-height">
+                    Height (mm) *
+                  </label>
+                  <input
+                    id="cfg-height"
+                    type="number"
+                    min={10}
+                    required
+                    value={formState.height_mm}
+                    onChange={(e) => setFormState((prev) => ({ ...prev, height_mm: Number(e.target.value) }))}
+                    className="h-9 w-full rounded-md border border-[var(--color-border-default)] px-3 font-mono text-body-sm tabular-nums"
+                  />
+                </div>
+                <div>
+                  <label className="block text-caption text-[var(--color-text-secondary)] mb-1" htmlFor="cfg-edge">
+                    Edge Process
+                  </label>
+                  <select
+                    id="cfg-edge"
+                    value={formState.edge_process_type}
+                    onChange={(e) => setFormState((prev) => ({ ...prev, edge_process_type: e.target.value }))}
+                    className="h-9 w-full rounded-md border border-[var(--color-border-default)] px-2.5 text-body-sm"
+                  >
+                    {EDGE_PROCESS_OPTIONS.map((edge) => (
+                      <option key={edge} value={edge}>
+                        {edge.replace(/_/g, ' ')}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+                <label className="flex items-center gap-2 text-body-sm text-[var(--color-text-primary)]">
+                  <input
+                    type="checkbox"
+                    checked={formState.tempering_required}
+                    onChange={(e) => setFormState((prev) => ({ ...prev, tempering_required: e.target.checked }))}
+                  />
+                  Tempering Required
+                </label>
+                <label className="flex items-center gap-2 text-body-sm text-[var(--color-text-primary)]">
+                  <input
+                    type="checkbox"
+                    checked={formState.heat_soak_required}
+                    onChange={(e) => setFormState((prev) => ({ ...prev, heat_soak_required: e.target.checked }))}
+                  />
+                  Heat Soak Test
+                </label>
+                <div>
+                  <label className="block text-caption text-[var(--color-text-secondary)] mb-1" htmlFor="cfg-drills">
+                    Drilling Holes
+                  </label>
+                  <input
+                    id="cfg-drills"
+                    type="number"
+                    min={0}
+                    value={formState.drilling_count}
+                    onChange={(e) => setFormState((prev) => ({ ...prev, drilling_count: Number(e.target.value) }))}
+                    className="h-9 w-full rounded-md border border-[var(--color-border-default)] px-3 font-mono text-body-sm tabular-nums"
+                  />
+                </div>
+                <div>
+                  <label className="block text-caption text-[var(--color-text-secondary)] mb-1" htmlFor="cfg-cutouts">
+                    CNC Cutouts
+                  </label>
+                  <input
+                    id="cfg-cutouts"
+                    type="number"
+                    min={0}
+                    value={formState.cutout_count}
+                    onChange={(e) => setFormState((prev) => ({ ...prev, cutout_count: Number(e.target.value) }))}
+                    className="h-9 w-full rounded-md border border-[var(--color-border-default)] px-3 font-mono text-body-sm tabular-nums"
+                  />
+                </div>
+              </div>
+
+              {/* Layer Stack Editor */}
+              <div className="border-t border-[var(--color-border-subtle)] pt-4">
+                <div className="flex items-center justify-between mb-3">
+                  <h3 className="text-heading-sm text-[var(--color-text-primary)]">
+                    Layer Stack ({formState.layers.length})
+                  </h3>
+                  <Button type="button" variant="secondary" size="sm" leftIcon={<Plus className="w-3.5 h-3.5" />} onClick={addLayer}>
+                    Add Layer
+                  </Button>
+                </div>
+                <div className="space-y-2.5">
+                  {formState.layers.map((layer, index) => (
+                    <div
+                      key={index}
+                      className="grid grid-cols-1 gap-2 rounded border border-[var(--color-border-subtle)] p-3 sm:grid-cols-12 sm:items-end"
+                    >
+                      <div className="sm:col-span-3">
+                        <label className="block text-caption text-[var(--color-text-muted)] mb-1">
+                          Layer {index + 1} Type
+                        </label>
+                        <select
+                          value={layer.layer_type}
+                          onChange={(e) => updateLayer(index, { layer_type: e.target.value as LayerType })}
+                          className="h-8 w-full rounded border border-[var(--color-border-default)] px-2 text-xs"
+                        >
+                          {LAYER_TYPES.map((opt) => (
+                            <option key={opt.value} value={opt.value}>
+                              {opt.label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="sm:col-span-2">
+                        <label className="block text-caption text-[var(--color-text-muted)] mb-1">
+                          Thickness (mm)
+                        </label>
+                        <input
+                          type="number"
+                          step="0.1"
+                          min={0.1}
+                          value={layer.thickness_mm}
+                          onChange={(e) => updateLayer(index, { thickness_mm: Number(e.target.value) })}
+                          className="h-8 w-full rounded border border-[var(--color-border-default)] px-2 font-mono text-xs tabular-nums"
+                        />
+                      </div>
+                      <div className="sm:col-span-3">
+                        <label className="block text-caption text-[var(--color-text-muted)] mb-1">
+                          {layer.layer_type === 'SPACER_CAVITY' ? 'Spacer / Gas' : 'Glass / Interlayer'}
+                        </label>
+                        {layer.layer_type === 'SPACER_CAVITY' ? (
+                          <input
+                            type="text"
+                            value={layer.gas_fill ?? ''}
+                            onChange={(e) => updateLayer(index, { gas_fill: e.target.value })}
+                            placeholder="ARGON_90"
+                            className="h-8 w-full rounded border border-[var(--color-border-default)] px-2 text-xs"
+                          />
+                        ) : (
+                          <input
+                            type="text"
+                            value={layer.glass_type ?? ''}
+                            onChange={(e) => updateLayer(index, { glass_type: e.target.value })}
+                            placeholder="CLEAR_FLOAT"
+                            className="h-8 w-full rounded border border-[var(--color-border-default)] px-2 text-xs"
+                          />
+                        )}
+                      </div>
+                      <div className="sm:col-span-3">
+                        <label className="block text-caption text-[var(--color-text-muted)] mb-1">
+                          {layer.layer_type === 'SPACER_CAVITY' ? 'Spacer Material' : 'Coating / Tint'}
+                        </label>
+                        {layer.layer_type === 'SPACER_CAVITY' ? (
+                          <input
+                            type="text"
+                            value={layer.spacer_material ?? ''}
+                            onChange={(e) => updateLayer(index, { spacer_material: e.target.value })}
+                            placeholder="WARM_EDGE"
+                            className="h-8 w-full rounded border border-[var(--color-border-default)] px-2 text-xs"
+                          />
+                        ) : (
+                          <input
+                            type="text"
+                            value={layer.coating ?? ''}
+                            onChange={(e) => updateLayer(index, { coating: e.target.value })}
+                            placeholder="LOW_E"
+                            className="h-8 w-full rounded border border-[var(--color-border-default)] px-2 text-xs"
+                          />
+                        )}
+                      </div>
+                      <div className="sm:col-span-1 flex justify-end">
+                        <button
+                          type="button"
+                          aria-label={`Remove layer ${index + 1}`}
+                          disabled={formState.layers.length <= 1}
+                          onClick={() => removeLayer(index)}
+                          className="h-8 w-8 inline-flex items-center justify-center rounded border border-[var(--color-border-default)] text-[var(--color-text-muted)] hover:text-[var(--color-status-danger-text)] disabled:opacity-40"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 border-t border-[var(--color-border-subtle)] pt-4">
+                <Button type="button" variant="secondary" size="sm" onClick={() => setModalOpen(false)}>
+                  Cancel
+                </Button>
+                <Button type="submit" variant="primary" size="sm" loading={saveMutation.isPending}>
+                  {editingRecord ? 'Save Changes' : 'Create Configuration'}
+                </Button>
+              </div>
+            </form>
           </div>
         </div>
-
-        {/* Bottom Action Bar */}
-        <footer className="mt-6 pt-6 border-t border-[var(--color-border-subtle)] flex flex-col lg:flex-row gap-4 justify-between">
-          <div>
-            <p className="text-xs text-[var(--color-text-muted)]">
-              {t('configuration.hint', 'Tip:')} {t('configuration.hint_text', 'Configure layers, edge processing, and drilling/cutouts for accurate thermal calculations and certification generation.')}
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              className="btn-ghost text-sm"
-              onClick={() => setView('overview')}
-              title={t('configuration.reset_view', 'Reset to Overview')}
-            >
-              <SettingsIcon className="w-3.5 h-3.5" /> {t('common.reset', 'Reset')}
-            </button>
-            <button
-              type="button"
-              className="btn-ghost text-sm"
-              onClick={() => {
-                setForm({
-                  code: '',
-                  name: '',
-                  description: '',
-                  glazingType: 'CLEAR',
-                  shape: 'RECTANGULAR',
-                  widthMm: 1000,
-                  heightMm: 1000,
-                  temperingRequired: false,
-                  heatSoakRequired: false,
-                  edgeProcessType: 'FLAT_POLISH',
-                  drillingCount: 0,
-                  cutoutCount: 0,
-                  customPropertiesJson: '{}',
-                  layers: [],
-                });
-                setView('overview');
-              }}
-            >
-              <Loader2 className="w-3.5 h-3.5 animate-spin" /> {t('common.reset', 'Reset')}
-            </button>
-          </div>
-        </footer>
-      </main>
+      )}
     </div>
   );
-};
+}
+
+export default ConfigurationPage;

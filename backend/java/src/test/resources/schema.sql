@@ -1,5 +1,6 @@
 CREATE TABLE IF NOT EXISTS integration_webhooks (
     id UUID PRIMARY KEY,
+    tenant_id UUID NOT NULL,
     target_url VARCHAR(2048) NOT NULL,
     event_types VARCHAR(2000) NOT NULL,
     encrypted_signing_secret TEXT NOT NULL,
@@ -8,14 +9,17 @@ CREATE TABLE IF NOT EXISTS integration_webhooks (
 );
 CREATE TABLE IF NOT EXISTS integration_events (
     id UUID PRIMARY KEY,
-    idempotency_key VARCHAR(128) NOT NULL UNIQUE,
+    tenant_id UUID NOT NULL,
+    idempotency_key VARCHAR(128) NOT NULL,
     event_type VARCHAR(120) NOT NULL,
     payload TEXT NOT NULL,
     payload_sha256 CHAR(64) NOT NULL,
-    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT uq_integration_events_tenant_idempotency UNIQUE (tenant_id, idempotency_key)
 );
 CREATE TABLE IF NOT EXISTS webhook_deliveries (
     id UUID DEFAULT RANDOM_UUID() PRIMARY KEY,
+    tenant_id UUID NOT NULL,
     event_id UUID NOT NULL REFERENCES integration_events(id) ON DELETE CASCADE,
     webhook_id UUID NOT NULL REFERENCES integration_webhooks(id) ON DELETE CASCADE,
     status VARCHAR(16) NOT NULL DEFAULT 'PENDING',

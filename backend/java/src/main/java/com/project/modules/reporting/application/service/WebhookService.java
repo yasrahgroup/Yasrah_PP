@@ -11,6 +11,7 @@ import com.project.modules.reporting.application.dto.IntegrationDtos.*;
 import com.project.modules.platformsettings.domain.exception.BadRequestException;
 import com.project.modules.platformsettings.domain.exception.ConflictException;
 import com.project.modules.platformsettings.domain.exception.ResourceNotFoundException;
+import com.project.modules.tenancy.api.TenantContext;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -55,6 +56,7 @@ public class WebhookService {
         if (eventTypes.isEmpty())
             throw new BadRequestException("At least one event type is required");
 
+        UUID tenantId = TenantContext.requireTenantId();
         UUID id = UUID.randomUUID();
         byte[] secretBytes = new byte[32];
         RANDOM.nextBytes(secretBytes);
@@ -62,36 +64,41 @@ public class WebhookService {
         String encryptedSecret = encrypt(secret);
         String eventsJson = writeJson(eventTypes);
         jdbc.update("""
-                INSERT INTO integration_webhooks (id, target_url, event_types, encrypted_signing_secret)
-                VALUES (?, ?, ?, ?)
-                """, id, normalizedUrl, eventsJson, encryptedSecret);
+                INSERT INTO integration_webhooks (id, tenant_id, target_url, event_types, encrypted_signing_secret)
+                VALUES (?, ?, ?, ?, ?)
+                """, id, tenantId, normalizedUrl, eventsJson, encryptedSecret);
         return new WebhookResponse(id, normalizedUrl, eventTypes, true, Instant.now(), secret);
     }
 
     public List<WebhookResponse> listWebhooks() {
+        UUID tenantId = TenantContext.requireTenantId();
         return jdbc.query("""
                 SELECT id, target_url, event_types, enabled, created_at
-                FROM integration_webhooks ORDER BY created_at DESC
+                FROM integration_webhooks
+                WHERE tenant_id = ?
+                ORDER BY created_at DESC
                 """, (rs, row) -> new WebhookResponse(
                 rs.getObject("id", UUID.class),
                 rs.getString("target_url"),
                 readStringList(rs.getString("event_types")),
                 rs.getBoolean("enabled"),
                 rs.getTimestamp("created_at").toInstant(),
-                null));
+                null), tenantId);
     }
 
     @Transactional
     public void disableWebhook(UUID webhookId) {
-        if (jdbc.update("UPDATE integration_webhooks SET enabled = false WHERE id = ?", webhookId) == 0) {
+        UUID tenantId = TenantContext.requireTenantId();
+        if (jdbc.update("UPDATE integration_webhooks SET enabled = false WHERE id = ? AND tenant_id = ?",
+                webhookId, tenantId) == 0) {
             throw new ResourceNotFoundException("Webhook not found");
         }
         jdbc.update("""
                 UPDATE webhook_deliveries
                 SET status = 'FAILED', last_error = 'Webhook disabled by administrator',
                     lease_token = NULL, lease_until = NULL
-                WHERE webhook_id = ? AND status = 'PENDING'
-                """, webhookId);
+                WHERE webhook_id = ? AND tenant_id = ? AND status = 'PENDING'
+                """, webhookId, tenantId);
     }
 
     @Transactional
@@ -118,6 +125,7 @@ public class WebhookService {
             throw new BadRequestException("Event payload must be a JSON object");
         }
 
+        UUID tenantId = TenantContext.requireTenantId();
         String payload = writeJson(payloadNode);
         if (payload.getBytes(StandardCharsets.UTF_8).length > 64 * 1024) {
             throw new BadRequestException("Event payload must not exceed 64 KiB");
@@ -125,18 +133,20 @@ public class WebhookService {
         String payloadHash = sha256(payload);
         List<EventRow> existingEvents = jdbc.query("""
                 SELECT id, event_type, payload_sha256, created_at
-                FROM integration_events WHERE idempotency_key = ?
+                FROM integration_events
+                WHERE tenant_id = ? AND idempotency_key = ?
                 """, (rs, row) -> new EventRow(
                 rs.getObject("id", UUID.class),
                 rs.getString("event_type"),
                 rs.getString("payload_sha256"),
-                rs.getTimestamp("created_at").toInstant()), idempotencyKey);
+                rs.getTimestamp("created_at").toInstant()), tenantId, idempotencyKey);
         if (!existingEvents.isEmpty()) {
             EventRow existing = existingEvents.get(0);
             assertSameEvent(existing, eventType, payloadHash);
             int existingCount = jdbc.queryForObject(
-                    "SELECT COUNT(*) FROM webhook_deliveries WHERE event_id = ?",
+                    "SELECT COUNT(*) FROM webhook_deliveries WHERE tenant_id = ? AND event_id = ?",
                     Integer.class,
+                    tenantId,
                     existing.id());
             return new EventPublishResponse(existing.id(), existingCount, existing.createdAt());
         }
@@ -145,53 +155,57 @@ public class WebhookService {
         int inserted;
         if (isPostgres()) {
             inserted = jdbc.update("""
-                    INSERT INTO integration_events (id, idempotency_key, event_type, payload, payload_sha256)
-                    VALUES (?, ?, ?, ?, ?)
-                    ON CONFLICT (idempotency_key) DO NOTHING
-                    """, eventId, idempotencyKey, eventType, payload, payloadHash);
+                    INSERT INTO integration_events (id, tenant_id, idempotency_key, event_type, payload, payload_sha256)
+                    VALUES (?, ?, ?, ?, ?, ?)
+                    ON CONFLICT (tenant_id, idempotency_key) DO NOTHING
+                    """, eventId, tenantId, idempotencyKey, eventType, payload, payloadHash);
         } else {
             inserted = jdbc.update("""
-                    INSERT INTO integration_events (id, idempotency_key, event_type, payload, payload_sha256)
-                    VALUES (?, ?, ?, ?, ?)
-                    """, eventId, idempotencyKey, eventType, payload, payloadHash);
+                    INSERT INTO integration_events (id, tenant_id, idempotency_key, event_type, payload, payload_sha256)
+                    VALUES (?, ?, ?, ?, ?, ?)
+                    """, eventId, tenantId, idempotencyKey, eventType, payload, payloadHash);
         }
         if (inserted == 0) {
             EventRow winner = jdbc.queryForObject("""
                     SELECT id, event_type, payload_sha256, created_at
-                    FROM integration_events WHERE idempotency_key = ?
+                    FROM integration_events
+                    WHERE tenant_id = ? AND idempotency_key = ?
                     """, (rs, row) -> new EventRow(
                     rs.getObject("id", UUID.class),
                     rs.getString("event_type"),
                     rs.getString("payload_sha256"),
-                    rs.getTimestamp("created_at").toInstant()), idempotencyKey);
+                    rs.getTimestamp("created_at").toInstant()), tenantId, idempotencyKey);
             assertSameEvent(winner, eventType, payloadHash);
             int existingCount = jdbc.queryForObject(
-                    "SELECT COUNT(*) FROM webhook_deliveries WHERE event_id = ?",
+                    "SELECT COUNT(*) FROM webhook_deliveries WHERE tenant_id = ? AND event_id = ?",
                     Integer.class,
+                    tenantId,
                     winner.id());
             return new EventPublishResponse(winner.id(), existingCount, winner.createdAt());
         }
         List<WebhookRow> targets = jdbc.query("""
-                SELECT id, event_types FROM integration_webhooks WHERE enabled = true
+                SELECT id, event_types FROM integration_webhooks
+                WHERE tenant_id = ? AND enabled = true
                 """, (rs, row) -> new WebhookRow(
                 rs.getObject("id", UUID.class),
                 null,
                 rs.getString("event_types"),
-                null));
+                null), tenantId);
         int count = 0;
         for (WebhookRow target : targets) {
             List<String> subscribedTypes = readStringList(target.eventTypes());
             if (subscribedTypes.contains("*") || subscribedTypes.contains(eventType)) {
                 jdbc.update("""
-                        INSERT INTO webhook_deliveries (event_id, webhook_id)
-                        VALUES (?, ?)
-                        """, eventId, target.id());
+                        INSERT INTO webhook_deliveries (tenant_id, event_id, webhook_id)
+                        VALUES (?, ?, ?)
+                        """, tenantId, eventId, target.id());
                 count++;
             }
         }
         Instant createdAt = jdbc.queryForObject(
-                "SELECT created_at FROM integration_events WHERE id = ?",
+                "SELECT created_at FROM integration_events WHERE tenant_id = ? AND id = ?",
                 (rs, row) -> rs.getTimestamp(1).toInstant(),
+                tenantId,
                 eventId);
         return new EventPublishResponse(eventId, count, createdAt);
     }
@@ -209,15 +223,17 @@ public class WebhookService {
     }
 
     public List<DeliveryResponse> getDeliveries(UUID eventId) {
-        if (jdbc.queryForObject("SELECT COUNT(*) FROM integration_events WHERE id = ?", Integer.class, eventId) == 0) {
+        UUID tenantId = TenantContext.requireTenantId();
+        if (jdbc.queryForObject("SELECT COUNT(*) FROM integration_events WHERE tenant_id = ? AND id = ?",
+                Integer.class, tenantId, eventId) == 0) {
             throw new ResourceNotFoundException("Event not found");
         }
         return jdbc.query("""
                 SELECT d.webhook_id, w.target_url, d.status, d.attempts, d.last_http_status,
                        d.last_error, d.delivered_at
                 FROM webhook_deliveries d
-                JOIN integration_webhooks w ON w.id = d.webhook_id
-                WHERE d.event_id = ?
+                JOIN integration_webhooks w ON w.id = d.webhook_id AND w.tenant_id = d.tenant_id
+                WHERE d.tenant_id = ? AND d.event_id = ?
                 ORDER BY d.created_at, d.webhook_id
                 """, (rs, row) -> new DeliveryResponse(
                 rs.getObject("webhook_id", UUID.class),
@@ -226,28 +242,30 @@ public class WebhookService {
                 rs.getInt("attempts"),
                 (Integer) rs.getObject("last_http_status"),
                 rs.getString("last_error"),
-                rs.getTimestamp("delivered_at") == null ? null : rs.getTimestamp("delivered_at").toInstant()), eventId);
+                rs.getTimestamp("delivered_at") == null ? null : rs.getTimestamp("delivered_at").toInstant()),
+                tenantId, eventId);
     }
 
     public void dispatchDueDeliveries() {
+        UUID tenantId = TenantContext.requireTenantId();
         for (int i = 0; i < 20; i++) {
-            ClaimedDelivery delivery = claimNextDelivery();
+            ClaimedDelivery delivery = claimNextDelivery(tenantId);
             if (delivery == null)
                 return;
-            dispatch(delivery);
+            dispatch(tenantId, delivery);
         }
     }
 
-    private ClaimedDelivery claimNextDelivery() {
+    private ClaimedDelivery claimNextDelivery(UUID tenantId) {
         List<UUID> candidates = jdbc.query("""
                 SELECT d.id FROM webhook_deliveries d
-                JOIN integration_webhooks w ON w.id = d.webhook_id
-                WHERE d.status = 'PENDING' AND d.attempts < ?
+                JOIN integration_webhooks w ON w.id = d.webhook_id AND w.tenant_id = d.tenant_id
+                WHERE d.tenant_id = ? AND d.status = 'PENDING' AND d.attempts < ?
                   AND d.next_attempt_at <= now() AND w.enabled = true
                   AND (d.lease_until IS NULL OR d.lease_until < now())
                 ORDER BY d.next_attempt_at, d.created_at
                 LIMIT 1
-                """, (rs, row) -> rs.getObject(1, UUID.class), MAX_ATTEMPTS);
+                """, (rs, row) -> rs.getObject(1, UUID.class), tenantId, MAX_ATTEMPTS);
         if (candidates.isEmpty())
             return null;
 
@@ -256,19 +274,19 @@ public class WebhookService {
         int claimed = jdbc.update("""
                 UPDATE webhook_deliveries
                 SET lease_token = ?, lease_until = ?
-                WHERE id = ? AND status = 'PENDING' AND attempts < ?
+                WHERE id = ? AND tenant_id = ? AND status = 'PENDING' AND attempts < ?
                   AND next_attempt_at <= now() AND (lease_until IS NULL OR lease_until < now())
                 """, leaseToken, java.sql.Timestamp.from(Instant.now().plusSeconds(30)),
-                deliveryId, MAX_ATTEMPTS);
+                deliveryId, tenantId, MAX_ATTEMPTS);
         if (claimed == 0)
             return null;
         return jdbc.queryForObject("""
                 SELECT d.id, d.event_id, d.webhook_id, e.event_type, e.payload,
                        w.target_url, w.encrypted_signing_secret, d.attempts, d.lease_token
                 FROM webhook_deliveries d
-                JOIN integration_events e ON e.id = d.event_id
-                JOIN integration_webhooks w ON w.id = d.webhook_id
-                WHERE d.id = ? AND d.lease_token = ?
+                JOIN integration_events e ON e.id = d.event_id AND e.tenant_id = d.tenant_id
+                JOIN integration_webhooks w ON w.id = d.webhook_id AND w.tenant_id = d.tenant_id
+                WHERE d.id = ? AND d.tenant_id = ? AND d.lease_token = ?
                 """, (rs, row) -> new ClaimedDelivery(
                 rs.getObject("id", UUID.class),
                 rs.getObject("event_id", UUID.class),
@@ -278,10 +296,10 @@ public class WebhookService {
                 rs.getString("target_url"),
                 rs.getString("encrypted_signing_secret"),
                 rs.getInt("attempts"),
-                rs.getObject("lease_token", UUID.class)), deliveryId, leaseToken);
+                rs.getObject("lease_token", UUID.class)), deliveryId, tenantId, leaseToken);
     }
 
-    private void dispatch(ClaimedDelivery delivery) {
+    private void dispatch(UUID tenantId, ClaimedDelivery delivery) {
         Integer status = null;
         String error = null;
         boolean success = false;
@@ -319,10 +337,10 @@ public class WebhookService {
         } catch (Exception ex) {
             error = safeError(ex);
         }
-        completeAttempt(delivery, success, status, error);
+        completeAttempt(tenantId, delivery, success, status, error);
     }
 
-    private void completeAttempt(ClaimedDelivery delivery, boolean success, Integer httpStatus, String error) {
+    private void completeAttempt(UUID tenantId, ClaimedDelivery delivery, boolean success, Integer httpStatus, String error) {
         int attempts = delivery.attempts() + 1;
         String nextStatus = success ? "DELIVERED" : attempts >= MAX_ATTEMPTS ? "FAILED" : "PENDING";
         long retrySeconds = Math.min(3600, 5L << Math.min(attempts - 1, 9));
@@ -331,11 +349,11 @@ public class WebhookService {
                 UPDATE webhook_deliveries
                 SET attempts = attempts + 1, status = ?, last_http_status = ?, last_error = ?,
                     next_attempt_at = ?, delivered_at = ?, lease_token = NULL, lease_until = NULL
-                WHERE id = ? AND lease_token = ?
+                WHERE id = ? AND tenant_id = ? AND lease_token = ?
                 """, nextStatus, httpStatus, truncate(error, 500),
                 java.sql.Timestamp.from(nextAttemptAt),
                 success ? java.sql.Timestamp.from(Instant.now()) : null,
-                delivery.id(), delivery.leaseToken());
+                delivery.id(), tenantId, delivery.leaseToken());
     }
 
     private String encrypt(String value) {

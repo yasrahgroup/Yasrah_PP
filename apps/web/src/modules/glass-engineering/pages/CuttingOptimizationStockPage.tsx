@@ -1,733 +1,848 @@
-import { useState, useRef, useCallback, useEffect } from 'react';
+import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
 import {
-  Boxes,
+  AlertTriangle,
+  Download,
+  Play,
   Plus,
-  Loader2,
-  CheckCircle,
+  Recycle,
+  RefreshCw,
+  RotateCw,
+  Scissors,
   Trash2,
-  FileText,
-  FolderOpen,
-  MenuRounded,
-  Settings,
-  Layer,
-  Corners,
-  Settings as SettingsIcon,
-  Palette,
-  Eye,
-  Export,
   ZoomIn,
   ZoomOut,
-  Grid,
-  Layout,
-  View,
-  Globe,
-  Folder as FolderIcon,
-  MenuRounded as MenuRoundedIcon,
-  LogOut,
-  ArrowLeft,
-  ArrowRight,
-  RefreshCw,
-  HelpCircle,
-  Info,
 } from 'lucide-react';
-import { useTranslation } from 'react-i18next';
+import {
+  cuttingOptimizationApi,
+  type CuttingMachineExportResponse,
+  type CuttingOptimizationRunRecord,
+} from '../../../shared/api/endpoints';
+import { Button } from '../../../shared/components/ui/Button';
 import { useAppToast } from '../../../App';
-import { useNavigate } from 'react-router-dom';
-import { CuttingPattern, CuttingPatternPart } from '@yasrah/api-client';
-import { optimizeCutting, STANDARD_GLASS_STOCKS, type CuttingPart, type OptimizationResult } from '../utilities/cuttingOptimizer';
+import { getApiErrorMessage } from '../../../shared/utilities/errors';
+import {
+  evaluateStockSizes,
+  optimizeCutting,
+  STANDARD_GLASS_STOCKS,
+  type CuttingPart,
+  type SheetSize,
+} from '../utilities/cuttingOptimizer';
 
-import { GLASS_SUBSTRATE_PRESETS, EDGE_FINISH_PRESETS } from './EstimationPage';
+const PART_PALETTE = [
+  '#0d4a8c',
+  '#0d9488',
+  '#b45309',
+  '#4338ca',
+  '#0f766e',
+  '#1d4ed8',
+];
 
-// ============================================================
-// Types
-// ============================================================
+const DEFAULT_PARTS: CuttingPart[] = [
+  { id: 'part-1', name: 'Curtain Wall Vision A', width: 1400, height: 2200, quantity: 3 },
+  { id: 'part-2', name: 'Spandrel Panel B', width: 1400, height: 950, quantity: 3 },
+  { id: 'part-3', name: 'Door Lite C', width: 920, height: 2100, quantity: 2 },
+  { id: 'part-4', name: 'Transom Lite D', width: 1180, height: 540, quantity: 4 },
+];
 
-export type StockPreset = {
-  name: string;
-  width: number;
-  height: number;
-  kerf?: number;
-  trimMargin?: number;
-};
-
-export type StockSheet = {
-  id: string;
-  name: string;
-  width: number;
-  height: number;
-  thickness: number;
-  kerf: number;
-  trimMargin: number;
-  allowRotation: boolean;
-  parts: CuttingPart[];
-  utilization: number;
-  placedParts: number;
-  totalParts: number;
-  scrapArea: number;
-};
-
-export type CncExportFormat = 'DXF' | 'CSV' | 'GCODE';
-
-export interface CncExportJob {
-  id: string;
-  format: CncExportFormat;
-  sheetId: string;
-  partCount: number;
-  generatedAt: string;
-  downloadUrl?: string;
+function triggerBlobDownload(exported: CuttingMachineExportResponse): void {
+  const blob = new Blob([exported.payload], { type: exported.content_type || 'text/plain;charset=utf-8' });
+  const objectUrl = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = objectUrl;
+  anchor.download = exported.file_name || `cutting-run-${exported.run_id}.${exported.format.toLowerCase()}`;
+  document.body.appendChild(anchor);
+  anchor.click();
+  document.body.removeChild(anchor);
+  URL.revokeObjectURL(objectUrl);
 }
 
-// ============================================================
-// CuttingOptimizationStockPage - Main Component
-// ============================================================
-
-export const CuttingOptimizationStockPage = () => {
-  const { t } = useTranslation();
+export function CuttingOptimizationStockPage() {
   const toast = useAppToast();
-  const navigate = useNavigate();
   const queryClient = useQueryClient();
 
-  // State: Stock sheets management
-  const [sheets, setSheets] = useState<StockSheet[]>([]);
-  const [selectedSheetId, setSelectedSheetId] = useState<string | null>(null);
-  const [newSheetName, setNewSheetName] = useState('');
-  const [newSheetWidth, setNewSheetWidth] = useState(3210);
-  const [newSheetHeight, setNewSheetHeight] = useState(2250);
-  const [newSheetThickness, setNewSheetThickness] = useState(6);
-  const [newSheetKerf, setNewSheetKerf] = useState(5);
-  const [newSheetTrimMargin, setNewSheetTrimMargin] = useState(15);
-  const [newSheetAllowRotation, setNewSheetAllowRotation] = useState(true);
+  const [runName, setRunName] = useState('Jumbo Stock Batch — 8 mm Low-E');
+  const [glassSpec, setGlassSpec] = useState('8 mm Clear Low-E Tempered');
+  const [stockSheet, setStockSheet] = useState<SheetSize & { thickness: number }>({
+    name: STANDARD_GLASS_STOCKS[0].name,
+    width: STANDARD_GLASS_STOCKS[0].width,
+    height: STANDARD_GLASS_STOCKS[0].height,
+    thickness: 8,
+    kerf: STANDARD_GLASS_STOCKS[0].kerf ?? 5,
+    trimMargin: STANDARD_GLASS_STOCKS[0].trimMargin ?? 15,
+    allowRotation: true,
+  });
+  const [useRemnants, setUseRemnants] = useState(true);
+  const [createOffcuts, setCreateOffcuts] = useState(true);
+  const [parts, setParts] = useState<CuttingPart[]>(DEFAULT_PARTS);
+  const [activeSheetIdx, setActiveSheetIdx] = useState(0);
+  const [zoom, setZoom] = useState(1);
+  const [selectedRunId, setSelectedRunId] = useState<string | null>(null);
 
-  // State: Part management
-  const [parts, setParts] = useState<CuttingPart[]>([
-    { id: 'lite-a', name: 'Door lite A', width: 900, height: 1900, quantity: 2 },
-    { id: 'lite-b', name: 'Side lite B', width: 650, height: 1200, quantity: 3 },
-    { id: 'lite-c', name: 'Transom C', width: 1100, height: 450, quantity: 2 },
-  ]);
-
-  // State: Optimization result
-  const [optimizationResult, setOptimizationResult] = useState<OptimizationResult | null>(null);
-  const [isOptimizing, setIsOptimizing] = useState(false);
-
-  // State: CNC export
-  const [exportJob, setExportJob] = useState<CncExportJob | null>(null);
-  const [exportFormat, setExportFormat] = useState<CncExportFormat>('DXF');
-
-  // Query: Cutting patterns from backend
-  const { data: patterns = [], isLoading: isLoadingPatterns } = useQuery({
-    queryKey: ['cutting-patterns'],
-    queryFn: async () => {
-      // TODO: Replace with actual API call
-      return [];
-    },
+  const runsQuery = useQuery({
+    queryKey: ['cutting-optimization-runs'],
+    queryFn: () => cuttingOptimizationApi.listRuns(),
   });
 
-  // ============================================================
-  // Stock Sheet Management
-  // ============================================================
-
-  const addSheet = useCallback(() => {
-    const newSheet: StockSheet = {
-      id: `sheet-${Date.now()}`,
-      name: newSheetName || `Stock Sheet ${sheets.length + 1}`,
-      width: newSheetWidth,
-      height: newSheetHeight,
-      thickness: newSheetThickness,
-      kerf: newSheetKerf,
-      trimMargin: newSheetTrimMargin,
-      allowRotation: newSheetAllowRotation,
-      parts: [],
-      utilization: 0,
-      placedParts: 0,
-      totalParts: 0,
-      scrapArea: 0,
-    };
-    setSheets(prev => [...prev, newSheet]);
-    setSelectedSheetId(newSheet.id);
-    setNewSheetName('');
-  }, [newSheetName, newSheetWidth, newSheetHeight, newSheetThickness, newSheetKerf, newSheetTrimMargin, newSheetAllowRotation, sheets]);
-
-  const deleteSheet = useCallback((sheetId: string) => {
-    setSheets(prev => prev.filter(sheet => sheet.id !== sheetId));
-    if (selectedSheetId === sheetId) {
-      setSelectedSheetId(null);
+  const savedRuns = useMemo(() => runsQuery.data ?? [], [runsQuery.data]);
+  const selectedRun: CuttingOptimizationRunRecord | null = useMemo(() => {
+    if (!savedRuns.length) return null;
+    if (selectedRunId) {
+      const found = savedRuns.find((r) => r.id === selectedRunId);
+      if (found) return found;
     }
-  }, []);
+    return savedRuns[0];
+  }, [savedRuns, selectedRunId]);
 
-  const renameSheet = useCallback((sheetId: string, newName: string) => {
-    setSheets(prev => prev.map(sheet =>
-      sheet.id === sheetId ? { ...sheet, name: newName } : sheet
-    ));
-  }, []);
-
-  // ============================================================
-  // Part Management
-  // ============================================================
-
-  const addPart = useCallback(() => {
-    const maxQuantity = Math.max(1, Math.floor(Math.random() * 5) + 1); // placeholder
-    setParts(prev => [...prev, { id: `part-${Date.now()}`, name: `Part ${prev.length + 1}`, width: 500, height: 500, quantity: 1 }]);
-  }, []);
-
-  const removePart = useCallback((partId: string) => {
-    setParts(prev => prev.filter(part => part.id !== partId));
-  }, []);
-
-  // ============================================================
-  // Optimization
-  // ============================================================
-
-  const runOptimization = useCallback(() => {
-    if (parts.length === 0) {
-      toast.warning(t('cutting.no_parts', 'No parts to optimize. Add parts first.'));
-      return;
+  const livePlan = useMemo(() => {
+    if (
+      !Number.isFinite(stockSheet.width) ||
+      !Number.isFinite(stockSheet.height) ||
+      stockSheet.width < 100 ||
+      stockSheet.height < 100
+    ) {
+      return null;
     }
-
-    if (!selectedSheetId) {
-      toast.warning(t('cutting.no_sheet', 'No stock sheet selected. Create or select a stock sheet first.'));
-      return;
+    try {
+      return optimizeCutting(parts, stockSheet);
+    } catch {
+      return null;
     }
+  }, [parts, stockSheet]);
 
-    const selected = sheets.find(s => s.id === selectedSheetId)!;
-    setIsOptimizing(true);
+  const multiStockComparison = useMemo(() => {
+    const validParts = parts.filter((p) => p.width > 0 && p.height > 0 && p.quantity > 0);
+    if (!validParts.length) return [];
+    return evaluateStockSizes(validParts, [...STANDARD_GLASS_STOCKS]);
+  }, [parts]);
 
-    // Run the optimization engine
-    const result = optimizeCutting(parts, {
-      width: selected.width,
-      height: selected.height,
-      kerf: selected.kerf,
-      trimMargin: selected.trimMargin,
-      allowRotation: selected.allowRotation,
-    });
+  const createRunMutation = useMutation({
+    mutationFn: () =>
+      cuttingOptimizationApi.createRun({
+        name: runName.trim() || 'Stock Cutting Run',
+        glass_type: glassSpec.trim(),
+        glass_spec: glassSpec.trim() || `${stockSheet.thickness} mm float glass`,
+        sheet_width_mm: stockSheet.width,
+        sheet_height_mm: stockSheet.height,
+        sheet_thickness_mm: stockSheet.thickness,
+        kerf_mm: stockSheet.kerf ?? 5,
+        trim_margin_mm: stockSheet.trimMargin ?? 15,
+        allow_rotation: stockSheet.allowRotation !== false,
+        engine_code: 'MAXRECTS_GUILLOTINE',
+        use_remnants: useRemnants,
+        apply_remnants: false,
+        create_offcut_remnants: createOffcuts,
+        min_remnant_width_mm: 300,
+        min_remnant_height_mm: 300,
+        parts: parts.map((part, idx) => ({
+          order_ref: `LINE-${idx + 1}`,
+          part_name: part.name.trim() || `Lite ${idx + 1}`,
+          width_mm: part.width,
+          height_mm: part.height,
+          quantity: part.quantity,
+          allow_rotation: stockSheet.allowRotation !== false,
+        })),
+      }),
+    onSuccess: (created) => {
+      void queryClient.invalidateQueries({ queryKey: ['cutting-optimization-runs'] });
+      setSelectedRunId(created.id);
+      toast.success(
+        'Optimization run saved',
+        `${created.name}: ${created.total_sheets_used} sheet(s), ${Number(created.waste_percent).toFixed(1)}% waste.`
+      );
+    },
+    onError: (error: unknown) =>
+      toast.error('Optimization failed', getApiErrorMessage(error, 'Unable to save cutting optimization run.')),
+  });
 
-    setOptimizationResult(result);
-    setIsOptimizing(false);
-    setSelectedSheetId(selected.id); // Keep selected
-  }, [parts, sheets, selectedSheetId, toast]);
+  const matchRemnantsMutation = useMutation({
+    mutationFn: (run: CuttingOptimizationRunRecord) =>
+      cuttingOptimizationApi.matchRemnants(run.id, { apply: true, glass_type: run.glass_spec }),
+    onSuccess: (result) => {
+      void queryClient.invalidateQueries({ queryKey: ['cutting-optimization-runs'] });
+      toast.success(
+        'Remnant matching complete',
+        `Matched ${result.matched_remnants.length} stock remnant(s) totaling ${Number(result.total_matched_area_sqm).toFixed(2)} m².`
+      );
+    },
+    onError: (error: unknown) =>
+      toast.error('Remnant matching failed', getApiErrorMessage(error, 'Could not match remnants for this run.')),
+  });
 
-  // ============================================================
-  // CNC Export
-  // ============================================================
+  const exportMutation = useMutation({
+    mutationFn: ({ runId, format }: { runId: string; format: 'DXF' | 'CSV' | 'GCODE' }) =>
+      cuttingOptimizationApi.exportRun(runId, format),
+    onSuccess: (exported) => {
+      triggerBlobDownload(exported);
+      toast.success('Machine file exported', `Downloaded ${exported.file_name} (${exported.format}).`);
+    },
+    onError: (error: unknown) =>
+      toast.error('Export failed', getApiErrorMessage(error, 'Unable to export CNC cutting file.')),
+  });
 
-  const generateCncExport = useCallback((format: CncExportFormat) => {
-    if (!optimizationResult) {
-      toast.warning(t('cutting.no_optimization', 'No optimization result. Run optimization first.'));
-      return;
-    }
+  const updatePart = (id: string, patch: Partial<CuttingPart>) => {
+    setParts((prev) => prev.map((part) => (part.id === id ? { ...part, ...patch } : part)));
+  };
 
-    const selected = sheets.find(s => s.id === selectedSheetId)!;
-    setExportFormat(format);
+  const addPart = () => {
+    const nextIndex = parts.length + 1;
+    setParts((prev) => [
+      ...prev,
+      { id: `part-${Date.now()}`, name: `Lite ${nextIndex}`, width: 800, height: 1200, quantity: 1 },
+    ]);
+  };
 
-    // Generate the export job
-    const job: CncExportJob = {
-      id: `cnc-${Date.now()}-${format}`,
-      format,
-      sheetId: selected.id,
-      partCount: optimizationResult.placedParts,
-      generatedAt: new Date().toISOString(),
-    };
+  const removePart = (id: string) => {
+    setParts((prev) => (prev.length > 1 ? prev.filter((p) => p.id !== id) : prev));
+  };
 
-    // Mock download URL generation
-    const baseUrl = '/api/v1/cnc/exports';
-    job.downloadUrl = `${baseUrl}/${job.id}.${format.toLowerCase()}?sheet=${selected.id}&format=${format}`;
+  const selectStockPreset = (preset: SheetSize) => {
+    setStockSheet((prev) => ({
+      ...prev,
+      name: preset.name,
+      width: preset.width,
+      height: preset.height,
+      kerf: preset.kerf ?? prev.kerf,
+      trimMargin: preset.trimMargin ?? prev.trimMargin,
+    }));
+    setActiveSheetIdx(0);
+  };
 
-    setExportJob(job);
-  }, [optimizationResult, selectedSheetId, toast]);
+  const safeSheetIndex = livePlan && livePlan.sheets.length > 0
+    ? Math.min(activeSheetIdx, livePlan.sheets.length - 1)
+    : 0;
+  const activeSheet = livePlan?.sheets[safeSheetIndex] ?? null;
 
-  const downloadCncFile = useCallback((format: CncExportFormat) => {
-    if (!exportJob || exportJob.format !== format) return;
-
-    const link = document.createElement('a');
-    link.href = exportJob.downloadUrl || '';
-    link.download = `cutting-${exportJob.id}.${format.toLowerCase()}`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    toast.success(t('cutting.export_success', 'CNC file exported successfully'));
-  }, [exportJob, toast]);
-
-  // ============================================================
-  // UI Rendering
-  // ============================================================
+  const totalWasteM2 = livePlan ? (livePlan.totalWasteArea ?? 0) / 1_000_000 : 0;
+  const totalRemnants = livePlan?.usableRemnants?.length ?? 0;
 
   return (
-    <div className="min-h-screen bg-[var(--color-bg)] text-[var(--color-text)]">
-      <nav className="border-b border-[var(--color-border-subtle)] bg-[var(--color-bg-secondary)]/50 sticky top-0 z-20">
-        <div className="max-w-[1800px] mx-auto px-6 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <Boxes className="w-6 h-6 text-[var(--color-brand-primary)]" />
-            <h1 className="text-2xl font-bold page-title">{t('cutting.title', 'Cutting Optimization')}</h1>
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-[var(--color-border-subtle)] pb-4">
+        <div>
+          <h1 className="text-display-sm text-[var(--color-text-primary)]">
+            Stock Sheet Cutting Optimizer
+          </h1>
+          <p className="text-body-sm text-[var(--color-text-secondary)] mt-1">
+            Compare jumbo &amp; standard stock sheet yields, match remnant inventory, and export CNC cutting files.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            to="/cutting-optimization"
+            className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] px-3 text-xs font-semibold text-[var(--color-text-primary)] hover:bg-[var(--color-bg-primary)]"
+          >
+            <Scissors className="h-3.5 w-3.5" />
+            Pattern Catalog
+          </Link>
+          <Button
+            variant="primary"
+            size="sm"
+            leftIcon={<Play className="w-4 h-4" />}
+            loading={createRunMutation.isPending}
+            disabled={!livePlan || livePlan.placedParts === 0}
+            onClick={() => createRunMutation.mutate()}
+          >
+            Run &amp; Save Optimization
+          </Button>
+        </div>
+      </div>
+
+      {/* KPI Strip */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] p-4">
+          <div className="text-overline text-[var(--color-text-muted)]">Material Yield</div>
+          <div className="mt-2 font-mono text-2xl font-semibold tabular-nums text-[var(--color-status-success-text)]">
+            {livePlan ? `${(livePlan.utilization * 100).toFixed(1)}%` : '0.0%'}
           </div>
-
-          <div className="flex items-center gap-4">
-            <button
-              type="button"
-              className="btn-secondary"
-              onClick={() => setSelectedSheetId(null)}
-              title={t('cutting.select_sheet', 'Select Stock Sheet')}
-            >
-              <FolderIcon className="w-4 h-4" /> {t('common.select', 'Select')}
-            </button>
-
-            <button
-              type="button"
-              className="btn-primary"
-              onClick={() => addSheet()}
-              title={t('cutting.add_sheet', 'Add Stock Sheet')}
-              disabled={isOptimizing}
-            >
-              <Plus className="w-4 h-4" /> {t('cutting.add_sheet', 'Add Sheet')}
-            </button>
-
-            <button
-              type="button"
-              className="btn-ghost"
-              onClick={() => addPart()}
-              title={t('cutting.add_part', 'Add Part')}
-              disabled={isOptimizing}
-            >
-              <Plus className="w-4 h-4" /> {t('common.add', 'Add')}
-            </button>
+          <div className="mt-1 text-caption text-[var(--color-text-secondary)]">
+            {livePlan ? `${livePlan.placedParts} / ${livePlan.totalParts} lites nested` : 'Enter valid stock dimensions'}
           </div>
         </div>
-      </nav>
 
-      <main className="max-w-[1800px] mx-auto p-6">
-        {isLoadingPatterns && (
-          <div className="flex min-h-[400px] items-center justify-center text-[var(--color-text-muted)]">
-            {t('common.loading', 'Loading patterns...')}
+        <div className="rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] p-4">
+          <div className="text-overline text-[var(--color-text-muted)]">Sheets Required</div>
+          <div className="mt-2 font-mono text-2xl font-semibold tabular-nums text-[var(--color-text-primary)]">
+            {livePlan?.sheets.length ?? 0}
           </div>
-        )}
+          <div className="mt-1 font-mono text-xs tabular-nums text-[var(--color-text-secondary)]">
+            {stockSheet.width} × {stockSheet.height} mm
+          </div>
+        </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Left Column: Parts & Optimization */}
-          <div className="lg:col-span-2 space-y-4">
-            {/* Parts List */}
-            <div className="card p-5 border border-[var(--color-border-subtle)]">
-              <h2 className="text-base font-semibold mb-4 flex items-center gap-2">
-                <Scissors className="w-5 h-5 text-[var(--color-brand-primary)]" /> {t('cutting.parts', 'Parts Library')}
+        <div className="rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] p-4">
+          <div className="text-overline text-[var(--color-text-muted)]">Gross Waste Area</div>
+          <div className="mt-2 font-mono text-2xl font-semibold tabular-nums text-[var(--color-text-primary)]">
+            {totalWasteM2.toFixed(2)}
+            <span className="ml-1 text-xs font-normal text-[var(--color-text-muted)]">m²</span>
+          </div>
+          <div className="mt-1 text-caption text-[var(--color-text-secondary)]">
+            Kerf {stockSheet.kerf ?? 0} mm · Trim {stockSheet.trimMargin ?? 0} mm
+          </div>
+        </div>
+
+        <div className="rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] p-4">
+          <div className="text-overline text-[var(--color-text-muted)]">Usable Remnants</div>
+          <div className="mt-2 font-mono text-2xl font-semibold tabular-nums text-[var(--color-brand-primary-text)]">
+            {totalRemnants}
+          </div>
+          <div className="mt-1 text-caption text-[var(--color-text-secondary)]">
+            Offcuts ≥ 300 × 300 mm recoverable
+          </div>
+        </div>
+      </div>
+
+      {/* Main Split Grid */}
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
+        {/* Left Column: Stock Configuration + Cut List */}
+        <div className="xl:col-span-5 space-y-6">
+          {/* Stock Sheet Parameters */}
+          <div className="rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] p-4 space-y-4">
+            <h2 className="text-heading-sm text-[var(--color-text-primary)]">
+              Stock Sheet &amp; Run Parameters
+            </h2>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label className="block text-caption text-[var(--color-text-secondary)] mb-1" htmlFor="run-name">
+                  Run Name
+                </label>
+                <input
+                  id="run-name"
+                  type="text"
+                  value={runName}
+                  onChange={(e) => setRunName(e.target.value)}
+                  className="h-9 w-full rounded-md border border-[var(--color-border-default)] px-3 text-body-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-caption text-[var(--color-text-secondary)] mb-1" htmlFor="glass-spec">
+                  Glass Specification
+                </label>
+                <input
+                  id="glass-spec"
+                  type="text"
+                  value={glassSpec}
+                  onChange={(e) => setGlassSpec(e.target.value)}
+                  className="h-9 w-full rounded-md border border-[var(--color-border-default)] px-3 text-body-sm"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+              <div>
+                <label className="block text-caption text-[var(--color-text-muted)] mb-1" htmlFor="sheet-w">
+                  Width (mm)
+                </label>
+                <input
+                  id="sheet-w"
+                  type="number"
+                  min={100}
+                  value={stockSheet.width}
+                  onChange={(e) => setStockSheet((prev) => ({ ...prev, name: 'Custom', width: Number(e.target.value) }))}
+                  className="h-8 w-full rounded border border-[var(--color-border-default)] px-2 font-mono text-xs tabular-nums"
+                />
+              </div>
+              <div>
+                <label className="block text-caption text-[var(--color-text-muted)] mb-1" htmlFor="sheet-h">
+                  Height (mm)
+                </label>
+                <input
+                  id="sheet-h"
+                  type="number"
+                  min={100}
+                  value={stockSheet.height}
+                  onChange={(e) => setStockSheet((prev) => ({ ...prev, name: 'Custom', height: Number(e.target.value) }))}
+                  className="h-8 w-full rounded border border-[var(--color-border-default)] px-2 font-mono text-xs tabular-nums"
+                />
+              </div>
+              <div>
+                <label className="block text-caption text-[var(--color-text-muted)] mb-1" htmlFor="sheet-t">
+                  Thick (mm)
+                </label>
+                <input
+                  id="sheet-t"
+                  type="number"
+                  min={2}
+                  value={stockSheet.thickness}
+                  onChange={(e) => setStockSheet((prev) => ({ ...prev, thickness: Number(e.target.value) }))}
+                  className="h-8 w-full rounded border border-[var(--color-border-default)] px-2 font-mono text-xs tabular-nums"
+                />
+              </div>
+              <div>
+                <label className="block text-caption text-[var(--color-text-muted)] mb-1" htmlFor="sheet-kerf">
+                  Kerf (mm)
+                </label>
+                <input
+                  id="sheet-kerf"
+                  type="number"
+                  min={0}
+                  value={stockSheet.kerf ?? 5}
+                  onChange={(e) => setStockSheet((prev) => ({ ...prev, kerf: Number(e.target.value) }))}
+                  className="h-8 w-full rounded border border-[var(--color-border-default)] px-2 font-mono text-xs tabular-nums"
+                />
+              </div>
+              <div>
+                <label className="block text-caption text-[var(--color-text-muted)] mb-1" htmlFor="sheet-trim">
+                  Trim (mm)
+                </label>
+                <input
+                  id="sheet-trim"
+                  type="number"
+                  min={0}
+                  value={stockSheet.trimMargin ?? 15}
+                  onChange={(e) => setStockSheet((prev) => ({ ...prev, trimMargin: Number(e.target.value) }))}
+                  className="h-8 w-full rounded border border-[var(--color-border-default)] px-2 font-mono text-xs tabular-nums"
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-4 pt-1 text-caption text-[var(--color-text-secondary)]">
+              <label className="inline-flex items-center gap-1.5">
+                <input
+                  type="checkbox"
+                  checked={stockSheet.allowRotation !== false}
+                  onChange={(e) => setStockSheet((prev) => ({ ...prev, allowRotation: e.target.checked }))}
+                />
+                Allow 90° Rotation
+              </label>
+              <label className="inline-flex items-center gap-1.5">
+                <input
+                  type="checkbox"
+                  checked={useRemnants}
+                  onChange={(e) => setUseRemnants(e.target.checked)}
+                />
+                Prioritize Remnant Stock
+              </label>
+              <label className="inline-flex items-center gap-1.5">
+                <input
+                  type="checkbox"
+                  checked={createOffcuts}
+                  onChange={(e) => setCreateOffcuts(e.target.checked)}
+                />
+                Track Offcut Remnants
+              </label>
+            </div>
+          </div>
+
+          {/* Multi-Stock Size Evaluator */}
+          <div className="rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] overflow-hidden">
+            <div className="border-b border-[var(--color-border-subtle)] px-4 py-3">
+              <h2 className="text-heading-sm text-[var(--color-text-primary)]">
+                Multi-Stock Yield Comparison
               </h2>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-body-sm">
+                <thead>
+                  <tr className="border-b border-[var(--color-border-subtle)] bg-[var(--color-neutral-50)] text-caption text-[var(--color-text-secondary)]">
+                    <th className="px-3 py-2">Stock Sheet</th>
+                    <th className="px-3 py-2 text-right">Sheets</th>
+                    <th className="px-3 py-2 text-right">Yield</th>
+                    <th className="px-3 py-2 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--color-border-subtle)]">
+                  {multiStockComparison.map((evalItem, idx) => {
+                    const isActive =
+                      evalItem.stock.width === stockSheet.width &&
+                      evalItem.stock.height === stockSheet.height;
+                    return (
+                      <tr
+                        key={evalItem.stock.name ?? idx}
+                        className={isActive ? 'bg-[var(--color-brand-primary-light)]' : ''}
+                      >
+                        <td className="px-3 py-2">
+                          <div className="font-medium text-[var(--color-text-primary)]">
+                            {evalItem.stock.name}
+                          </div>
+                          {idx === 0 && evalItem.unplacedCount === 0 && (
+                            <span className="text-xs font-medium text-[var(--color-status-success-text)]">
+                              Highest yield
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-3 py-2 text-right font-mono text-xs tabular-nums">
+                          {evalItem.sheetCount}
+                        </td>
+                        <td className="px-3 py-2 text-right font-mono text-xs font-semibold tabular-nums">
+                          {(evalItem.utilization * 100).toFixed(1)}%
+                        </td>
+                        <td className="px-3 py-2 text-right">
+                          <Button
+                            variant={isActive ? 'primary' : 'secondary'}
+                            size="sm"
+                            onClick={() => selectStockPreset(evalItem.stock)}
+                          >
+                            {isActive ? 'Selected' : 'Use'}
+                          </Button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
 
-              <div className="space-y-3" ref={null}>
-                {parts.map((part, idx) => (
-                  <div
-                    key={part.id}
-                    className="grid grid-cols-[minmax(100px,1fr)_75px_75px_55px_32px] items-end gap-2 rounded-md bg-[var(--color-bg-primary)] p-2"
+          {/* Cut List Editor */}
+          <div className="rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-heading-sm text-[var(--color-text-primary)]">
+                Cut List Demand ({parts.reduce((s, p) => s + Math.max(0, p.quantity), 0)} pcs)
+              </h2>
+              <Button variant="secondary" size="sm" leftIcon={<Plus className="w-3.5 h-3.5" />} onClick={addPart}>
+                Add Lite
+              </Button>
+            </div>
+            <div className="space-y-2">
+              {parts.map((part) => (
+                <div
+                  key={part.id}
+                  className="grid grid-cols-12 gap-2 items-center rounded border border-[var(--color-border-subtle)] p-2"
+                >
+                  <input
+                    type="text"
+                    aria-label="Part name"
+                    value={part.name}
+                    onChange={(e) => updatePart(part.id, { name: e.target.value })}
+                    className="col-span-4 h-8 rounded border border-[var(--color-border-default)] px-2 text-xs"
+                  />
+                  <input
+                    type="number"
+                    aria-label="Part width mm"
+                    min={10}
+                    value={part.width}
+                    onChange={(e) => updatePart(part.id, { width: Number(e.target.value) })}
+                    className="col-span-3 h-8 rounded border border-[var(--color-border-default)] px-2 font-mono text-xs tabular-nums"
+                  />
+                  <input
+                    type="number"
+                    aria-label="Part height mm"
+                    min={10}
+                    value={part.height}
+                    onChange={(e) => updatePart(part.id, { height: Number(e.target.value) })}
+                    className="col-span-3 h-8 rounded border border-[var(--color-border-default)] px-2 font-mono text-xs tabular-nums"
+                  />
+                  <input
+                    type="number"
+                    aria-label="Part quantity"
+                    min={1}
+                    value={part.quantity}
+                    onChange={(e) => updatePart(part.id, { quantity: Math.max(1, Number(e.target.value)) })}
+                    className="col-span-1 h-8 rounded border border-[var(--color-border-default)] px-1 text-center font-mono text-xs tabular-nums"
+                  />
+                  <button
+                    type="button"
+                    aria-label={`Remove ${part.name}`}
+                    disabled={parts.length <= 1}
+                    onClick={() => removePart(part.id)}
+                    className="col-span-1 inline-flex h-8 items-center justify-center rounded text-[var(--color-text-muted)] hover:text-[var(--color-status-danger-text)] disabled:opacity-40"
                   >
-                    <label className="label mb-0">
-                      Part {idx + 1}
-                      <input
-                        className="input mt-1"
-                        aria-label={`Part ${idx + 1} name`}
-                        value={part.name}
-                        onChange={(e) => {
-                          const updated = { ...part, name: e.target.value };
-                          setParts(prev => prev.map(p => p.id === part.id ? updated : p));
-                        }}
-                      />
-                    </label>
-                    <label className="label mb-0">
-                      W
-                      <input
-                        className="input mt-1"
-                        aria-label={`${part.name} width`}
-                        type="number"
-                        min="1"
-                        value={part.width}
-                        onChange={(e) => {
-                          const updated = { ...part, width: Number(e.target.value) };
-                          setParts(prev => prev.map(p => p.id === part.id ? updated : p));
-                        }}
-                      />
-                    </label>
-                    <label className="label mb-0">
-                      H
-                      <input
-                        className="input mt-1"
-                        aria-label={`${part.name} height`}
-                        type="number"
-                        min="1"
-                        value={part.height}
-                        onChange={(e) => {
-                          const updated = { ...part, height: Number(e.target.value) };
-                          setParts(prev => prev.map(p => p.id === part.id ? updated : p));
-                        }}
-                      />
-                    </label>
-                    <label className="label mb-0">
-                      Qty
-                      <input
-                        className="input mt-1"
-                        aria-label={`${part.name} quantity`}
-                        type="number"
-                        min="1"
-                        value={part.quantity}
-                        onChange={(e) => {
-                          const updated = { ...part, quantity: Number(e.target.value) };
-                          setParts(prev => prev.map(p => p.id === part.id ? updated : p));
-                        }}
-                      />
-                    </label>
-                    <button
-                      type="button"
-                      className="btn-ghost text-sm flex items-center gap-1"
-                      onClick={() => removePart(part.id)}
-                      title={t('cutting.remove_part', 'Remove part')}
-                    >
-                      <Trash2 className="w-3.5 h-3.5" /> {t('common.remove', 'Remove')}
-                    </button>
-                  </div>
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Right Column: Interactive SVG Nesting Preview + Saved Optimization Runs */}
+        <div className="xl:col-span-7 space-y-6">
+          {/* Interactive Nesting Canvas */}
+          <div className="rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] overflow-hidden">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-border-subtle)] px-4 py-3">
+              <div>
+                <h2 className="text-heading-sm text-[var(--color-text-primary)]">
+                  Nesting Layout Preview
+                </h2>
+                <p className="font-mono text-xs tabular-nums text-[var(--color-text-muted)]">
+                  {activeSheet
+                    ? `Sheet #${safeSheetIndex + 1} · ${(activeSheet.utilization * 100).toFixed(1)}% yield · ${activeSheet.placements.length} part(s)`
+                    : 'No placements generated'}
+                </p>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  aria-label="Zoom out"
+                  onClick={() => setZoom((z) => Math.max(0.6, Number((z - 0.2).toFixed(2))))}
+                >
+                  <ZoomOut className="h-3.5 w-3.5" />
+                </Button>
+                <span className="font-mono text-xs tabular-nums px-1.5 text-[var(--color-text-secondary)]">
+                  {Math.round(zoom * 100)}%
+                </span>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  aria-label="Zoom in"
+                  onClick={() => setZoom((z) => Math.min(2, Number((z + 0.2).toFixed(2))))}
+                >
+                  <ZoomIn className="h-3.5 w-3.5" />
+                </Button>
+                <Button variant="secondary" size="sm" aria-label="Reset zoom" onClick={() => setZoom(1)}>
+                  <RotateCw className="h-3.5 w-3.5" />
+                </Button>
+              </div>
+            </div>
+
+            {livePlan && livePlan.sheets.length > 1 && (
+              <div className="flex items-center gap-1 border-b border-[var(--color-border-subtle)] bg-[var(--color-neutral-50)] px-4 py-2 overflow-x-auto">
+                {livePlan.sheets.map((sheetItem, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => setActiveSheetIdx(idx)}
+                    className={`rounded px-2.5 py-1 font-mono text-xs font-medium tabular-nums transition-colors ${
+                      idx === safeSheetIndex
+                        ? 'bg-[var(--color-brand-primary)] text-white'
+                        : 'text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-surface)]'
+                    }`}
+                  >
+                    Sheet {idx + 1} ({(sheetItem.utilization * 100).toFixed(0)}%)
+                  </button>
                 ))}
               </div>
+            )}
 
-              {parts.length === 0 && (
-                <p className="text-[var(--color-text-muted)] text-sm">
-                  {t('cutting.no_parts_yet', 'No parts added. Add parts to the library above.')}
-                </p>
+            <div className="overflow-auto bg-[var(--color-neutral-50)] p-4">
+              {!activeSheet ? (
+                <div className="py-12 text-center text-body-sm text-[var(--color-text-secondary)]">
+                  Add valid cut parts that fit within the stock sheet dimensions to preview nesting.
+                </div>
+              ) : (
+                <div style={{ width: `${Math.round(zoom * 100)}%`, minWidth: '100%' }}>
+                  <svg
+                    viewBox={`0 0 ${stockSheet.width} ${stockSheet.height}`}
+                    className="w-full h-auto rounded border border-[var(--color-border-strong)] bg-white"
+                    role="img"
+                    aria-label={`Cutting layout for sheet ${safeSheetIndex + 1}`}
+                  >
+                    {/* Edge trim frame */}
+                    {(stockSheet.trimMargin ?? 0) > 0 && (
+                      <rect
+                        x={stockSheet.trimMargin}
+                        y={stockSheet.trimMargin}
+                        width={Math.max(0, stockSheet.width - 2 * (stockSheet.trimMargin ?? 0))}
+                        height={Math.max(0, stockSheet.height - 2 * (stockSheet.trimMargin ?? 0))}
+                        fill="none"
+                        stroke="#cbd5e1"
+                        strokeDasharray="24 16"
+                        strokeWidth={Math.max(6, stockSheet.width * 0.002)}
+                      />
+                    )}
+
+                    {/* Usable Remnants */}
+                    {(activeSheet.remnants ?? []).map((rem, idx) => (
+                      <g key={`rem-${idx}`}>
+                        <rect
+                          x={rem.x}
+                          y={rem.y}
+                          width={rem.width}
+                          height={rem.height}
+                          fill="#ecfdf5"
+                          stroke="#0d9488"
+                          strokeDasharray="28 16"
+                          strokeWidth={Math.max(8, stockSheet.width * 0.0025)}
+                        />
+                        <text
+                          x={rem.x + rem.width / 2}
+                          y={rem.y + rem.height / 2}
+                          textAnchor="middle"
+                          dominantBaseline="middle"
+                          fill="#0f766e"
+                          fontSize={Math.max(54, stockSheet.width * 0.015)}
+                          fontFamily="IBM Plex Mono, monospace"
+                        >
+                          REM {rem.width}×{rem.height}
+                        </text>
+                      </g>
+                    ))}
+
+                    {/* Placed Lites */}
+                    {activeSheet.placements.map((item, idx) => {
+                      const drawW = item.rotated ? item.height : item.width;
+                      const drawH = item.rotated ? item.width : item.height;
+                      const color = PART_PALETTE[idx % PART_PALETTE.length];
+                      const fontSize = Math.max(56, Math.min(drawW, drawH) * 0.12);
+                      return (
+                        <g key={item.id}>
+                          <rect
+                            x={item.x}
+                            y={item.y}
+                            width={drawW}
+                            height={drawH}
+                            fill={color}
+                            fillOpacity={0.14}
+                            stroke={color}
+                            strokeWidth={Math.max(10, stockSheet.width * 0.003)}
+                          />
+                          <text
+                            x={item.x + drawW / 2}
+                            y={item.y + drawH / 2 - fontSize * 0.45}
+                            textAnchor="middle"
+                            dominantBaseline="middle"
+                            fill="#0f172a"
+                            fontWeight="600"
+                            fontSize={fontSize}
+                            fontFamily="IBM Plex Sans, sans-serif"
+                          >
+                            {item.name}
+                          </text>
+                          <text
+                            x={item.x + drawW / 2}
+                            y={item.y + drawH / 2 + fontSize * 0.65}
+                            textAnchor="middle"
+                            dominantBaseline="middle"
+                            fill="#334155"
+                            fontSize={fontSize * 0.85}
+                            fontFamily="IBM Plex Mono, monospace"
+                          >
+                            {drawW}×{drawH}{item.rotated ? ' ↻' : ''}
+                          </text>
+                        </g>
+                      );
+                    })}
+                  </svg>
+                </div>
               )}
 
-              {/* Add part button */}
-              <div className="mt-3 p-3 bg-[var(--color-bg-secondary)] rounded-lg border border-[var(--color-border-subtle)]">
-                <button
-                  type="button"
-                  className="btn-ghost w-full flex items-center justify-center gap-2"
-                  onClick={() => addPart()}
-                  title={t('cutting.add_part', 'Add part')}
-                >
-                  <Plus className="w-4 h-4" /> {t('cutting.add_part', 'Add part')}
-                </button>
-              </div>
+              {livePlan && livePlan.unplaced.length > 0 && (
+                <div className="mt-3 flex items-center gap-2 rounded border border-[var(--color-status-warning-border)] bg-[var(--color-status-warning-bg)] px-3 py-2 text-xs text-[var(--color-status-warning-text)]">
+                  <AlertTriangle className="h-4 w-4 shrink-0" />
+                  <span>
+                    {livePlan.unplaced.length} part(s) exceed usable sheet dimensions and could not be nested.
+                  </span>
+                </div>
+              )}
             </div>
-
-            {/* Optimization */}
-            <div className="card p-5 border border-[var(--color-border-subtle)]" v-show={!isOptimizing}>
-              <h2 className="text-base font-semibold mb-3 flex items-center gap-2">
-                <Loader2 className="w-5 h-5 animate-spin text-[var(--color-brand-primary)]" /> {t('cutting.optimize', 'Run Optimization')}
-              </h2>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="label">{t('cutting.stock_sheet', 'Stock Sheet')}</label>
-                  <select
-                    className="input"
-                    onChange={(e) => setSelectedSheetId(e.target.value)}
-                  >
-                    <option value="">-- Select Stock Sheet --</option>
-                    {sheets.map((sheet) => (
-                      <option key={sheet.id} value={sheet.id}>
-                        {sheet.name} · {sheet.width} × {sheet.height} mm · {sheet.thickness} mm · Kerf: {sheet.kerf} mm
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="label">{t('cutting.parts_count', 'Parts Count')}</label>
-                  <p className="font-mono text-primary">{parts.length}</p>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                className="btn-primary w-full mt-4"
-                onClick={() => runOptimization()}
-                disabled={parts.length === 0 || !selectedSheetId}
-              >
-                {isOptimizing ? t('cutting.optimizing', 'Optimizing...') : t('cutting.run_optimize', 'Run Optimization')}
-              </button>
-            </div>
-
-            {/* Optimization Results */}
-            {optimizationResult && (
-              <div className="card p-5 border border-[var(--color-border-subtle)] mt-4">
-                <h2 className="text-base font-semibold mb-3 flex items-center gap-2">
-                  <TrendingUp className="w-5 h-5 text-[var(--color-brand-primary)]" /> {t('cutting.results', 'Optimization Results')}
-                </h2>
-
-                <div className="grid grid-cols-2 gap-3 mb-4">
-                  <div>
-                    <p className="text-[var(--color-text-muted)]">{t('cutting.placed_parts', 'Placed Parts')}</p>
-                    <p className="text-2xl font-bold text-primary">{optimizationResult.placedParts}</p>
-                  </div>
-                  <div>
-                    <p className="text-[var(--color-text-muted)]">{t('cutting.total_parts', 'Total Parts')}</p>
-                    <p className="text-2xl font-bold">{optimizationResult.totalParts}</p>
-                  </div>
-                  <div>
-                    <p className="text-[var(--color-text-muted)]">{t('cutting.utilization', 'Utilization')}</p>
-                    <p className="text-2xl font-bold text-status-success-text">{(optimizationResult.utilization * 100).toFixed(1)}%</p>
-                  </div>
-                  <div>
-                    <p className="text-[var(--color-text-muted)]">{t('cutting.scrap', 'Scrap/Waste')}</p>
-                    <p className="text-2xl font-bold text-[var(--color-text-secondary)]">{(optimizationResult.scrapArea * 100).toFixed(1)}%</p>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-3 mb-4">
-                  <div>
-                    <p className="text-[var(--color-text-muted)]">{t('cutting.sheets_required', 'Sheets Required')}</p>
-                    <p className="text-2xl font-bold">{optimizationResult.sheets.length}</p>
-                  </div>
-                  <div>
-                    <p className="text-[var(--color-text-muted)]">{t('cutting.unplaced', 'Unplaced Parts')}</p>
-                    <p className="text-2xl font-bold text-[var(--color-text-danger)]">{optimizationResult.unplaced.length}</p>
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  className="btn-primary w-full mt-3"
-                  onClick={() => setExportFormat('DXF')}
-                  disabled={exportJob !== null}
-                >
-                  {t('cutting.export_dxf', 'Export DXF')}
-                </button>
-                <button
-                  type="button"
-                  className="btn-ghost w-full mt-2"
-                  onClick={() => setExportFormat('CSV')}
-                  disabled={exportJob !== null}
-                >
-                  {t('cutting.export_csv', 'Export CSV')}
-                </button>
-              </div>
-            )}
-
-            {/* No results yet */}
-            {!optimizationResult && isOptimizing && (
-              <div className="card p-5 border border-[var(--color-border-subtle)] mt-4 text-center">
-                <p className="text-[var(--color-text-muted)]">{t('cutting.calculating', 'Calculating optimal layout...')}</p>
-              </div>
-            )}
           </div>
 
-          {/* Right Column: Stock Sheets & CNC Export */}
-          <div>
-            {/* Stock Sheets Management */}
-            <div className="card p-5 border border-[var(--color-border-subtle)]">
-              <h2 className="text-base font-semibold mb-4 flex items-center gap-2">
-                <FolderOpen className="w-5 h-5 text-[var(--color-brand-primary)]" /> {t('cutting.stock_sheets', 'Stock Sheets')}
+          {/* Persisted Optimization Runs & CNC Export */}
+          <div className="rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] overflow-hidden">
+            <div className="flex items-center justify-between border-b border-[var(--color-border-subtle)] px-4 py-3">
+              <h2 className="text-heading-sm text-[var(--color-text-primary)]">
+                Saved Optimization Runs &amp; CNC Export
               </h2>
+              <Button
+                variant="secondary"
+                size="sm"
+                leftIcon={<RefreshCw className="w-3.5 h-3.5" />}
+                onClick={() => void runsQuery.refetch()}
+                disabled={runsQuery.isFetching}
+              >
+                Refresh
+              </Button>
+            </div>
 
-              {sheets.length === 0 && (
-                <p className="text-[var(--color-text-muted)] text-sm">
-                  {t('cutting.no_sheets_yet', 'No stock sheets yet. Add a stock sheet above.')}
-                </p>
-              )}
+            {runsQuery.isLoading ? (
+              <div className="p-6 text-center text-body-sm text-[var(--color-text-secondary)]">
+                Loading optimization runs...
+              </div>
+            ) : runsQuery.isError ? (
+              <div className="p-5 text-body-sm text-[var(--color-status-danger-text)] flex items-center justify-between">
+                <span>{getApiErrorMessage(runsQuery.error, 'Could not load saved optimization runs.')}</span>
+                <Button variant="secondary" size="sm" onClick={() => void runsQuery.refetch()}>
+                  Retry
+                </Button>
+              </div>
+            ) : savedRuns.length === 0 ? (
+              <div className="p-6 text-center text-body-sm text-[var(--color-text-secondary)]">
+                No saved optimization runs yet. Click <strong>Run &amp; Save Optimization</strong> to persist a batch and unlock CNC exports.
+              </div>
+            ) : (
+              <>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-body-sm">
+                    <thead>
+                      <tr className="border-b border-[var(--color-border-subtle)] bg-[var(--color-neutral-50)] text-caption text-[var(--color-text-secondary)]">
+                        <th className="px-4 py-2">Run Name</th>
+                        <th className="px-3 py-2">Stock</th>
+                        <th className="px-3 py-2 text-right">Sheets</th>
+                        <th className="px-3 py-2 text-right">Waste</th>
+                        <th className="px-4 py-2">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[var(--color-border-subtle)]">
+                      {savedRuns.map((run) => {
+                        const isSelected = selectedRun?.id === run.id;
+                        return (
+                          <tr
+                            key={run.id}
+                            onClick={() => setSelectedRunId(run.id)}
+                            className={`cursor-pointer ${
+                              isSelected
+                                ? 'bg-[var(--color-brand-primary-light)]'
+                                : 'hover:bg-[var(--color-bg-surface-hover)]'
+                            }`}
+                          >
+                            <td className="px-4 py-2.5">
+                              <div className="font-medium text-[var(--color-text-primary)]">{run.name}</div>
+                              <div className="text-xs text-[var(--color-text-muted)]">{run.glass_spec}</div>
+                            </td>
+                            <td className="px-3 py-2.5 font-mono text-xs tabular-nums">
+                              {run.sheet_width_mm}×{run.sheet_height_mm}
+                            </td>
+                            <td className="px-3 py-2.5 text-right font-mono text-xs tabular-nums">
+                              {run.total_sheets_used}
+                            </td>
+                            <td className="px-3 py-2.5 text-right font-mono text-xs tabular-nums">
+                              {Number(run.waste_percent).toFixed(1)}%
+                            </td>
+                            <td className="px-4 py-2.5 text-xs font-medium text-[var(--color-text-secondary)]">
+                              {run.status}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
 
-              <div className="space-y-3 max-h-80 overflow-y-auto">
-                {sheets.map((sheet) => (
-                  <div
-                    key={sheet.id}
-                    className="p-3 rounded-lg cursor-pointer hover:bg-[var(--color-bg-secondary)] transition-colors"
-                    onClick={() => setSelectedSheetId(sheet.id)}
-                    style={{
-                      border: selectedSheetId === sheet.id ? '2px solid var(--color-brand-primary)' : '1px solid var(--color-border-subtle)',
-                    }}
-                  >
-                    <div className="flex items-center gap-3">
-                      <span className="font-medium">{sheet.name}</span>
-                      <span className="text-xs text-[var(--color-text-muted)]">
-                        {sheet.width} × {sheet.height} mm · {sheet.thickness} mm · {sheet.parts.length} parts
+                {selectedRun && (
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--color-border-subtle)] bg-[var(--color-neutral-50)] px-4 py-3">
+                    <div className="text-caption text-[var(--color-text-secondary)]">
+                      Selected: <strong className="text-[var(--color-text-primary)]">{selectedRun.name}</strong> ·{' '}
+                      <span className="font-mono tabular-nums">
+                        Score {Number(selectedRun.optimization_score).toFixed(1)}%
                       </span>
                     </div>
-                    <div className="text-xs text-[var(--color-text-muted)] mt-1">
-                      {t('cutting.utilization', 'Utilization')}: {(sheet.utilization * 100).toFixed(1)}%
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        leftIcon={<Recycle className="w-3.5 h-3.5" />}
+                        loading={matchRemnantsMutation.isPending}
+                        onClick={() => matchRemnantsMutation.mutate(selectedRun)}
+                      >
+                        Match Remnants
+                      </Button>
+                      {(['DXF', 'CSV', 'GCODE'] as const).map((format) => (
+                        <Button
+                          key={format}
+                          variant="secondary"
+                          size="sm"
+                          leftIcon={<Download className="w-3.5 h-3.5" />}
+                          loading={exportMutation.isPending}
+                          onClick={() => exportMutation.mutate({ runId: selectedRun.id, format })}
+                        >
+                          {format}
+                        </Button>
+                      ))}
                     </div>
                   </div>
-                ))}
-              </div>
-            </div>
-
-            {/* CNC Export */}
-            {exportJob && (
-              <div className="card p-5 border border-[var(--color-border-subtle)] mt-4">
-                <h2 className="text-base font-semibold mb-3 flex items-center gap-2">
-                  <Export className="w-5 h-5 text-[var(--color-brand-primary)]" /> {t('cutting.export_title', 'CNC Export Job')}
-                </h2>
-
-                <div className="grid grid-cols-2 gap-3 mb-4">
-                  <div>
-                    <p className="text-sm text-[var(--color-text-muted)]">{t('cutting.format', 'Format')}</p>
-                    <p className="text-lg font-bold">{exportJob.format.toUpperCase()}</p>
-                  </div>
-                  <div>
-                    <p className="text-sm text-[var(--color-text-muted)]">{t('cutting.parts', 'Parts')}</p>
-                    <p className="text-lg font-bold">{exportJob.partCount}</p>
-                  </div>
-                </div>
-
-                <p className="text-sm text-[var(--color-text-muted)] mb-3">
-                  {t('cutting.generated', 'Generated')} {new Date(exportJob.generatedAt).toLocaleDateString()}
-                </p>
-
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    className="btn-ghost flex-1"
-                    onClick={() => downloadCncFile(exportJob.format)}
-                    title={t('cutting.download', 'Download file')}
-                  >
-                    <Download className="w-3.5 h-3.5" /> {t('common.download', 'Download')}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-ghost flex-1"
-                    onClick={() => {
-                      // Regenerate with different format
-                      setExportJob(prev => prev ? null : {
-                        id: `cnc-${Date.now()}-${exportJob.format}`,
-                        format: exportJob.format,
-                        sheetId: exportJob.sheetId,
-                        partCount: exportJob.partCount,
-                        generatedAt: new Date().toISOString(),
-                      });
-                    }}
-                    title={t('cutting.change_format', 'Change format')}
-                  >
-                    <RotateCw className="w-3.5 h-3.5" /> {t('common.change', 'Change')}
-                  </button>
-                </div>
-
-                <p className="text-xs text-[var(--color-text-muted)]">
-                  {t('cutting.download_url', 'Download URL:')} {exportJob.downloadUrl || 'Generating...'}
-                </p>
-              </div>
-            )}
-
-            {/* Add New Stock Sheet Form */}
-            {selectedSheetId === null && (
-              <div className="card p-5 border border-[var(--color-border-subtle)] mt-4">
-                <h2 className="text-base font-semibold mb-3 flex items-center gap-2">
-                  <SettingsIcon className="w-5 h-5 text-[var(--color-brand-primary)]" /> {t('cutting.add_new_sheet', 'Add New Stock Sheet')}
-                </h2>
-
-                <form
-                  className="space-y-4"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    addSheet();
-                  }}
-                >
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="label">{t('cutting.sheet_name', 'Sheet Name')}</label>
-                      <input
-                        type="text"
-                        className="input"
-                        value={newSheetName}
-                        onChange={(e) => setNewSheetName(e.target.value)}
-                      />
-                    </div>
-                    <div>
-                      <label className="label">{t('cutting.width', 'Width (mm)')}</label>
-                      <input
-                        type="number"
-                        className="input"
-                        min="500"
-                        max="4000"
-                        value={newSheetWidth}
-                        onChange={(e) => setNewSheetWidth(Number(e.target.value))}
-                      />
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="label">{t('cutting.height', 'Height (mm)')}</label>
-                      <input
-                        type="number"
-                        className="input"
-                        min="500"
-                        max="4000"
-                        value={newSheetHeight}
-                        onChange={(e) => setNewSheetHeight(Number(e.target.value))}
-                      />
-                    </div>
-                    <div>
-                      <label className="label">{t('cutting.thickness', 'Thickness (mm)')}</label>
-                      <input
-                        type="number"
-                        className="input"
-                        min="2"
-                        max="50"
-                        value={newSheetThickness}
-                        onChange={(e) => setNewSheetThickness(Number(e.target.value))}
-                      />
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="label">{t('cutting.kerf', 'Kerf (mm)')}</label>
-                      <input
-                        type="number"
-                        className="input"
-                        min="0.1"
-                        max="2"
-                        step="0.1"
-                        value={newSheetKerf}
-                        onChange={(e) => setNewSheetKerf(Number(e.target.value))}
-                      />
-                    </div>
-                    <div>
-                      <label className="label">{t('cutting.trim_margin', 'Trim Margin (mm)')}</label>
-                      <input
-                        type="number"
-                        className="input"
-                        min="0"
-                        max="100"
-                        value={newSheetTrimMargin}
-                        onChange={(e) => setNewSheetTrimMargin(Number(e.target.value))}
-                      />
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="label">{t('cutting.allow_rotation', 'Allow Rotation')}</label>
-                      <label className="relative flex items-center">
-                        <input
-                          type="checkbox"
-                          checked={newSheetAllowRotation}
-                          onChange={(e) => setNewSheetAllowRotation(e.target.checked)}
-                          className="checkbox"
-                        />
-                        <span className="absolute left-2 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)] text-xs">{t('common.yes', 'Yes')}</span>
-                      </label>
-                    </div>
-                  </div>
-
-                  <button
-                    type="submit"
-                    className="btn-primary w-full"
-                  >
-                    {t('cutting.create_sheet', 'Create Stock Sheet')}
-                  </button>
-                </form>
-              </div>
+                )}
+              </>
             )}
           </div>
         </div>
-
-        {/* Bottom Summary when optimization has run */}
-        {optimizationResult && (
-          <footer className="mt-6 pt-6 border-t border-[var(--color-border-subtle)] flex flex-col lg:flex-row gap-4 justify-between">
-            <div>
-              <p className="text-xs text-[var(--color-text-muted)]">
-                {t('cutting.hint', 'Tip:')} {t('cutting.hint_text', 'Optimize cutting layouts to maximize material yield and generate CNC export files for production.')}
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                className="btn-ghost text-sm"
-                onClick={() => setOptimizationResult(null)}
-                title={t('common.reset', 'Reset')}
-              >
-                <Loader2 className="w-3.5 h-3.5 animate-spin" /> {t('common.reset', 'Reset')}
-              </button>
-            </div>
-          </footer>
-        )}
-      </main>
+      </div>
     </div>
   );
-};
+}
+
+export default CuttingOptimizationStockPage;

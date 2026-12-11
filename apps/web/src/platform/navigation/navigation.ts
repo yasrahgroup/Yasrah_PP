@@ -254,6 +254,16 @@ export const NAVIGATION_CATEGORIES: NavCategory[] = [
         keywords: ['estimation', 'costing', 'area', 'vat', 'margin'],
       },
       {
+        id: 'glass-configurations',
+        label: 'Glass Configurations',
+        path: '/glass-configurations',
+        matchPaths: ['/glass-configurations'],
+        icon: Layers3,
+        featureKey: 'ESTIMATION',
+        roles: ['ADMIN', 'MANAGER', 'GENERAL_MANAGER', 'SALES_MANAGER', 'ESTIMATOR', 'ESTIMATION_ENGINEER', 'PRODUCTION_MANAGER', 'EXECUTIVE'],
+        keywords: ['glass', 'ig', 'dgu', 'laminated', 'u-value', 'bom', 'routing', 'buildup'],
+      },
+      {
         id: 'procurement',
         label: 'Procurement',
         path: '/purchasing',
@@ -289,6 +299,16 @@ export const NAVIGATION_CATEGORIES: NavCategory[] = [
             featureKey: 'PRODUCTION',
             roles: ['ADMIN', 'MANAGER', 'PRODUCTION_MANAGER', 'PRODUCTION_SUPERVISOR', 'SUPERVISOR', 'CUTTING_OPERATOR', 'PRODUCTION_OPERATOR', 'OPERATOR'],
             keywords: ['sheet nesting', 'cut list', 'yield', 'glass sheets', 'optimizer', 'planning', 'schedule'],
+          },
+          {
+            id: 'cutting-optimization-stock',
+            label: 'Stock Sheet Optimizer',
+            path: '/cutting-optimization/stock',
+            matchPaths: ['/cutting-optimization/stock'],
+            icon: Grid3x3,
+            featureKey: 'PRODUCTION',
+            roles: ['ADMIN', 'MANAGER', 'PRODUCTION_MANAGER', 'PRODUCTION_SUPERVISOR', 'SUPERVISOR', 'CUTTING_OPERATOR', 'PRODUCTION_OPERATOR', 'OPERATOR'],
+            keywords: ['stock', 'jumbo', 'remnant', 'nesting', 'dxf', 'gcode', 'csv', 'cutting'],
           },
           {
             id: 'production-orders',

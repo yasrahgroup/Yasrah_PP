@@ -31,6 +31,8 @@ import { ReportsPage } from '../../modules/reporting/pages/ReportsPage';
 import { SettingsPage } from '../../modules/organization/pages/SettingsPage';
 import { NotificationsPage } from '../../modules/reporting/pages/NotificationsPage';
 import { CuttingOptimizationPage } from '../../modules/glass-engineering/pages/CuttingOptimizationPage';
+import { ConfigurationPage } from '../../modules/glass-engineering/pages/ConfigurationPage';
+import { CuttingOptimizationStockPage } from '../../modules/glass-engineering/pages/CuttingOptimizationStockPage';
 import { ShiftHandoverPage } from '../../modules/production/pages/ShiftHandoverPage';
 import { WorkCenterDowntimePage } from '../../modules/production/pages/WorkCenterDowntimePage';
 import { PlatformAdminPage } from '../../modules/platform-admin/pages/PlatformAdminPage';
@@ -73,6 +75,7 @@ const router = createBrowserRouter(
           <Route path="sales-orders" element={<PermissionRouteGuard path="/sales-orders" featureKey="SALES"><SalesManagementPage /></PermissionRouteGuard>} />
           <Route path="site-surveys" element={<PermissionRouteGuard path="/site-surveys" featureKey="SITE_SURVEY"><SiteSurveyPage /></PermissionRouteGuard>} />
           <Route path="estimations" element={<PermissionRouteGuard path="/estimations" featureKey="ESTIMATION"><EstimationPage /></PermissionRouteGuard>} />
+          <Route path="glass-configurations" element={<PermissionRouteGuard path="/glass-configurations" featureKey="ESTIMATION"><ConfigurationPage /></PermissionRouteGuard>} />
 
           {/* Manufacturing Lifecycle */}
           <Route path="orders" element={<PermissionRouteGuard path="/orders" featureKey="PRODUCTION"><OrdersPage /></PermissionRouteGuard>} />
@@ -83,6 +86,7 @@ const router = createBrowserRouter(
           <Route path="work-centers/downtime" element={<PermissionRouteGuard path="/work-centers/downtime" featureKey="PRODUCTION"><WorkCenterDowntimePage /></PermissionRouteGuard>} />
           <Route path="shift-handovers" element={<PermissionRouteGuard path="/shift-handovers" featureKey="PRODUCTION"><ShiftHandoverPage /></PermissionRouteGuard>} />
           <Route path="cutting-optimization" element={<PermissionRouteGuard path="/cutting-optimization" featureKey="PRODUCTION"><CuttingOptimizationPage /></PermissionRouteGuard>} />
+          <Route path="cutting-optimization/stock" element={<PermissionRouteGuard path="/cutting-optimization/stock" featureKey="PRODUCTION"><CuttingOptimizationStockPage /></PermissionRouteGuard>} />
           <Route path="planning" element={<PermissionRouteGuard path="/planning" featureKey="PRODUCTION"><ProductionPlanningPage /></PermissionRouteGuard>} />
           <Route path="machines" element={<PermissionRouteGuard path="/machines" featureKey="PRODUCTION"><ProductionPlanningPage /></PermissionRouteGuard>} />
           <Route path="workflow" element={<PermissionRouteGuard path="/workflow" featureKey="PRODUCTION"><ProductionWorkflowPage /></PermissionRouteGuard>} />
