@@ -59,6 +59,9 @@ export function LoginPage() {
     "PLATFORM_ADMIN",
     "PLATFORM_SUPPORT",
     "PLATFORM_SUPPORT_ADMIN",
+    "PLATFORM_FINANCE_ADMIN",
+    "PLATFORM_OPERATIONS_ADMIN",
+    "PLATFORM_AUDITOR",
   ];
 
   const getCandidatePasswords = (username: string): string[] => {
@@ -457,7 +460,7 @@ export function LoginPage() {
               </div>
 
               {/* Persona Search Filter */}
-              <div className="relative w-full sm:w-64">
+              <div className="relative w-full sm:w-72 shrink-0">
                 <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
@@ -519,7 +522,7 @@ export function LoginPage() {
                     </div>
                     <div className="mt-2 flex items-center justify-between text-[10px] opacity-70">
                       <span>{p.department}</span>
-                      <span className="font-semibold text-blue-700">
+                      <span className="font-semibold text-blue-700 whitespace-nowrap shrink-0">
                         {isThisLoading ? "Signing in..." : "1-Click Sign In →"}
                       </span>
                     </div>
