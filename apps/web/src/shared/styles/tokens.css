@@ -182,17 +182,17 @@
   --color-status-warning-bg: #3d2e08;
   --color-status-warning-text: #fde047;
   --color-status-warning-border: #5c4600;
-  --color-status-warning-icon: #fbbf24.
+  --color-status-warning-icon: #fbbf24;
 
   --color-status-danger-bg: #3d0d15;
-  --color-status-danger-text: #fca5a5.
-  --color-status-danger-border: #7a1a25.
-  --color-status-danger-icon: #f87171.
+  --color-status-danger-text: #fca5a5;
+  --color-status-danger-border: #7a1a25;
+  --color-status-danger-icon: #f87171;
 
-  --color-status-neutral-bg: #1e2d3d.
-  --color-status-neutral-text: #94a3b8.
-  --color-status-neutral-border: #334155.
-  --color-status-neutral-icon: #94a3b8.
+  --color-status-neutral-bg: #1e2d3d;
+  --color-status-neutral-text: #94a3b8;
+  --color-status-neutral-border: #334155;
+  --color-status-neutral-icon: #94a3b8;
 
   /* Manufacturing-specific status - Dark */
   --color-status-planned-bg: #0d2b4a;
@@ -201,19 +201,19 @@
 
   --color-status-in-progress-bg: #3d2e08;
   --color-status-in-progress-text: #fde047;
-  --color-status-in-progress-border: #5c4600.
+  --color-status-in-progress-border: #5c4600;
 
-  --color-status-completed-bg: #0d3a2e.
-  --color-status-completed-text: #5eead4.
-  --color-status-completed-border: #14533d.
+  --color-status-completed-bg: #0d3a2e;
+  --color-status-completed-text: #5eead4;
+  --color-status-completed-border: #14533d;
 
-  --color-status-on-hold-bg: #1e2d3d.
-  --color-status-on-hold-text: #9ca3af.
-  --color-status-on-hold-border: #374151.
+  --color-status-on-hold-bg: #1e2d3d;
+  --color-status-on-hold-text: #9ca3af;
+  --color-status-on-hold-border: #374151;
 
-  --color-status-rework-bg: #3d0d15.
-  --color-status-rework-text: #fca5a5.
-  --color-status-rework-border: #7a1a25.
+  --color-status-rework-bg: #3d0d15;
+  --color-status-rework-text: #fca5a5;
+  --color-status-rework-border: #7a1a25;
 }
 
 /* ============================================================

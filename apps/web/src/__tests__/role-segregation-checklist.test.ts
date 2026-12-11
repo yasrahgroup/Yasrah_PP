@@ -14,8 +14,29 @@ import {
 } from '../platform/navigation/navigation';
 import { createMockApiHandler } from '../../vite.mock-api';
 
+const ALL_ENABLED_FEATURES: Record<string, boolean> = {
+  PRODUCTION: true,
+  INVENTORY: true,
+  QUALITY: true,
+  SALES: true,
+  CRM: true,
+  FINANCE: true,
+  ESTIMATION: true,
+  PROCUREMENT: true,
+  PACKING: true,
+  'PACKING.RACK_MANAGEMENT': true,
+  GLASS_ENGINEERING: true,
+  REPORTS: true,
+  MAINTENANCE: true,
+  SITE_SURVEY: true,
+  GLASS_3D_STUDIO: true,
+  PROJECTS: true,
+  ORGANIZATION: true,
+};
+
 function collectNavIds(role: string, features?: Record<string, boolean>): string[] {
-  const cats = filterNavigationCategories(NAVIGATION_CATEGORIES, '', role, features ?? {});
+  const effectiveFeatures = features ? { ...ALL_ENABLED_FEATURES, ...features } : ALL_ENABLED_FEATURES;
+  const cats = filterNavigationCategories(NAVIGATION_CATEGORIES, '', role, effectiveFeatures);
   const ids: string[] = [];
   for (const cat of cats) {
     if (cat.items) ids.push(...cat.items.map((i) => i.id));
@@ -446,6 +467,10 @@ describe('Yasrah Glass ERP/MES — Role-wise Module Segregation Checklist (4-Lay
     // Navigation check with FINANCE disabled
     const navWithoutFinance = collectNavIds('COMPANY_OWNER', { FINANCE: false });
     expect(navWithoutFinance).not.toContain('finance-vat');
+
+    // Fail-closed check: empty/unavailable feature map hides feature-gated modules
+    const failClosedCats = filterNavigationCategories(NAVIGATION_CATEGORIES, '', 'COMPANY_OWNER', {});
+    expect(failClosedCats).toEqual([]);
 
     // Backend check: Platform Super Admin disables FINANCE for tenant-yasrah-001
     const disableRes = await handleRequest({

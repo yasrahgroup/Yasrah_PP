@@ -716,6 +716,120 @@ function createInitialState() {
   const procurementGrns: JsonObject[] = [];
   const procurementInspections: JsonObject[] = [];
   const procurementInvoices: JsonObject[] = [];
+  const glassConfigurations: Array<JsonObject & { id: string; tenant_id: string; code: string; name: string; version: number; status: string; validation_status: string }> = [
+    {
+      id: 'gcfg-1',
+      tenant_id: TENANT_ID,
+      code: 'DGU-28-LOWE',
+      name: '28mm Double Glazed Low-E Argon',
+      description: 'Curtain wall vision panel with warm-edge spacer and soft-coat Low-E on surface #2.',
+      glazing_type: 'DOUBLE',
+      shape: 'RECTANGLE',
+      width_mm: 1200,
+      height_mm: 2400,
+      total_thickness_mm: 28,
+      u_value_wm2k: 1.12,
+      acoustic_db: 34,
+      light_transmission_pct: 71,
+      shgc: 0.42,
+      tempering_required: true,
+      heat_soak_required: false,
+      edge_process_type: 'FLAT_POLISHED',
+      drilling_count: 0,
+      cutout_count: 0,
+      validation_status: 'VALID',
+      validation_issues: [],
+      bom: [
+        { line_no: 1, component_type: 'GLASS', material_code: 'GLS-6-LOWE', description: '6 mm Clear Low-E Float', quantity: 2.88, unit: 'm2', notes: 'Outer lite' },
+        { line_no: 2, component_type: 'SPACER', material_code: 'SPC-16-WE', description: '16 mm Warm-Edge Spacer Bar', quantity: 7.2, unit: 'lm', notes: 'Perimeter' },
+        { line_no: 3, component_type: 'GLASS', material_code: 'GLS-6-CLR', description: '6 mm Clear Float', quantity: 2.88, unit: 'm2', notes: 'Inner lite' },
+      ],
+      routing: [
+        { sequence: 10, stage: 'CUTTING', operation_code: 'OP-CUT', operation_name: 'CNC Glass Cutting', work_center_code: 'WC-CUT-01', qty_type: 'AREA_M2', setup_minutes: 5, run_minutes_per_unit: 1.5, estimated_minutes: 13.6, rate_per_unit: 12.0 },
+        { sequence: 20, stage: 'GRINDING', operation_code: 'OP-EDG', operation_name: 'Flat Polish Edge Grinding', work_center_code: 'WC-EDG-01', qty_type: 'PERIMETER_M', setup_minutes: 4, run_minutes_per_unit: 1.2, estimated_minutes: 21.3, rate_per_unit: 8.5 },
+        { sequence: 30, stage: 'TEMPERING', operation_code: 'OP-TMP', operation_name: 'Furnace Tempering', work_center_code: 'WC-TMP-01', qty_type: 'AREA_M2', setup_minutes: 10, run_minutes_per_unit: 2.5, estimated_minutes: 24.4, rate_per_unit: 24.0 },
+        { sequence: 40, stage: 'IGU_ASSEMBLY', operation_code: 'OP-IGU', operation_name: 'Argon-Filled IGU Assembly', work_center_code: 'WC-IGU-01', qty_type: 'UNIT', setup_minutes: 6, run_minutes_per_unit: 8.0, estimated_minutes: 14.0, rate_per_unit: 32.0 },
+      ],
+      status: 'APPROVED',
+      approved_by: 'Zainab Ali',
+      approved_at: NOW,
+      version: 1,
+      created_at: NOW,
+      updated_at: NOW,
+      layers: [
+        { id: 'gl-1', layer_sequence: 1, layer_type: 'GLASS_PANE', glass_type: 'CLEAR_FLOAT', thickness_mm: 6, tint: 'CLEAR', coating: 'LOW_E' },
+        { id: 'gl-2', layer_sequence: 2, layer_type: 'SPACER_CAVITY', thickness_mm: 16, spacer_material: 'WARM_EDGE', gas_fill: 'ARGON_90' },
+        { id: 'gl-3', layer_sequence: 3, layer_type: 'GLASS_PANE', glass_type: 'CLEAR_FLOAT', thickness_mm: 6, tint: 'CLEAR' },
+      ],
+    },
+    {
+      id: 'gcfg-2',
+      tenant_id: TENANT_ID,
+      code: 'LAM-1352-SGP',
+      name: '13.52mm SentryGlas Structural Balustrade',
+      description: '6+6mm tempered laminated safety balustrade with 1.52mm SGP structural interlayer.',
+      glazing_type: 'LAMINATED',
+      shape: 'RECTANGLE',
+      width_mm: 1500,
+      height_mm: 1100,
+      total_thickness_mm: 13.52,
+      u_value_wm2k: 5.2,
+      acoustic_db: 38,
+      light_transmission_pct: 86,
+      shgc: 0.72,
+      tempering_required: true,
+      heat_soak_required: true,
+      edge_process_type: 'FLAT_POLISHED',
+      drilling_count: 4,
+      cutout_count: 0,
+      validation_status: 'PENDING',
+      validation_issues: [],
+      bom: [],
+      routing: [],
+      status: 'DRAFT',
+      approved_by: null,
+      approved_at: null,
+      version: 1,
+      created_at: NOW,
+      updated_at: NOW,
+      layers: [
+        { id: 'gl-4', layer_sequence: 1, layer_type: 'GLASS_PANE', glass_type: 'LOW_IRON', thickness_mm: 6, tint: 'ULTRA_CLEAR' },
+        { id: 'gl-5', layer_sequence: 2, layer_type: 'SGP_INTERLAYER', thickness_mm: 1.52, interlayer_type: 'SGP_152' },
+        { id: 'gl-6', layer_sequence: 3, layer_type: 'GLASS_PANE', glass_type: 'LOW_IRON', thickness_mm: 6, tint: 'ULTRA_CLEAR' },
+      ],
+    },
+  ];
+  const cuttingOptimizationRuns: Array<JsonObject & { id: string; tenant_id: string; name: string; glass_spec: string }> = [
+    {
+      id: 'cor-1',
+      tenant_id: TENANT_ID,
+      name: 'Al Noor Tower Batch #04 — 8mm Low-E',
+      description: 'Jumbo 6000x3210 stock nesting run',
+      engine_code: 'MAXRECTS_GUILLOTINE',
+      algorithm_version: '2.1.0',
+      sheet_width_mm: 6000,
+      sheet_height_mm: 3210,
+      sheet_thickness_mm: 8,
+      glass_spec: '8 mm Clear Low-E Tempered',
+      pattern_count: 2,
+      total_sheets_used: 2,
+      total_waste_qty: 3.42,
+      waste_percent: 8.9,
+      optimization_score: 91.1,
+      remnants_used_count: 0,
+      remnants_created_count: 2,
+      status: 'COMPLETED',
+      generated_at: NOW,
+      completed_at: NOW,
+      notes: 'Seeded optimization run',
+      sheets: [],
+      unplaced_parts: [],
+      created_remnant_ids: [],
+      version: 1,
+      created_at: NOW,
+      updated_at: NOW,
+    },
+  ];
 
   return {
     users,
@@ -747,6 +861,8 @@ function createInitialState() {
     procurementGrns,
     procurementInspections,
     procurementInvoices,
+    glassConfigurations,
+    cuttingOptimizationRuns,
     suppliers,
     purchaseOrders,
     payments,
@@ -789,7 +905,7 @@ function resolveFeatureForPath(pathname: string): string | null {
   if (pathname.startsWith('/api/v1/crm') || pathname.startsWith('/api/v1/customers')) return 'CRM';
   if (pathname.startsWith('/api/v1/sales') || pathname.startsWith('/api/v1/quotations')) return 'SALES';
   if (pathname.startsWith('/api/v1/surveys')) return 'SITE_SURVEY';
-  if (pathname.startsWith('/api/v1/estimations')) return 'ESTIMATION';
+  if (pathname.startsWith('/api/v1/estimations') || pathname.startsWith('/api/v1/glass-configurations')) return 'ESTIMATION';
   if (pathname.startsWith('/api/v1/projects')) return 'PROJECTS';
   if (pathname.startsWith('/api/v1/qc')) return 'QUALITY';
   if (pathname.startsWith('/api/v1/packing')) return 'PACKING';
@@ -800,7 +916,8 @@ function resolveFeatureForPath(pathname: string): string | null {
     pathname.startsWith('/api/v1/scans') ||
     pathname.startsWith('/api/v1/work-centers') ||
     pathname.startsWith('/api/v1/shift-handovers') ||
-    pathname.startsWith('/api/v1/planning')
+    pathname.startsWith('/api/v1/planning') ||
+    pathname.startsWith('/api/v1/cutting-optimizations')
   ) {
     return 'PRODUCTION';
   }
@@ -1469,6 +1586,26 @@ export function createMockApiHandler() {
       }
     }
 
+    const crmCustSingleMatch = pathname.match(/^\/api\/v1\/(?:crm\/)?customers\/([^/]+)$/);
+    if (crmCustSingleMatch) {
+      if (!userHasModulePerm(currentUser, 'crm:manage') && !userHasModulePerm(currentUser, 'sales:read')) {
+        return deny(currentUser, activeTenantId, method, pathname, 403, 'FORBIDDEN', 'CRM/Customer access denied');
+      }
+      const customer = state.customers.find((c) => c.id === crmCustSingleMatch[1] && c.tenant_id === activeTenantId);
+      if (!customer) return makeJson({ error: 'NOT_FOUND', message: 'Customer not found' }, 404);
+      if (method === 'GET') {
+        return makeJson(customer);
+      }
+      if (method === 'DELETE') {
+        if (!userHasModulePerm(currentUser, 'crm:manage')) {
+          return deny(currentUser, activeTenantId, method, pathname, 403, 'FORBIDDEN', 'Customer deletion denied');
+        }
+        const idx = state.customers.findIndex((c) => c.id === customer.id);
+        if (idx >= 0) state.customers.splice(idx, 1);
+        return { status: 204, body: {}, headers: { 'Content-Type': 'application/json' } };
+      }
+    }
+
     const convertLeadMatch = pathname.match(/^\/api\/v1\/crm\/leads\/([^/]+)\/convert$/);
     if (convertLeadMatch && method === 'POST') {
       if (!userHasModulePerm(currentUser, 'crm:manage')) {
@@ -1476,6 +1613,9 @@ export function createMockApiHandler() {
       }
       const lead = state.leads.find((l) => l.id === convertLeadMatch[1] && l.tenant_id === activeTenantId);
       if (!lead) return makeJson({ error: 'NOT_FOUND', message: 'Lead not found' }, 404);
+      if (String(lead.status).toUpperCase() === 'LOST') {
+        return makeJson({ error: 'CONFLICT', message: 'Cannot convert a LOST lead' }, 409);
+      }
       if (lead.convertedCustomerId) {
         const existing = state.customers.find((c) => c.id === lead.convertedCustomerId);
         return makeJson(existing || lead);
@@ -1497,7 +1637,7 @@ export function createMockApiHandler() {
       };
       state.customers.unshift(customer);
       lead.convertedCustomerId = customer.id;
-      lead.status = 'CONVERTED';
+      lead.status = 'WON';
       recordAudit(currentUser, activeTenantId, method, pathname, 'ALLOWED', 'LEAD_CONVERTED', customer.id);
       return makeJson(customer, 201);
     }
@@ -3164,6 +3304,271 @@ export function createMockApiHandler() {
         return deny(currentUser, activeTenantId, method, pathname, 403, 'FORBIDDEN', 'Work center downtime access denied');
       }
       return makeJson(state.downtimeLogs);
+    }
+
+    // GLASS CONFIGURATIONS
+    if (pathname.startsWith('/api/v1/glass-configurations')) {
+      if (!userHasModulePerm(currentUser, 'glass-engineering:manage')) {
+        return deny(currentUser, activeTenantId, method, pathname, 403, 'FORBIDDEN', 'Glass configuration access denied');
+      }
+      if (pathname === '/api/v1/glass-configurations') {
+        if (method === 'GET') {
+          return makeJson(state.glassConfigurations.filter((c) => c.tenant_id === activeTenantId));
+        }
+        if (method === 'POST') {
+          const layers = Array.isArray(body.layers) ? (body.layers as JsonObject[]) : [];
+          const totalThickness = layers.reduce((sum, l) => sum + Number(l.thickness_mm ?? 0), 0);
+          const created = {
+            id: `gcfg-${Date.now()}`,
+            tenant_id: activeTenantId,
+            code: String(body.code ?? `GLS-${state.glassConfigurations.length + 1}`).toUpperCase(),
+            name: String(body.name ?? 'Untitled Configuration'),
+            description: body.description ? String(body.description) : null,
+            glazing_type: String(body.glazing_type ?? 'DOUBLE'),
+            shape: String(body.shape ?? 'RECTANGLE'),
+            width_mm: Number(body.width_mm ?? 1200),
+            height_mm: Number(body.height_mm ?? 2400),
+            total_thickness_mm: Number(totalThickness.toFixed(2)),
+            u_value_wm2k: String(body.glazing_type) === 'SINGLE' ? 5.6 : 1.18,
+            acoustic_db: 34,
+            light_transmission_pct: 72,
+            shgc: 0.44,
+            tempering_required: Boolean(body.tempering_required),
+            heat_soak_required: Boolean(body.heat_soak_required),
+            edge_process_type: String(body.edge_process_type ?? 'FLAT_POLISHED'),
+            drilling_count: Number(body.drilling_count ?? 0),
+            cutout_count: Number(body.cutout_count ?? 0),
+            validation_status: 'PENDING',
+            validation_issues: [],
+            bom: [],
+            routing: [],
+            status: 'DRAFT',
+            approved_by: null,
+            approved_at: null,
+            version: 1,
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+            layers: layers.map((l, idx) => ({
+              id: `gl-${Date.now()}-${idx}`,
+              layer_sequence: Number(l.layer_sequence ?? idx + 1),
+              layer_type: String(l.layer_type ?? 'GLASS_PANE'),
+              glass_type: l.glass_type ?? null,
+              thickness_mm: Number(l.thickness_mm ?? 6),
+              tint: l.tint ?? null,
+              coating: l.coating ?? null,
+              spacer_material: l.spacer_material ?? null,
+              gas_fill: l.gas_fill ?? null,
+              interlayer_type: l.interlayer_type ?? null,
+            })),
+          };
+          state.glassConfigurations.unshift(created);
+          return makeJson(created, 201);
+        }
+      }
+
+      const cfgValidateMatch = pathname.match(/^\/api\/v1\/glass-configurations\/([^/]+)\/validate$/);
+      if (cfgValidateMatch && method === 'POST') {
+        const cfg = state.glassConfigurations.find((c) => c.id === cfgValidateMatch[1] && c.tenant_id === activeTenantId);
+        if (!cfg) return makeJson({ error: 'NOT_FOUND', message: 'Glass configuration not found' }, 404);
+        cfg.validation_status = 'VALID';
+        cfg.validation_issues = [];
+        if (cfg.status === 'DRAFT') cfg.status = 'VALIDATED';
+        cfg.updated_at = new Date().toISOString();
+        return makeJson({
+          valid: true,
+          validation_status: 'VALID',
+          total_thickness_mm: Number(cfg.total_thickness_mm ?? 24),
+          estimated_u_value_wm2k: Number(cfg.u_value_wm2k ?? 1.15),
+          estimated_acoustic_db: Number(cfg.acoustic_db ?? 34),
+          light_transmission_pct: Number(cfg.light_transmission_pct ?? 72),
+          shgc: Number(cfg.shgc ?? 0.42),
+          tempering_required: Boolean(cfg.tempering_required),
+          heat_soak_required: Boolean(cfg.heat_soak_required),
+          issues: [],
+        });
+      }
+
+      const cfgBomMatch = pathname.match(/^\/api\/v1\/glass-configurations\/([^/]+)\/generate-bom-routing$/);
+      if (cfgBomMatch && method === 'POST') {
+        const cfg = state.glassConfigurations.find((c) => c.id === cfgBomMatch[1] && c.tenant_id === activeTenantId);
+        if (!cfg) return makeJson({ error: 'NOT_FOUND', message: 'Glass configuration not found' }, 404);
+        const areaSqm = Number(((Number(cfg.width_mm ?? 1200) * Number(cfg.height_mm ?? 2400)) / 1_000_000).toFixed(3));
+        const perimeterM = Number((((Number(cfg.width_mm ?? 1200) + Number(cfg.height_mm ?? 2400)) * 2) / 1000).toFixed(3));
+        const bom = [
+          { line_no: 1, component_type: 'GLASS', material_code: 'GLS-PANE-OUTER', description: `${cfg.name} Outer Pane`, quantity: areaSqm, unit: 'm2', notes: 'Primary lite' },
+          { line_no: 2, component_type: 'SEALANT', material_code: 'SLN-SIL-01', description: 'Secondary Structural Silicone', quantity: perimeterM, unit: 'lm', notes: 'Perimeter seal' },
+        ];
+        const routing = [
+          { sequence: 10, stage: 'CUTTING', operation_code: 'OP-CUT', operation_name: 'CNC Glass Cutting', work_center_code: 'WC-CUT-01', qty_type: 'AREA_M2', setup_minutes: 5, run_minutes_per_unit: 1.5, estimated_minutes: Number((5 + areaSqm * 1.5).toFixed(1)), rate_per_unit: 12 },
+          { sequence: 20, stage: 'GRINDING', operation_code: 'OP-EDG', operation_name: 'Edge Processing', work_center_code: 'WC-EDG-01', qty_type: 'PERIMETER_M', setup_minutes: 4, run_minutes_per_unit: 1.2, estimated_minutes: Number((4 + perimeterM * 1.2).toFixed(1)), rate_per_unit: 8.5 },
+        ];
+        cfg.bom = bom;
+        cfg.routing = routing;
+        cfg.updated_at = new Date().toISOString();
+        return makeJson({ configuration_id: cfg.id, glazing_type: cfg.glazing_type, bom, routing });
+      }
+
+      const cfgApproveMatch = pathname.match(/^\/api\/v1\/glass-configurations\/([^/]+)\/approve$/);
+      if (cfgApproveMatch && method === 'POST') {
+        const cfg = state.glassConfigurations.find((c) => c.id === cfgApproveMatch[1] && c.tenant_id === activeTenantId);
+        if (!cfg) return makeJson({ error: 'NOT_FOUND', message: 'Glass configuration not found' }, 404);
+        cfg.status = 'APPROVED';
+        cfg.validation_status = 'VALID';
+        cfg.approved_by = currentUser.full_name;
+        cfg.approved_at = new Date().toISOString();
+        cfg.version += 1;
+        return makeJson(cfg);
+      }
+
+      const cfgSingleMatch = pathname.match(/^\/api\/v1\/glass-configurations\/([^/]+)$/);
+      if (cfgSingleMatch) {
+        const cfg = state.glassConfigurations.find((c) => c.id === cfgSingleMatch[1] && c.tenant_id === activeTenantId);
+        if (!cfg) return makeJson({ error: 'NOT_FOUND', message: 'Glass configuration not found' }, 404);
+        if (method === 'GET') return makeJson(cfg);
+        if (method === 'PUT') {
+          const layers = Array.isArray(body.layers) ? (body.layers as JsonObject[]) : null;
+          if (body.name) cfg.name = String(body.name);
+          if (body.glazing_type) cfg.glazing_type = String(body.glazing_type);
+          if (body.width_mm) cfg.width_mm = Number(body.width_mm);
+          if (body.height_mm) cfg.height_mm = Number(body.height_mm);
+          if (typeof body.tempering_required === 'boolean') cfg.tempering_required = body.tempering_required;
+          if (typeof body.heat_soak_required === 'boolean') cfg.heat_soak_required = body.heat_soak_required;
+          if (body.edge_process_type) cfg.edge_process_type = String(body.edge_process_type);
+          if (layers) {
+            cfg.layers = layers.map((l, idx) => ({
+              id: `gl-${Date.now()}-${idx}`,
+              layer_sequence: Number(l.layer_sequence ?? idx + 1),
+              layer_type: String(l.layer_type ?? 'GLASS_PANE'),
+              glass_type: l.glass_type ?? null,
+              thickness_mm: Number(l.thickness_mm ?? 6),
+              tint: l.tint ?? null,
+              coating: l.coating ?? null,
+              spacer_material: l.spacer_material ?? null,
+              gas_fill: l.gas_fill ?? null,
+              interlayer_type: l.interlayer_type ?? null,
+            }));
+            cfg.total_thickness_mm = Number(
+              layers.reduce((sum, l) => sum + Number(l.thickness_mm ?? 0), 0).toFixed(2)
+            );
+          }
+          cfg.version += 1;
+          cfg.updated_at = new Date().toISOString();
+          return makeJson(cfg);
+        }
+      }
+    }
+
+    // CUTTING OPTIMIZATION RUNS
+    if (pathname.startsWith('/api/v1/cutting-optimizations')) {
+      if (!userHasModulePerm(currentUser, 'production:execute')) {
+        return deny(currentUser, activeTenantId, method, pathname, 403, 'FORBIDDEN', 'Cutting optimization access denied');
+      }
+      if (pathname === '/api/v1/cutting-optimizations/runs') {
+        if (method === 'GET') {
+          return makeJson(state.cuttingOptimizationRuns.filter((r) => r.tenant_id === activeTenantId));
+        }
+        if (method === 'POST') {
+          const sheetW = Number(body.sheet_width_mm ?? 6000);
+          const sheetH = Number(body.sheet_height_mm ?? 3210);
+          const parts = Array.isArray(body.parts) ? (body.parts as JsonObject[]) : [];
+          const totalDemandArea = parts.reduce(
+            (sum, p) => sum + (Number(p.width_mm ?? 0) * Number(p.height_mm ?? 0) * Number(p.quantity ?? 1)) / 1_000_000,
+            0
+          );
+          const sheetArea = (sheetW * sheetH) / 1_000_000;
+          const sheetsUsed = Math.max(1, Math.ceil(totalDemandArea / Math.max(0.1, sheetArea * 0.85)));
+          const grossArea = sheetsUsed * sheetArea;
+          const wasteArea = Math.max(0, grossArea - totalDemandArea);
+          const wastePct = grossArea > 0 ? Number(((wasteArea / grossArea) * 100).toFixed(1)) : 0;
+          const created = {
+            id: `cor-${Date.now()}`,
+            tenant_id: activeTenantId,
+            name: String(body.name ?? 'Cutting Run'),
+            description: body.description ? String(body.description) : null,
+            engine_code: String(body.engine_code ?? 'MAXRECTS_GUILLOTINE'),
+            algorithm_version: '2.1.0',
+            sheet_width_mm: sheetW,
+            sheet_height_mm: sheetH,
+            sheet_thickness_mm: Number(body.sheet_thickness_mm ?? 6),
+            glass_spec: String(body.glass_spec ?? '6 mm Clear Float'),
+            pattern_count: sheetsUsed,
+            total_sheets_used: sheetsUsed,
+            total_waste_qty: Number(wasteArea.toFixed(2)),
+            waste_percent: wastePct,
+            optimization_score: Number(Math.max(0, 100 - wastePct).toFixed(1)),
+            remnants_used_count: 0,
+            remnants_created_count: body.create_offcut_remnants ? sheetsUsed : 0,
+            status: 'COMPLETED',
+            generated_at: new Date().toISOString(),
+            completed_at: new Date().toISOString(),
+            notes: null,
+            sheets: [],
+            unplaced_parts: [],
+            created_remnant_ids: [],
+            version: 1,
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+          };
+          state.cuttingOptimizationRuns.unshift(created);
+          return makeJson(created, 201);
+        }
+      }
+
+      const runMatchRemnants = pathname.match(/^\/api\/v1\/cutting-optimizations\/runs\/([^/]+)\/match-remnants$/);
+      if (runMatchRemnants && method === 'POST') {
+        const run = state.cuttingOptimizationRuns.find((r) => r.id === runMatchRemnants[1] && r.tenant_id === activeTenantId);
+        if (!run) return makeJson({ error: 'NOT_FOUND', message: 'Optimization run not found' }, 404);
+        const available = state.glassRemnants
+          .filter((rem) => rem.tenant_id === activeTenantId && String(rem.status) === 'AVAILABLE')
+          .slice(0, 2)
+          .map((rem) => ({
+            remnant_id: String(rem.id),
+            remnant_code: String(rem.remnantCode ?? rem.code ?? rem.id),
+            width_mm: Number(rem.widthMm ?? 1200),
+            height_mm: Number(rem.heightMm ?? 900),
+            area_sqm: Number(((Number(rem.widthMm ?? 1200) * Number(rem.heightMm ?? 900)) / 1_000_000).toFixed(2)),
+            status: String(rem.status ?? 'AVAILABLE'),
+            version: 1,
+          }));
+        const totalArea = available.reduce((s, r) => s + r.area_sqm, 0);
+        return makeJson({
+          run_id: run.id,
+          applied: Boolean(body.apply),
+          matched_remnants: available,
+          total_matched_area_sqm: Number(totalArea.toFixed(2)),
+        });
+      }
+
+      const runExportMatch = pathname.match(/^\/api\/v1\/cutting-optimizations\/runs\/([^/]+)\/export$/);
+      if (runExportMatch && method === 'GET') {
+        const run = state.cuttingOptimizationRuns.find((r) => r.id === runExportMatch[1] && r.tenant_id === activeTenantId);
+        if (!run) return makeJson({ error: 'NOT_FOUND', message: 'Optimization run not found' }, 404);
+        const format = (url.searchParams.get('format') || 'DXF').toUpperCase();
+        const ext = format === 'GCODE' ? 'nc' : format.toLowerCase();
+        const payload =
+          format === 'CSV'
+            ? `run_id,name,glass_spec,sheet_width_mm,sheet_height_mm,total_sheets_used\n${run.id},"${run.name}","${run.glass_spec}",${run.sheet_width_mm},${run.sheet_height_mm},${run.total_sheets_used}\n`
+            : format === 'GCODE'
+              ? `; Yasrah CNC Cutting Program — ${run.name}\nG21\nG90\nG00 X0 Y0\nM30\n`
+              : `0\nSECTION\n2\nHEADER\n9\n$YASRAH_RUN\n1\n${run.id}\n0\nENDSEC\n0\nEOF\n`;
+        return makeJson({
+          export_id: `exp-${Date.now()}`,
+          run_id: run.id,
+          format,
+          file_name: `${run.id}.${ext}`,
+          content_type: format === 'CSV' ? 'text/csv;charset=utf-8' : 'text/plain;charset=utf-8',
+          checksum_sha256: 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
+          payload,
+          exported_at: new Date().toISOString(),
+        });
+      }
+
+      const runSingleMatch = pathname.match(/^\/api\/v1\/cutting-optimizations\/runs\/([^/]+)$/);
+      if (runSingleMatch && method === 'GET') {
+        const run = state.cuttingOptimizationRuns.find((r) => r.id === runSingleMatch[1] && r.tenant_id === activeTenantId);
+        if (!run) return makeJson({ error: 'NOT_FOUND', message: 'Optimization run not found' }, 404);
+        return makeJson(run);
+      }
     }
 
     // GLASS 3D STUDIO

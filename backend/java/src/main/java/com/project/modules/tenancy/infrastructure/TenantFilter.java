@@ -16,14 +16,21 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Resolves and enforces tenant context:
- * 1. From X-Tenant-Id header if provided.
- * 2. From incoming request Host / X-Forwarded-Host (custom domain or slug matching) to support multi-tenant URL deployment.
- * 3. Defaulting to the primary tenant for backward compatibility.
+ * Resolves and enforces tenant context in fail-closed mode (G3.1-R1):
+ * 1. From X-Tenant-Id header if provided (invalid UUID -> 400 Bad Request).
+ * 2. From incoming request Host / X-Forwarded-Host (custom domain or subdomain slug).
+ * 3. Never silently falls back to {@link TenantContext#DEFAULT_TENANT_ID}.
+ *    - Explicitly documented public bootstrap paths and CORS preflight (OPTIONS) proceed with an empty
+ *      TenantContext so PostgreSQL RLS remains fail-closed.
+ *    - Authenticated Bearer JWT requests proceed with an empty TenantContext so
+ *      {@code JwtAuthenticationFilter} validates the token and binds the user's authoritative tenant
+ *      (or keeps TenantContext cleared for PLATFORM_SUPER_ADMIN).
+ *    - All other unresolved requests are rejected immediately with 401 Unauthorized.
  *
  * PostgreSQL session variables are enforced on each connection checkout by {@link TenantAwareDataSourceProxy}.
  */
@@ -32,6 +39,25 @@ import java.util.UUID;
 public class TenantFilter extends OncePerRequestFilter {
 
     public static final String TENANT_HEADER = "X-Tenant-Id";
+
+    private static final List<String> PUBLIC_EXACT_PATHS = List.of(
+            "/",
+            "/health",
+            "/actuator/health",
+            "/docs",
+            "/openapi.json",
+            "/api/v1/auth/login",
+            "/api/v1/auth/refresh",
+            "/api/v1/auth/logout"
+    );
+
+    private static final List<String> PUBLIC_PATH_PREFIXES = List.of(
+            "/docs/",
+            "/swagger-ui/",
+            "/openapi.json/",
+            "/api/v1/public/"
+    );
+
     private final TenantRepository tenantRepository;
 
     public TenantFilter() {
@@ -69,12 +95,10 @@ public class TenantFilter extends OncePerRequestFilter {
             }
             if (host != null && !host.isBlank()) {
                 String cleanHost = host.split(":")[0].trim().toLowerCase();
-                // Check if host matches custom domain
                 Optional<TenantEntity> byDomain = tenantRepository.findByCustomDomainIgnoreCase(cleanHost);
                 if (byDomain.isPresent()) {
                     tenantId = byDomain.get().getId();
                 } else if (cleanHost.contains(".")) {
-                    // Check subdomain / slug (e.g. acme.erp.example.com -> acme)
                     String sub = cleanHost.split("\\.")[0];
                     Optional<TenantEntity> bySlug = tenantRepository.findBySlug(sub);
                     if (bySlug.isPresent()) {
@@ -85,7 +109,19 @@ public class TenantFilter extends OncePerRequestFilter {
         }
 
         if (tenantId == null) {
-            tenantId = TenantContext.DEFAULT_TENANT_ID;
+            if (!isPublicBootstrapRequest(request) && !hasBearerAuthorization(request)) {
+                response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Tenant context could not be resolved");
+                return;
+            }
+            TenantContext.clear();
+            MDC.remove("tenantId");
+            try {
+                filterChain.doFilter(request, response);
+            } finally {
+                TenantContext.clear();
+                MDC.remove("tenantId");
+            }
+            return;
         }
 
         TenantContext.setTenantId(tenantId);
@@ -98,5 +134,29 @@ public class TenantFilter extends OncePerRequestFilter {
             TenantContext.clear();
             MDC.remove("tenantId");
         }
+    }
+
+    static boolean isPublicBootstrapRequest(HttpServletRequest request) {
+        if ("OPTIONS".equalsIgnoreCase(request.getMethod())) {
+            return true;
+        }
+        String path = request.getRequestURI();
+        if (path == null || path.isBlank()) {
+            return false;
+        }
+        if (PUBLIC_EXACT_PATHS.contains(path)) {
+            return true;
+        }
+        for (String prefix : PUBLIC_PATH_PREFIXES) {
+            if (path.startsWith(prefix)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean hasBearerAuthorization(HttpServletRequest request) {
+        String authHeader = request.getHeader("Authorization");
+        return authHeader != null && authHeader.startsWith("Bearer ") && authHeader.length() > 7;
     }
 }
