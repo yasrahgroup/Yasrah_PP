@@ -2,6 +2,8 @@ package com.project.modules.glassengineering.domain.model;
 
 import com.project.modules.tenancy.api.TenantContext;
 import jakarta.persistence.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
@@ -29,9 +31,11 @@ public class GlassConfigurationDrillingCutoutEntity {
     @Column(name = "shape", nullable = false, length = 20)
     private String shape;
 
+    @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "dimensions_mm", nullable = false, columnDefinition = "jsonb")
     private String dimensionsMm;
 
+    @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "position_json", nullable = false, columnDefinition = "jsonb")
     private String positionJson;
 

@@ -7,6 +7,7 @@ import com.project.modules.platformsettings.domain.exception.BusinessRuleExcepti
 import com.project.modules.platformsettings.domain.exception.ConflictException;
 import com.project.modules.platformsettings.domain.exception.ResourceNotFoundException;
 import com.project.modules.tenancy.api.TenantContext;
+import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -89,7 +90,7 @@ public class InventoryReconciliationService {
                     .map(RawMaterialStockEntity::getQuantityOnHand)
                     .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-            List<RawMaterialMovementEntity> movements = movementRepository.findByMaterialIdOrderByCreatedAtDesc(mat.getId());
+            List<RawMaterialMovementEntity> movements = movementRepository.findByMaterialIdOrderByCreatedAtDesc(mat.getId(), Pageable.unpaged());
             BigDecimal ledgerNet = BigDecimal.ZERO;
             for (RawMaterialMovementEntity mv : movements) {
                 BigDecimal q = mv.getQuantity() != null ? mv.getQuantity() : BigDecimal.ZERO;
@@ -185,7 +186,11 @@ public class InventoryReconciliationService {
         }
 
         // Strict Maker-Checker Segregation of Duties
-        if (!authorizationEvaluator.canApproveMakerChecker(authentication, req.getRequestedBy())) {
+        String actorName = authentication != null ? authentication.getName() : null;
+        if (req.getRequestedBy() != null && actorName != null && req.getRequestedBy().equalsIgnoreCase(actorName)) {
+            throw new AccessDeniedException("Segregation of Duties violation: requestor cannot approve their own stock adjustment");
+        }
+        if (!authorizationEvaluator.canApproveMakerChecker(authentication, "INVENTORY.STOCK_ADJUSTMENT.APPROVE", null)) {
             throw new AccessDeniedException("Segregation of Duties violation: requestor cannot approve their own stock adjustment");
         }
 

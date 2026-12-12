@@ -50,4 +50,7 @@ public interface GlassRemnantPort {
     RemnantView reserveRemnant(UUID remnantId, UUID runId, Long expectedVersion);
 
     RemnantView consumeRemnant(UUID remnantId, UUID runId, Long expectedVersion);
+
+    default void deductRawMaterialForCuttingRun(
+            UUID materialId, UUID runId, String runName, BigDecimal sheetsUsed, UUID actorId) {}
 }

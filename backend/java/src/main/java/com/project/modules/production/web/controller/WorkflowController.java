@@ -13,7 +13,7 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/v1/workflows")
-@PreAuthorize("@authz.allow(authentication, 'PRODUCTION.EXECUTE', 'PRODUCTION.WORKFLOW')")
+@PreAuthorize("@authz.allow(authentication, 'PRODUCTION.EXECUTE', 'PRODUCTION')")
 public class WorkflowController {
 
     private final WorkflowService workflowService;
@@ -23,19 +23,19 @@ public class WorkflowController {
     }
 
     @GetMapping
-    @PreAuthorize("@authz.allow(authentication, 'PRODUCTION.ORDER.VIEW', 'PRODUCTION.WORKFLOW')")
+    @PreAuthorize("@authz.allow(authentication, 'PRODUCTION.ORDER.VIEW', 'PRODUCTION')")
     public List<WorkflowSummaryItem> list(@RequestParam(required = false) String status) {
         return workflowService.listWorkflows(status);
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("@authz.allow(authentication, 'PRODUCTION.ORDER.VIEW', 'PRODUCTION.WORKFLOW')")
+    @PreAuthorize("@authz.allow(authentication, 'PRODUCTION.ORDER.VIEW', 'PRODUCTION')")
     public WorkflowDetailResponse get(@PathVariable UUID id) {
         return workflowService.getWorkflowDetail(id);
     }
 
     @PostMapping("/{id}/actions")
-    @PreAuthorize("@authz.allow(authentication, 'PRODUCTION.EXECUTE', 'PRODUCTION.WORKFLOW')")
+    @PreAuthorize("@authz.allow(authentication, 'PRODUCTION.EXECUTE', 'PRODUCTION')")
     public Object executeAction(
             @PathVariable UUID id,
             @Valid @RequestBody WorkflowActionRequest request,

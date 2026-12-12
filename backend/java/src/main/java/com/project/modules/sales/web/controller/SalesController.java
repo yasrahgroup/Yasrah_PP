@@ -2,6 +2,7 @@ package com.project.modules.sales.web.controller;
 
 import com.project.modules.sales.application.dto.SalesDtos.*;
 import com.project.modules.sales.application.service.SalesService;
+import com.project.modules.sales.domain.model.SalesContractEntity;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -133,5 +134,52 @@ public class SalesController {
     @PreAuthorize("@authz.allow(authentication, 'SALES.WRITE', 'SALES.QUOTATION')")
     public java.util.Map<String, Object> releaseToProduction(@PathVariable UUID id) {
         return salesService.releaseToProduction(id);
+    }
+
+    @GetMapping("/approval-thresholds")
+    @PreAuthorize("@authz.allow(authentication, 'SALES.READ', 'SALES.QUOTATION')")
+    public List<java.util.Map<String, Object>> approvalThresholds() {
+        return salesService.getApprovalThresholds();
+    }
+
+    @GetMapping("/forecast")
+    @PreAuthorize("@authz.allow(authentication, 'SALES.READ', 'SALES.QUOTATION')")
+    public java.util.Map<String, Object> forecast() {
+        return salesService.getSalesForecast();
+    }
+
+    public record ContractCreateRequest(
+            UUID customerId, UUID quotationId, UUID salesOrderId, String title,
+            java.math.BigDecimal totalValue, String currencyCode,
+            java.time.LocalDate startDate, java.time.LocalDate endDate
+    ) {}
+
+    public record ContractSignRequest(String signerName, String signaturePayload) {}
+
+    @GetMapping("/contracts")
+    @PreAuthorize("@authz.allow(authentication, 'SALES.READ', 'SALES.QUOTATION')")
+    public List<SalesContractEntity> listContracts() {
+        return salesService.listContracts();
+    }
+
+    @PostMapping("/contracts")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("@authz.allow(authentication, 'SALES.WRITE', 'SALES.QUOTATION')")
+    public SalesContractEntity createContract(@RequestBody ContractCreateRequest req) {
+        return salesService.createContract(req.customerId(), req.quotationId(), req.salesOrderId(),
+                req.title(), req.totalValue(), req.currencyCode(), req.startDate(), req.endDate());
+    }
+
+    @PostMapping("/contracts/{id}/sign")
+    @PreAuthorize("@authz.allow(authentication, 'SALES.WRITE', 'SALES.QUOTATION')")
+    public SalesContractEntity signContract(@PathVariable UUID id, @RequestBody ContractSignRequest req) {
+        return salesService.signContract(id, req.signerName(), req.signaturePayload());
+    }
+
+    @PostMapping("/sales-orders/{id}/recurring")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("@authz.allow(authentication, 'SALES.WRITE', 'SALES.QUOTATION')")
+    public SalesOrderResponse createRecurringOrder(@PathVariable UUID id) {
+        return salesService.createRecurringOrder(id);
     }
 }

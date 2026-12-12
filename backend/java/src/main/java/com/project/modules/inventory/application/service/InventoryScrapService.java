@@ -1,7 +1,7 @@
 package com.project.modules.inventory.application.service;
 
 import com.project.modules.inventory.api.InventoryScrapPort;
-import com.project.modules.inventory.application.dto.GlassRemnantDtos.GlassRemnantActionRequest;
+import com.project.modules.inventory.application.dto.GlassRemnantDtos.ScrapRemnantRequest;
 import com.project.modules.inventory.application.dto.RawMaterialDtos.RawMaterialMovementCreate;
 import com.project.modules.inventory.domain.model.MovementType;
 import com.project.modules.platformsettings.domain.exception.BusinessRuleException;
@@ -31,9 +31,12 @@ public class InventoryScrapService implements InventoryScrapPort {
             throw new BusinessRuleException("Scrap command is required");
         }
         if (command.remnantId() != null) {
+            String reason = command.notes() != null && !command.notes().isBlank()
+                    ? command.notes()
+                    : "Quality scrap auto-posting";
             glassRemnantService.scrap(
                     command.remnantId(),
-                    new GlassRemnantActionRequest(command.referenceId(), null, command.notes())
+                    new ScrapRemnantRequest(reason)
             );
         }
         if (command.materialId() != null && command.quantity() != null

@@ -33,6 +33,7 @@ public final class FeatureRegistryCatalog {
                 // Modules
                 mod("CRM", "CRM", "Customer relationship, lead tracking, and follow-ups", "CUSTOMER_ENGAGEMENT", true, List.of("/customers"), 10),
                 mod("SALES", "Sales", "Enquiries, quotations, approvals, and sales orders", "COMMERCIAL", true, List.of("/sales", "/quotations", "/sales-orders", "/orders"), 20),
+                mod("SITE_SURVEY", "Site Surveys", "Field site measurements, opening specs, and survey verification", "COMMERCIAL", true, List.of("/site-surveys"), 25),
                 mod("ESTIMATION", "Estimation & Glass Engineering", "Glass area calculation, cutting optimization, and cost estimation", "ENGINEERING", true, List.of("/cutting-optimization"), 30),
                 mod("PROCUREMENT", "Procurement", "Suppliers, purchase orders, and goods receipts", "SUPPLY_CHAIN", true, List.of("/purchasing"), 40),
                 mod("INVENTORY", "Inventory", "Raw glass stock management, reservations, and material issue", "SUPPLY_CHAIN", true, List.of("/inventory", "/materials", "/bom"), 50),
@@ -40,6 +41,7 @@ public final class FeatureRegistryCatalog {
                 mod("QUALITY", "Quality", "QC inspections, quality certificates, and rework management", "MANUFACTURING", true, List.of("/qc", "/quality-control"), 70),
                 mod("PACKING", "Packing", "Rack management and finished goods packing batches", "LOGISTICS", true, List.of("/packing"), 80),
                 mod("DISPATCH", "Dispatch", "Delivery confirmation and dispatch tracking", "LOGISTICS", true, List.of("/dispatch"), 90),
+                mod("PROJECTS", "Projects & Installation", "Site installation, snags, handover, warranty, and after-sales", "LOGISTICS", true, List.of("/projects"), 95),
                 mod("FINANCE", "Finance", "Customer invoicing and financial summaries", "FINANCE", false, List.of("/finance"), 100),
                 mod("REPORTS", "Reports & Audit", "Production dashboards, analytics, and audit logs", "ANALYTICS", true, List.of("/reports", "/production-reports", "/audit", "/notifications"), 110),
                 mod("ORGANIZATION", "Organization & Settings", "Company users, roles, master data, and company settings", "ADMINISTRATION", true, List.of("/master-data", "/settings"), 120),

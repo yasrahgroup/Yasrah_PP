@@ -5,8 +5,13 @@ import com.project.modules.inventory.domain.model.DispatchNoteItemEntity;
 import com.project.modules.inventory.infrastructure.repository.DispatchNoteItemRepository;
 import com.project.modules.inventory.infrastructure.repository.DispatchNoteRepository;
 import com.project.modules.platformsettings.domain.exception.BusinessRuleException;
+import com.project.modules.platformsettings.domain.exception.ConflictException;
 import com.project.modules.platformsettings.domain.exception.ResourceNotFoundException;
+import com.project.modules.qualitymanagement.api.QcReleasePort;
+import com.project.modules.sales.api.SalesOrderDeliveryPort;
 import com.project.modules.tenancy.api.TenantContext;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -14,6 +19,8 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.Year;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
@@ -81,15 +88,56 @@ public class DispatchService {
             List<DispatchNoteItemView> items
     ) {}
 
+    private static final Map<String, Set<String>> DISPATCH_TRANSITIONS = Map.of(
+            "DRAFT", Set.of("READY", "DISPATCHED", "CANCELLED"),
+            "READY", Set.of("DISPATCHED", "CANCELLED"),
+            "DISPATCHED", Set.of("DELIVERED"),
+            "DELIVERED", Set.of(),
+            "CANCELLED", Set.of()
+    );
+
     private final DispatchNoteRepository dispatchNoteRepository;
     private final DispatchNoteItemRepository dispatchNoteItemRepository;
+    private final QcReleasePort qcReleasePort;
+    private final SalesOrderDeliveryPort salesOrderDeliveryPort;
 
     public DispatchService(
             DispatchNoteRepository dispatchNoteRepository,
             DispatchNoteItemRepository dispatchNoteItemRepository
     ) {
+        this(dispatchNoteRepository, dispatchNoteItemRepository, (QcReleasePort) null, null);
+    }
+
+    @Autowired
+    public DispatchService(
+            DispatchNoteRepository dispatchNoteRepository,
+            DispatchNoteItemRepository dispatchNoteItemRepository,
+            ObjectProvider<QcReleasePort> qcReleasePortProvider,
+            ObjectProvider<SalesOrderDeliveryPort> salesOrderDeliveryPortProvider
+    ) {
+        this(dispatchNoteRepository, dispatchNoteItemRepository,
+                qcReleasePortProvider != null ? qcReleasePortProvider.getIfAvailable() : null,
+                salesOrderDeliveryPortProvider != null ? salesOrderDeliveryPortProvider.getIfAvailable() : null);
+    }
+
+    public DispatchService(
+            DispatchNoteRepository dispatchNoteRepository,
+            DispatchNoteItemRepository dispatchNoteItemRepository,
+            QcReleasePort qcReleasePort
+    ) {
+        this(dispatchNoteRepository, dispatchNoteItemRepository, qcReleasePort, null);
+    }
+
+    public DispatchService(
+            DispatchNoteRepository dispatchNoteRepository,
+            DispatchNoteItemRepository dispatchNoteItemRepository,
+            QcReleasePort qcReleasePort,
+            SalesOrderDeliveryPort salesOrderDeliveryPort
+    ) {
         this.dispatchNoteRepository = dispatchNoteRepository;
         this.dispatchNoteItemRepository = dispatchNoteItemRepository;
+        this.qcReleasePort = qcReleasePort;
+        this.salesOrderDeliveryPort = salesOrderDeliveryPort;
     }
 
     @Transactional(readOnly = true)
@@ -165,7 +213,35 @@ public class DispatchService {
         DispatchNoteEntity note = dispatchNoteRepository.findByIdAndTenantId(id, tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Dispatch note not found"));
 
-        String next = req.status() != null ? req.status().trim().toUpperCase() : note.getStatus();
+        String current = note.getStatus() != null ? note.getStatus().trim().toUpperCase() : "DRAFT";
+        String next = req.status() != null ? req.status().trim().toUpperCase() : current;
+        if (!current.equals(next)) {
+            Set<String> allowed = DISPATCH_TRANSITIONS.getOrDefault(current, Set.of());
+            if (!allowed.contains(next)) {
+                throw new ConflictException("Invalid dispatch status transition: " + current + " -> " + next);
+            }
+        }
+        if ("DELIVERED".equals(next)) {
+            String receiver = req.receivedBy() != null ? req.receivedBy() : note.getReceivedBy();
+            if (receiver == null || receiver.isBlank()) {
+                throw new BusinessRuleException("POD_REQUIRED",
+                        "Proof of Delivery (receivedBy) is required to mark dispatch as DELIVERED");
+            }
+        }
+        if (("DISPATCHED".equals(next) || "DELIVERED".equals(next)) && qcReleasePort != null) {
+            java.util.Set<UUID> jobCardIds = new java.util.LinkedHashSet<>();
+            if (note.getJobCardId() != null) {
+                jobCardIds.add(note.getJobCardId());
+            }
+            for (DispatchNoteItemEntity item : dispatchNoteItemRepository.findByDispatchNoteIdOrderByCreatedAtAsc(id)) {
+                if (item.getJobCardId() != null) {
+                    jobCardIds.add(item.getJobCardId());
+                }
+            }
+            for (UUID jobCardId : jobCardIds) {
+                qcReleasePort.assertJobCardQualityApproved(jobCardId, tenantId);
+            }
+        }
         if (req.vehicleNo() != null) note.setVehicleNo(req.vehicleNo());
         if (req.driverName() != null) note.setDriverName(req.driverName());
         if (req.driverPhone() != null) note.setDriverPhone(req.driverPhone());
@@ -181,7 +257,12 @@ public class DispatchService {
         }
         note.setStatus(next);
 
-        return toView(dispatchNoteRepository.saveAndFlush(note));
+        DispatchNoteEntity saved = dispatchNoteRepository.saveAndFlush(note);
+        if (("DISPATCHED".equals(next) || "DELIVERED".equals(next))
+                && salesOrderDeliveryPort != null && saved.getSalesOrderId() != null) {
+            salesOrderDeliveryPort.syncDeliveryStatus(saved.getSalesOrderId(), tenantId, next);
+        }
+        return toView(saved);
     }
 
     private DispatchNoteView toView(DispatchNoteEntity e) {

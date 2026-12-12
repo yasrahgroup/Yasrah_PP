@@ -1,12 +1,16 @@
 package com.project.modules.security.application.service;
 
 import com.project.modules.auditmanagement.application.service.SecurityAuditService;
+import com.project.modules.platformsettings.config.AppProperties;
 import com.project.modules.security.domain.model.RefreshTokenEntity;
 import com.project.modules.security.infrastructure.repository.RefreshTokenRepository;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -17,13 +21,41 @@ import java.util.UUID;
 public class RefreshTokenReuseService {
     private final RefreshTokenRepository refreshTokenRepository;
     private final SecurityAuditService securityAuditService;
+    private final TokenRevocationService tokenRevocationService;
+    private final AppProperties properties;
 
     public RefreshTokenReuseService(
             RefreshTokenRepository refreshTokenRepository,
             SecurityAuditService securityAuditService
     ) {
+        this(refreshTokenRepository, securityAuditService, (TokenRevocationService) null, null);
+    }
+
+    @Autowired
+    public RefreshTokenReuseService(
+            RefreshTokenRepository refreshTokenRepository,
+            SecurityAuditService securityAuditService,
+            ObjectProvider<TokenRevocationService> tokenRevocationServiceProvider,
+            ObjectProvider<AppProperties> propertiesProvider
+    ) {
+        this(
+                refreshTokenRepository,
+                securityAuditService,
+                tokenRevocationServiceProvider != null ? tokenRevocationServiceProvider.getIfAvailable() : null,
+                propertiesProvider != null ? propertiesProvider.getIfAvailable() : null
+        );
+    }
+
+    public RefreshTokenReuseService(
+            RefreshTokenRepository refreshTokenRepository,
+            SecurityAuditService securityAuditService,
+            TokenRevocationService tokenRevocationService,
+            AppProperties properties
+    ) {
         this.refreshTokenRepository = refreshTokenRepository;
         this.securityAuditService = securityAuditService;
+        this.tokenRevocationService = tokenRevocationService;
+        this.properties = properties;
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
@@ -32,6 +64,10 @@ public class RefreshTokenReuseService {
         Instant now = Instant.now();
         activeTokens.forEach(token -> token.setRevokedAt(now));
         refreshTokenRepository.saveAll(activeTokens);
+        if (tokenRevocationService != null) {
+            long minutes = properties != null ? properties.getAccessTokenMinutes() : 30L;
+            tokenRevocationService.revokeAllForUser(userId, Duration.ofMinutes(minutes));
+        }
         securityAuditService.recordEvent(userId, null, "REFRESH_TOKEN_REUSE", ipAddress,
                 Map.of("revoked_sessions", activeTokens.size()));
     }

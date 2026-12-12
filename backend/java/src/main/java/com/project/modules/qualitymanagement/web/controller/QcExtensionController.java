@@ -41,7 +41,7 @@ public class QcExtensionController {
 
     @PostMapping("/templates")
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("@authz.allow(authentication, 'QUALITY.INSPECT', 'QUALITY.INSPECTION_CREATE')")
+    @PreAuthorize("@authz.allow(authentication, 'QUALITY.INSPECT', 'QUALITY.INSPECTION')")
     public TemplateResponse createTemplate(@Valid @RequestBody TemplateCreateRequest req) {
         QcInspectionTemplateEntity t = new QcInspectionTemplateEntity();
         t.setTenantId(TenantContext.currentOrDefault());
@@ -62,7 +62,7 @@ public class QcExtensionController {
 
     @PostMapping("/defect-categories")
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("@authz.allow(authentication, 'QUALITY.INSPECT', 'QUALITY.INSPECTION_CREATE')")
+    @PreAuthorize("@authz.allow(authentication, 'QUALITY.INSPECT', 'QUALITY.INSPECTION')")
     public DefectCategoryResponse createDefect(@Valid @RequestBody DefectCategoryCreateRequest req) {
         QcDefectCategoryEntity d = new QcDefectCategoryEntity();
         d.setTenantId(TenantContext.currentOrDefault());
@@ -73,7 +73,7 @@ public class QcExtensionController {
     }
 
     @GetMapping("/summary")
-    @PreAuthorize("@authz.allow(authentication, 'QUALITY.INSPECT', 'REPORTING.VIEW')")
+    @PreAuthorize("@authz.allow(authentication, 'QUALITY.INSPECT', 'QUALITY.INSPECTION')")
     public QcSummaryResponse qcReportSummary() {
         UUID tenantId = TenantContext.currentOrDefault();
         Object[] row = (Object[]) entityManager.createNativeQuery(

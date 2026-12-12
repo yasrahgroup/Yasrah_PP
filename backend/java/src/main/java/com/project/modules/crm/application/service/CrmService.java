@@ -41,6 +41,7 @@ public class CrmService {
     private final OutboxPublisher outboxPublisher;
     private final ObjectMapper objectMapper;
     private final com.project.modules.subscriptionmanagement.api.EntitlementPort entitlementPort;
+    private final CrmSupportTicketRepository ticketRepo;
 
     public CrmService(
             CustomerRepository customerRepo,
@@ -69,7 +70,8 @@ public class CrmService {
             ObjectProvider<OpportunitySalesOrderPort> salesOrderPortProvider,
             ObjectProvider<OutboxPublisher> outboxPublisherProvider,
             ObjectProvider<ObjectMapper> objectMapperProvider,
-            ObjectProvider<com.project.modules.subscriptionmanagement.api.EntitlementPort> entitlementPortProvider
+            ObjectProvider<com.project.modules.subscriptionmanagement.api.EntitlementPort> entitlementPortProvider,
+            ObjectProvider<CrmSupportTicketRepository> ticketRepoProvider
     ) {
         this(
                 customerRepo,
@@ -85,7 +87,8 @@ public class CrmService {
                 objectMapperProvider != null && objectMapperProvider.getIfAvailable() != null
                         ? objectMapperProvider.getIfAvailable()
                         : new ObjectMapper(),
-                entitlementPortProvider != null ? entitlementPortProvider.getIfAvailable() : null
+                entitlementPortProvider != null ? entitlementPortProvider.getIfAvailable() : null,
+                ticketRepoProvider != null ? ticketRepoProvider.getIfAvailable() : null
         );
     }
 
@@ -120,6 +123,25 @@ public class CrmService {
             ObjectMapper objectMapper,
             com.project.modules.subscriptionmanagement.api.EntitlementPort entitlementPort
     ) {
+        this(customerRepo, contactRepo, leadRepo, enquiryRepo, followUpRepo, commRepo, docRepo, opportunityRepo,
+                salesOrderPort, outboxPublisher, objectMapper, entitlementPort, null);
+    }
+
+    public CrmService(
+            CustomerRepository customerRepo,
+            CustomerContactRepository contactRepo,
+            CrmLeadRepository leadRepo,
+            CrmEnquiryRepository enquiryRepo,
+            CrmFollowUpRepository followUpRepo,
+            CrmCommunicationRepository commRepo,
+            CrmDocumentRepository docRepo,
+            CrmOpportunityRepository opportunityRepo,
+            OpportunitySalesOrderPort salesOrderPort,
+            OutboxPublisher outboxPublisher,
+            ObjectMapper objectMapper,
+            com.project.modules.subscriptionmanagement.api.EntitlementPort entitlementPort,
+            CrmSupportTicketRepository ticketRepo
+    ) {
         this.customerRepo = customerRepo;
         this.contactRepo = contactRepo;
         this.leadRepo = leadRepo;
@@ -132,6 +154,7 @@ public class CrmService {
         this.outboxPublisher = outboxPublisher;
         this.objectMapper = objectMapper != null ? objectMapper : new ObjectMapper();
         this.entitlementPort = entitlementPort;
+        this.ticketRepo = ticketRepo;
     }
 
     private void consumeQuota(UUID tenantId, String quotaCode, String idempotencyKey, String resourceType) {
@@ -234,9 +257,30 @@ public class CrmService {
         return list.stream().map(this::toLeadResponse).toList();
     }
 
+    private static final Map<String, java.util.Set<String>> LEAD_TRANSITIONS = Map.of(
+            "NEW", java.util.Set.of("CONTACTED", "QUALIFIED", "DISQUALIFIED", "LOST"),
+            "CONTACTED", java.util.Set.of("QUALIFIED", "DISQUALIFIED", "LOST"),
+            "QUALIFIED", java.util.Set.of("CONVERTED", "WON", "DISQUALIFIED", "LOST"),
+            "DISQUALIFIED", java.util.Set.of("CONTACTED"),
+            "LOST", java.util.Set.of("CONTACTED"),
+            "CONVERTED", java.util.Set.of(),
+            "WON", java.util.Set.of()
+    );
+
     @Transactional
     public LeadResponse createLead(LeadCreateRequest req) {
         UUID tenantId = TenantContext.currentOrDefault();
+        String normEmail = req.email() != null ? req.email().trim().toLowerCase() : "";
+        String normPhone = req.phone() != null ? req.phone().trim() : "";
+        if (!normEmail.isEmpty() || !normPhone.isEmpty()) {
+            boolean duplicate = leadRepo.findByTenantIdOrderByCreatedAtDesc(tenantId).stream()
+                    .filter(l -> !"DISQUALIFIED".equals(l.getStatus()) && !"LOST".equals(l.getStatus()))
+                    .anyMatch(l -> (!normEmail.isEmpty() && l.getEmail() != null && l.getEmail().trim().equalsIgnoreCase(normEmail))
+                            || (!normPhone.isEmpty() && l.getPhone() != null && l.getPhone().trim().equals(normPhone)));
+            if (duplicate) {
+                throw new ConflictException("Duplicate active lead exists with matching email or phone");
+            }
+        }
         CrmLeadEntity lead = new CrmLeadEntity();
         lead.setTenantId(tenantId);
         lead.setLeadNo(nextNo("LD"));
@@ -258,8 +302,98 @@ public class CrmService {
         UUID tenantId = TenantContext.currentOrDefault();
         CrmLeadEntity lead = leadRepo.findByIdAndTenantId(id, tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Lead not found"));
-        lead.setStatus(status);
+        String current = lead.getStatus() != null ? lead.getStatus().trim().toUpperCase() : "NEW";
+        String next = status != null ? status.trim().toUpperCase() : "";
+        if (!LEAD_TRANSITIONS.containsKey(next)) {
+            throw new IllegalArgumentException("Invalid lead status: " + status);
+        }
+        if (!current.equals(next)) {
+            java.util.Set<String> allowed = LEAD_TRANSITIONS.getOrDefault(current, java.util.Set.of());
+            if (!allowed.contains(next)) {
+                throw new ConflictException("Invalid lead status transition: " + current + " -> " + next);
+            }
+        }
+        lead.setStatus(next);
         return toLeadResponse(leadRepo.save(lead));
+    }
+
+    /** CRM-007: Deterministic lead scoring (0-100) based on value, contact completeness, classification, and source. */
+    @Transactional(readOnly = true)
+    public Map<String, Object> scoreLead(UUID leadId) {
+        UUID tenantId = TenantContext.currentOrDefault();
+        CrmLeadEntity lead = leadRepo.findByIdAndTenantId(leadId, tenantId)
+                .orElseThrow(() -> new ResourceNotFoundException("Lead not found"));
+        int score = 20;
+        if (lead.getEmail() != null && !lead.getEmail().isBlank()) score += 15;
+        if (lead.getPhone() != null && !lead.getPhone().isBlank()) score += 15;
+        if (lead.getEstimatedValue() != null) {
+            if (lead.getEstimatedValue().compareTo(new BigDecimal("100000")) >= 0) score += 30;
+            else if (lead.getEstimatedValue().compareTo(new BigDecimal("25000")) >= 0) score += 20;
+            else if (lead.getEstimatedValue().signum() > 0) score += 10;
+        }
+        if ("ENTERPRISE".equalsIgnoreCase(lead.getClassification()) || "COMMERCIAL".equalsIgnoreCase(lead.getClassification())) {
+            score += 10;
+        }
+        if ("REFERRAL".equalsIgnoreCase(lead.getSource()) || "PARTNER".equalsIgnoreCase(lead.getSource())) {
+            score += 10;
+        }
+        score = Math.min(100, score);
+        String tier = score >= 75 ? "HOT" : (score >= 45 ? "WARM" : "COLD");
+        return Map.of("leadId", lead.getId(), "leadNo", lead.getLeadNo(), "score", score, "tier", tier);
+    }
+
+    /** CRM-009: Support Tickets */
+    @Transactional(readOnly = true)
+    public List<CrmSupportTicketEntity> listSupportTickets() {
+        if (ticketRepo == null) return List.of();
+        return ticketRepo.findByTenantIdOrderByCreatedAtDesc(TenantContext.currentOrDefault());
+    }
+
+    @Transactional
+    public CrmSupportTicketEntity createSupportTicket(UUID customerId, String subject, String description, String priority) {
+        if (ticketRepo == null) throw new IllegalStateException("CrmSupportTicketRepository is not available");
+        if (subject == null || subject.isBlank()) throw new IllegalArgumentException("Ticket subject is required");
+        UUID tenantId = TenantContext.currentOrDefault();
+        CrmSupportTicketEntity ticket = new CrmSupportTicketEntity();
+        ticket.setTenantId(tenantId);
+        ticket.setTicketNo(nextNo("TKT"));
+        ticket.setCustomerId(customerId);
+        ticket.setSubject(subject.trim());
+        ticket.setDescription(description);
+        ticket.setPriority(priority != null && !priority.isBlank() ? priority.trim().toUpperCase() : "MEDIUM");
+        ticket.setStatus("OPEN");
+        return ticketRepo.save(ticket);
+    }
+
+    @Transactional
+    public CrmSupportTicketEntity resolveSupportTicket(UUID ticketId, String resolutionNotes) {
+        if (ticketRepo == null) throw new IllegalStateException("CrmSupportTicketRepository is not available");
+        UUID tenantId = TenantContext.currentOrDefault();
+        CrmSupportTicketEntity ticket = ticketRepo.findByIdAndTenantId(ticketId, tenantId)
+                .orElseThrow(() -> new ResourceNotFoundException("Support ticket not found"));
+        ticket.setStatus("RESOLVED");
+        ticket.setResolutionNotes(resolutionNotes);
+        ticket.setResolvedAt(Instant.now());
+        return ticketRepo.save(ticket);
+    }
+
+    /** CRM-010 / INT-006: WhatsApp Communication logging & dispatch */
+    @Transactional
+    public CommunicationResponse sendWhatsAppMessage(UUID customerId, String recipientPhone, String message) {
+        if (recipientPhone == null || recipientPhone.isBlank()) {
+            throw new IllegalArgumentException("Recipient phone number is required for WhatsApp");
+        }
+        if (message == null || message.isBlank()) {
+            throw new IllegalArgumentException("WhatsApp message body is required");
+        }
+        return logCommunication(new CommunicationCreateRequest(
+                customerId,
+                null,
+                "WHATSAPP",
+                "OUTBOUND",
+                "WhatsApp to " + recipientPhone.trim(),
+                message.trim()
+        ));
     }
 
     private static final java.util.Set<String> OPPORTUNITY_STAGES = java.util.Set.of(
@@ -468,6 +602,10 @@ public class CrmService {
             CustomerEntity existing = customerRepo.findByIdAndTenantId(lead.getConvertedCustomerId(), tenantId)
                     .orElseThrow(() -> new ResourceNotFoundException("Converted customer not found"));
             return toProfile(existing);
+        }
+        String status = lead.getStatus() != null ? lead.getStatus().trim().toUpperCase() : "NEW";
+        if (!"QUALIFIED".equals(status)) {
+            throw new ConflictException("Lead must be QUALIFIED before converting to customer (current: " + status + ")");
         }
         CustomerEntity customer = new CustomerEntity();
         customer.setTenantId(tenantId);

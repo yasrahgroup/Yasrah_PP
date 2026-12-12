@@ -228,10 +228,10 @@ class EntitlementServiceTest {
         q.setPlanId(planId);
         q.setQuotaCode("USERS");
         q.setQuotaLimit(limit);
-        when(planQuotaRepository.findByPlanId(planId)).thenReturn(List.of(q));
+        lenient().when(planQuotaRepository.findByPlanId(planId)).thenReturn(List.of(q));
         QuotaUsageProvider provider = mock(QuotaUsageProvider.class);
-        when(provider.quotaCode()).thenReturn("USERS");
-        when(provider.countUsage(tenantId)).thenReturn(used);
+        lenient().when(provider.quotaCode()).thenReturn("USERS");
+        lenient().when(provider.countUsage(tenantId)).thenReturn(used);
         // rebuild service with this provider
         service = new EntitlementService(subscriptionRepository, planRepository, planFeatureRepository,
                 planQuotaRepository, reservationRepository, platformFeatureRepository,

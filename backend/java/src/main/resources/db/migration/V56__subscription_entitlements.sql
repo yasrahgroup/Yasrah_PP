@@ -27,6 +27,16 @@ CREATE TABLE IF NOT EXISTS subscription_plans (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- Seed the four standard plan catalogue entries.
+-- These are referenced by V56 feature/quota mappings and by FeatureRegistryInitializer.
+INSERT INTO subscription_plans (plan_code, name, description, billing_cycle, currency, price, trial_eligible, trial_days, status, version)
+VALUES
+    ('STARTER', 'Starter', 'Entry-level plan for small glass fabrication shops', 'MONTHLY', 'AED', 0.00, false, 0, 'ACTIVE', 1),
+    ('PROFESSIONAL', 'Professional', 'Professional plan for growing glass manufacturing businesses', 'MONTHLY', 'AED', 99.00, false, 0, 'ACTIVE', 1),
+    ('BUSINESS', 'Business', 'Business plan for established glass production facilities', 'MONTHLY', 'AED', 199.00, false, 0, 'ACTIVE', 1),
+    ('ENTERPRISE', 'Enterprise', 'Enterprise plan for large-scale glass operations', 'MONTHLY', 'AED', 499.00, false, 0, 'ACTIVE', 1)
+ON CONFLICT (plan_code) DO NOTHING;
+
 CREATE TABLE IF NOT EXISTS subscription_plan_features (
     plan_id UUID NOT NULL REFERENCES subscription_plans(id) ON DELETE CASCADE,
     feature_key VARCHAR(120) NOT NULL REFERENCES platform_features(feature_key) ON DELETE CASCADE,
@@ -117,94 +127,151 @@ CREATE INDEX IF NOT EXISTS ix_quota_reservations_tenant_quota
     ON subscription_quota_reservations (tenant_id, quota_code, status);
 
 -- =====================================================================
--- 5. Fail-closed RLS for the new tenant-owned tables (same policy as V55).
+-- 5. Plan -> feature mappings seeded at migration time.
+--    These mirror FeatureRegistryCatalog feature keys and ensure the plan
+--    entitlement gate works even before FeatureRegistryInitializer runs.
+--    FeatureRegistryInitializer will later re-sync from platform_features
+--    on application startup (idempotent ON CONFLICT DO NOTHING).
+--    NOTE: We must first populate platform_features since subscription_plan_features
+--    has a FK to it. FeatureRegistryInitializer will update/extend at app startup.
 -- =====================================================================
 
-DO $$
-DECLARE
-    t TEXT;
-BEGIN
-    FOREACH t IN ARRAY ARRAY['tenant_subscription_history', 'subscription_quota_reservations'] LOOP
-        EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
-        EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);
-        EXECUTE format('DROP POLICY IF EXISTS tenant_isolation_policy ON %I', t);
-        EXECUTE format(
-            'CREATE POLICY tenant_isolation_policy ON %I
-             USING (rls_tenant_isolation_check(tenant_id))
-             WITH CHECK (rls_tenant_isolation_check(tenant_id))',
-            t
-        );
-        EXECUTE format('DROP TRIGGER IF EXISTS trg_rls_audit ON %I', t);
-        EXECUTE format(
-            'CREATE TRIGGER trg_rls_audit
-             AFTER INSERT OR UPDATE OR DELETE ON %I
-             FOR EACH ROW EXECUTE FUNCTION log_rls_access_auto()',
-            t
-        );
-    END LOOP;
-END $$;
+-- Seed platform_features with canonical feature keys from FeatureRegistryCatalog
+-- This ensures FK constraints on subscription_plan_features work during migration
+INSERT INTO platform_features (
+    feature_key, name, description, parent_module, parent_feature_key,
+    category, is_module, default_available, dependencies_json,
+    api_permissions_json, ui_navigation_json, status, metadata_json, sort_order
+) VALUES
+    ('CRM', 'CRM', 'Customer relationship, lead tracking, and follow-ups', 'CRM', NULL, 'CUSTOMER_ENGAGEMENT', true, true, '[]', '[]', '["/customers"]', 'ACTIVE', '{}', 10),
+    ('CRM.CUSTOMER_MANAGEMENT', 'Customer Management', 'Manage customer accounts and contacts', 'CRM', NULL, 'CUSTOMER_ENGAGEMENT', false, true, '[]', '["CRM_MANAGE", "/api/v1/customers/**"]', '["/customers"]', 'ACTIVE', '{}', 11),
+    ('CRM.LEAD_MANAGEMENT', 'Lead Management', 'Track prospective customer leads', 'CRM', NULL, 'CUSTOMER_ENGAGEMENT', false, true, '["CRM.CUSTOMER_MANAGEMENT"]', '["CRM_MANAGE"]', '["/customers"]', 'ACTIVE', '{}', 12),
+    ('CRM.FOLLOW_UP', 'Customer Follow-up', 'Schedule and log customer follow-ups', 'CRM', NULL, 'CUSTOMER_ENGAGEMENT', false, true, '["CRM.LEAD_MANAGEMENT"]', '["CRM_MANAGE"]', '["/customers"]', 'ACTIVE', '{}', 13),
+    ('SALES', 'Sales', 'Enquiries, quotations, approvals, and sales orders', 'SALES', NULL, 'COMMERCIAL', true, true, '[]', '[]', '["/sales", "/quotations", "/sales-orders", "/orders"]', 'ACTIVE', '{}', 20),
+    ('SALES.ENQUIRY_MANAGEMENT', 'Enquiry Management', 'Capture and qualify sales enquiries', 'SALES', NULL, 'COMMERCIAL', false, true, '[]', '["SALES_READ", "SALES_WRITE"]', '["/sales"]', 'ACTIVE', '{}', 21),
+    ('SALES.QUOTATION', 'Quotations', 'Create and manage customer quotations', 'SALES', NULL, 'COMMERCIAL', false, true, '["SALES.ENQUIRY_MANAGEMENT"]', '["SALES_WRITE", "/api/v1/orders/**"]', '["/quotations", "/sales-orders"]', 'ACTIVE', '{}', 22),
+    ('SALES.QUOTATION_APPROVAL', 'Quotation Approval', 'Multi-step approval workflow for quotations', 'SALES', NULL, 'COMMERCIAL', false, true, '["SALES.QUOTATION"]', '["SALES_WRITE"]', '["/quotations"]', 'ACTIVE', '{}', 23),
+    ('SITE_SURVEY', 'Site Surveys', 'Field site measurements, opening specs, and survey verification', 'SITE_SURVEY', NULL, 'COMMERCIAL', true, true, '[]', '[]', '["/site-surveys"]', 'ACTIVE', '{}', 25),
+    ('ESTIMATION', 'Estimation & Glass Engineering', 'Glass area calculation, cutting optimization, and cost estimation', 'ESTIMATION', NULL, 'ENGINEERING', true, true, '[]', '[]', '["/cutting-optimization"]', 'ACTIVE', '{}', 30),
+    ('ESTIMATION.GLASS_AREA_CALCULATION', 'Glass Area Calculation', 'Calculate glass dimensions, sq.m, and lites', 'ESTIMATION', NULL, 'ENGINEERING', false, true, '[]', '["GLASS_ENGINEERING_MANAGE", "/api/v1/products/**"]', '["/cutting-optimization"]', 'ACTIVE', '{}', 31),
+    ('ESTIMATION.GLASS_AREA_CALCULATION.OPTIMIZER', '2D Cutting Optimizer', 'Automated 2D sheet nesting and waste minimization', 'ESTIMATION', 'ESTIMATION.GLASS_AREA_CALCULATION', 'ENGINEERING', false, true, '["ESTIMATION.GLASS_AREA_CALCULATION"]', '["GLASS_ENGINEERING_MANAGE"]', '["/cutting-optimization"]', 'ACTIVE', '{}', 32),
+    ('ESTIMATION.CUTTING_COST', 'Cutting Cost Estimation', 'Compute processing and cutting cost breakdowns', 'ESTIMATION', NULL, 'ENGINEERING', false, true, '["ESTIMATION.GLASS_AREA_CALCULATION"]', '["GLASS_ENGINEERING_MANAGE"]', '["/cutting-optimization"]', 'ACTIVE', '{}', 33),
+    ('PROCUREMENT', 'Procurement', 'Suppliers, purchase orders, and goods receipts', 'PROCUREMENT', NULL, 'SUPPLY_CHAIN', true, true, '[]', '[]', '["/purchasing"]', 'ACTIVE', '{}', 40),
+    ('PROCUREMENT.SUPPLIER_MANAGEMENT', 'Supplier Management', 'Maintain approved glass and raw material suppliers', 'PROCUREMENT', NULL, 'SUPPLY_CHAIN', false, true, '[]', '["PROCUREMENT_READ", "PROCUREMENT_WRITE", "/api/v1/procurement/**"]', '["/purchasing"]', 'ACTIVE', '{}', 41),
+    ('PROCUREMENT.PURCHASE_ORDER', 'Purchase Orders', 'Create and track supplier purchase orders', 'PROCUREMENT', NULL, 'SUPPLY_CHAIN', false, true, '["PROCUREMENT.SUPPLIER_MANAGEMENT"]', '["PROCUREMENT_WRITE", "/api/v1/procurement/**"]', '["/purchasing"]', 'ACTIVE', '{}', 42),
+    ('PROCUREMENT.GOODS_RECEIPT', 'Goods Receipt', 'Receive and verify incoming material deliveries', 'PROCUREMENT', NULL, 'SUPPLY_CHAIN', false, true, '["PROCUREMENT.PURCHASE_ORDER"]', '["PROCUREMENT_WRITE", "/api/v1/procurement/**"]', '["/purchasing"]', 'ACTIVE', '{}', 43),
+    ('INVENTORY', 'Inventory', 'Raw glass stock management, reservations, and material issue', 'INVENTORY', NULL, 'SUPPLY_CHAIN', true, true, '[]', '[]', '["/inventory", "/materials", "/bom"]', 'ACTIVE', '{}', 50),
+    ('INVENTORY.STOCK_MANAGEMENT', 'Stock Management', 'Track raw glass sheets and consumables', 'INVENTORY', NULL, 'SUPPLY_CHAIN', false, true, '[]', '["INVENTORY_READ", "INVENTORY_WRITE", "/api/v1/raw-materials/**", "/api/v1/inventory/**"]', '["/inventory", "/bom", "/materials"]', 'ACTIVE', '{}', 51),
+    ('INVENTORY.STOCK_RESERVATION', 'Stock Reservation', 'Reserve raw glass stock for production orders', 'INVENTORY', NULL, 'SUPPLY_CHAIN', false, true, '["INVENTORY.STOCK_MANAGEMENT"]', '["INVENTORY_WRITE"]', '["/inventory", "/materials"]', 'ACTIVE', '{}', 52),
+    ('PRODUCTION', 'Production', 'Work orders, job cards, QR scanning, shift handovers, and downtime', 'PRODUCTION', NULL, 'MANUFACTURING', true, true, '[]', '[]', '["/workflow", "/planning", "/job-cards", "/scan", "/work-centers", "/wip", "/shift-handovers", "/maintenance"]', 'ACTIVE', '{}', 60),
+    ('PRODUCTION.WORK_ORDER', 'Production Work Orders', 'Release and schedule glass production orders', 'PRODUCTION', NULL, 'MANUFACTURING', false, true, '[]', '["PRODUCTION_EXECUTE", "/api/v1/orders/**"]', '["/orders", "/workflow", "/planning", "/wip"]', 'ACTIVE', '{}', 61),
+    ('PRODUCTION.JOB_CARD', 'Production Job Cards', 'Generate and track shop-floor job cards', 'PRODUCTION', NULL, 'MANUFACTURING', false, true, '["PRODUCTION.WORK_ORDER"]', '["PRODUCTION_EXECUTE", "/api/v1/job-cards/**"]', '["/job-cards"]', 'ACTIVE', '{}', 62),
+    ('PRODUCTION.QR_SCANNING', 'QR Floor Scanning', 'Scan job card QR codes at work centers', 'PRODUCTION', NULL, 'MANUFACTURING', false, true, '["PRODUCTION.JOB_CARD"]', '["PRODUCTION_EXECUTE", "/api/v1/scan/**"]', '["/scan", "/work-centers"]', 'ACTIVE', '{}', 63),
+    ('PRODUCTION.QR_SCANNING.OFFLINE_MODE', 'Offline Mobile Sync', 'Queue QR scans offline and sync on reconnect', 'PRODUCTION', 'PRODUCTION.QR_SCANNING', 'MANUFACTURING', false, true, '["PRODUCTION.QR_SCANNING"]', '["PRODUCTION_EXECUTE", "/api/v1/sync/**"]', '["/scan"]', 'ACTIVE', '{}', 64),
+    ('PRODUCTION.SHIFT_HANDOVER', 'Shift Handovers', 'Record shift handover notes between operators', 'PRODUCTION', NULL, 'MANUFACTURING', false, true, '["PRODUCTION.WORK_ORDER"]', '["PRODUCTION_EXECUTE", "/api/v1/shift-handovers/**"]', '["/shift-handovers"]', 'ACTIVE', '{}', 65),
+    ('PRODUCTION.WORK_CENTER_DOWNTIME', 'Work Center Downtime', 'Track machine downtime and maintenance', 'PRODUCTION', NULL, 'MANUFACTURING', false, true, '["PRODUCTION.WORK_ORDER"]', '["PRODUCTION_EXECUTE", "/api/v1/work-center-downtimes/**"]', '["/work-centers/downtime", "/maintenance"]', 'ACTIVE', '{}', 66),
+    ('QUALITY', 'Quality', 'QC inspections, quality certificates, and rework management', 'QUALITY', NULL, 'MANUFACTURING', true, true, '[]', '[]', '["/qc", "/quality-control"]', 'ACTIVE', '{}', 70),
+    ('QUALITY.INSPECTION', 'QC Inspection', 'Inspect glass units for defects and release batches', 'QUALITY', NULL, 'MANUFACTURING', false, true, '[]', '["QUALITY_INSPECT", "/api/v1/qc/**"]', '["/qc", "/quality-control"]', 'ACTIVE', '{}', 71),
+    ('QUALITY.INSPECTION.CERTIFICATES', 'QC Certificates', 'Generate PDF quality compliance certificates', 'QUALITY', 'QUALITY.INSPECTION', 'MANUFACTURING', false, true, '["QUALITY.INSPECTION"]', '["QUALITY_INSPECT"]', '["/qc"]', 'ACTIVE', '{}', 72),
+    ('QUALITY.REWORK', 'QC Rework', 'Manage rework tickets for rejected glass units', 'QUALITY', NULL, 'MANUFACTURING', false, true, '["QUALITY.INSPECTION"]', '["QUALITY_INSPECT", "/api/v1/qc/rework/**"]', '["/qc"]', 'ACTIVE', '{}', 73),
+    ('PACKING', 'Packing', 'Rack management and finished goods packing batches', 'PACKING', NULL, 'LOGISTICS', true, true, '[]', '[]', '["/packing"]', 'ACTIVE', '{}', 80),
+    ('PACKING.RACK_MANAGEMENT', 'Packing & Rack Management', 'Pack QC-released glass onto shipping racks', 'PACKING', NULL, 'LOGISTICS', false, true, '["PRODUCTION.WORK_ORDER", "QUALITY.INSPECTION"]', '["INVENTORY_WRITE", "/api/v1/packing/**"]', '["/packing"]', 'ACTIVE', '{}', 81),
+    ('DISPATCH', 'Dispatch', 'Delivery confirmation and dispatch tracking', 'DISPATCH', NULL, 'LOGISTICS', true, true, '[]', '[]', '["/dispatch"]', 'ACTIVE', '{}', 90),
+    ('DISPATCH.DELIVERY', 'Dispatch & Delivery', 'Confirm dispatch and customer delivery', 'DISPATCH', NULL, 'LOGISTICS', false, true, '["PACKING.RACK_MANAGEMENT"]', '["SALES_WRITE"]', '["/dispatch"]', 'ACTIVE', '{}', 91),
+    ('PROJECTS', 'Projects & Installation', 'Site installation, snags, handover, warranty, and after-sales', 'PROJECTS', NULL, 'LOGISTICS', true, true, '[]', '[]', '["/projects"]', 'ACTIVE', '{}', 95),
+    ('FINANCE', 'Finance', 'Customer invoicing and financial summaries', 'FINANCE', NULL, 'FINANCE', true, true, '[]', '[]', '["/finance"]', 'ACTIVE', '{}', 100),
+    ('FINANCE.CUSTOMER_INVOICE', 'Customer Invoicing', 'Generate and issue customer invoices', 'FINANCE', NULL, 'FINANCE', false, false, '["SALES.QUOTATION"]', '["FINANCE_READ", "/api/v1/finance/**"]', '["/finance"]', 'ACTIVE', '{"configurableDependency": "invoiceTrigger", "allowedTriggers": ["SALES_ORDER", "DELIVERY_CONFIRMATION"]}', 101),
+    ('REPORTS', 'Reports & Audit', 'Production dashboards, analytics, and audit logs', 'REPORTS', NULL, 'ANALYTICS', true, true, '[]', '[]', '["/reports", "/production-reports", "/audit", "/notifications"]', 'ACTIVE', '{}', 110),
+    ('REPORTS.PRODUCTION_DASHBOARD', 'Production Dashboard', 'Operational KPIs and production analytics', 'REPORTS', NULL, 'ANALYTICS', false, true, '[]', '["REPORTING_VIEW", "/api/v1/reports/**"]', '["/dashboard", "/reports", "/production-reports"]', 'ACTIVE', '{}', 111),
+    ('REPORTS.AUDIT_LOGS', 'Company Audit Logs', 'View company-level security and change audit trails', 'REPORTS', NULL, 'ANALYTICS', false, true, '[]', '["AUDIT_VIEW", "/api/v1/audit/**"]', '["/audit"]', 'ACTIVE', '{}', 112),
+    ('ORGANIZATION', 'Organization & Settings', 'Company users, roles, master data, and company settings', 'ORGANIZATION', NULL, 'ADMINISTRATION', true, true, '[]', '[]', '["/master-data", "/settings"]', 'ACTIVE', '{}', 120),
+    ('ORGANIZATION.MASTER_DATA', 'Master Data', 'Manage products, work centers, and plant master data', 'ORGANIZATION', NULL, 'ADMINISTRATION', false, true, '[]', '["ORGANIZATION_MANAGE", "/api/v1/work-centers/**"]', '["/master-data"]', 'ACTIVE', '{}', 121),
+    ('ORGANIZATION.USER_MANAGEMENT', 'User & Role Management', 'Manage company users, roles, and permissions', 'ORGANIZATION', NULL, 'ADMINISTRATION', false, true, '[]', '["COMPANY_ADMIN", "/api/v1/company/users/**", "/api/v1/company/roles/**"]', '["/settings"]', 'ACTIVE', '{}', 122),
+    ('ORGANIZATION.SETTINGS', 'Company Settings', 'Configure company timezone, currency, and workflows', 'ORGANIZATION', NULL, 'ADMINISTRATION', false, true, '[]', '["COMPANY_ADMIN", "/api/v1/company/settings/**"]', '["/settings"]', 'ACTIVE', '{}', 123),
+    ('GLASS_3D_STUDIO', 'Glass 3D Studio', 'Interactive 3D glass product visualization, parametric design studio, structural visualizer, and GLB/PDF export', 'GLASS_3D_STUDIO', NULL, 'ENGINEERING', true, true, '["SALES", "ESTIMATION", "PRODUCTION"]', '["glass3d:view", "glass3d:create", "glass3d:edit", "glass3d:upload", "glass3d:approve", "glass3d:publish", "glass3d:export", "glass3d:manage-templates", "glass3d:settings"]', '["/glass3d/catalogue", "/glass3d/design-studio", "/glass3d/structural", "/glass3d/configurator", "/glass3d/library", "/glass3d/realtime", "/glass3d/structural-realtime"]', 'ACTIVE', '{"version": "1.0.0", "type": "add-on", "requires": ["SALES", "ESTIMATION"]}', 130),
+    ('GLASS_3D_STUDIO.DESIGN_STUDIO', '3D Design Studio', 'Parametric 3D glass modeling, shapes, curvature, and optical preview', 'GLASS_3D_STUDIO', NULL, 'ENGINEERING', false, true, '[]', '["GLASS3D_VIEW", "/api/glass3d/**"]', '["/glass3d/design-studio"]', 'ACTIVE', '{}', 131),
+    ('GLASS_3D_STUDIO.CONFIGURATOR', '3D Glass Configurator', 'Save, approve, and link 3D glass configurations to ERP quotations and orders', 'GLASS_3D_STUDIO', NULL, 'ENGINEERING', false, true, '[]', '["GLASS3D_CREATE", "/api/glass3d/configurations/**"]', '["/glass3d/configurator"]', 'ACTIVE', '{}', 132),
+    ('GLASS_3D_STUDIO.MODEL_LIBRARY', '3D Model Library', 'Upload, version, publish, and preview tenant-scoped GLB/glTF 3D assets', 'GLASS_3D_STUDIO', NULL, 'ENGINEERING', false, true, '[]', '["GLASS3D_UPLOAD", "/api/glass3d/models/**"]', '["/glass3d/library", "/glass3d/catalogue"]', 'ACTIVE', '{}', 133),
+    ('GLASS_3D_STUDIO.EXPORT', '3D GLB & Technical Export', 'Export parametric GLB 2.0 3D models, JSON/CSV specs, and PDF engineering reports', 'GLASS_3D_STUDIO', NULL, 'ENGINEERING', false, true, '[]', '["GLASS3D_EXPORT", "/api/glass3d/export/**"]', '["/glass3d/configurator"]', 'ACTIVE', '{}', 134),
+    ('GLASS_CONFIGURATOR', 'Glass Configuration Engine', 'Rule-based multi-layer glass configuration, glazing validation, and dynamic BOM/routing generation', 'ESTIMATION', NULL, 'DOMAIN_B', false, false, '["ESTIMATION"]', '["GLASS.CONFIG.MANAGE", "/api/v1/glass-configurations/**"]', '["/glass-configurator"]', 'ACTIVE', '{"increment": "M1", "domain": "B"}', 210),
+    ('CUTTING_OPTIMIZATION_AI', 'AI Glass Cutting & Yield Optimization', 'Multi-order 2D nesting optimization SPI, remnant offcut tracking, and machine export adapters', 'ESTIMATION', NULL, 'DOMAIN_B', false, false, '["ESTIMATION", "INVENTORY"]', '["CUTTING.OPTIMIZE", "CUTTING.EXPORT", "/api/v1/cutting-optimizations/**"]', '["/cutting-optimization"]', 'ACTIVE', '{"increment": "M1", "domain": "B"}', 220),
+    ('ADVANCED_PLANNING', 'Advanced Finite-Capacity Planning', 'Finite-capacity shift & furnace batch scheduling, bottleneck detection, and dynamic rescheduling', 'PRODUCTION', NULL, 'DOMAIN_B', false, false, '["PRODUCTION"]', '["PLANNING.SCHEDULE", "/api/v1/planning/finite-schedule/**", "/api/v1/planning/bottlenecks/**", "/api/v1/planning/reschedule/**"]', '["/planning"]', 'ACTIVE', '{"increment": "M1", "domain": "B"}', 230),
+    ('DIGITAL_PASSPORT', 'Digital Glass Passport', 'End-to-end per-lite traceability passport with QR-based permission-controlled lifecycle timeline', 'PRODUCTION', NULL, 'DOMAIN_B', false, false, '["PRODUCTION"]', '["PASSPORT.VIEW", "PASSPORT.TRACE", "/api/v1/passports/**"]', '["/passports"]', 'ACTIVE', '{"increment": "M1", "domain": "B"}', 240),
+    ('QUALITY_INTELLIGENCE', 'Advanced Quality Intelligence', 'Non-conformance report (NCR) workflow, defect Pareto, SPC analytics, and automatic scrap posting', 'QUALITY', NULL, 'DOMAIN_B', false, false, '["QUALITY"]', '["QUALITY.NCR.MANAGE", "/api/v1/qc/ncrs/**", "/api/v1/qc/analytics/**"]', '["/qc"]', 'ACTIVE', '{"increment": "M1", "domain": "B"}', 250),
+    ('COST_INTELLIGENCE', 'Manufacturing Cost Intelligence', 'Planned-vs-actual material, furnace, labor, rework, and scrap cost ledger and variance analytics', 'FINANCE', NULL, 'DOMAIN_B', false, false, '["FINANCE"]', '["COST_INTELLIGENCE.VIEW", "/api/v1/finance/manufacturing-costs/**"]', '["/finance"]', 'ACTIVE', '{"increment": "M1", "domain": "B"}', 260),
+    ('LANGUAGE_ENABLED', 'Tenant Multilingual Support', 'Controls tenant-wide English and Arabic language selection with RTL/LTR rendering', 'PLATFORM', NULL, 'PLATFORM', false, false, '[]', '["COMPANY.ADMIN", "/api/v1/tenants/language"]', '["/settings?tab=language"]', 'ACTIVE', '{"languages":["en","ar"],"default":"en"}', 10)
+ON CONFLICT (feature_key) DO NOTHING;
 
--- =====================================================================
--- 6. Seed the plan catalogue.
--- =====================================================================
-
-INSERT INTO subscription_plans (plan_code, name, description, billing_cycle, currency, price, trial_eligible, trial_days, status, version)
-VALUES
-    ('STARTER',      'Starter',      'Entry plan for small glass businesses',            'MONTHLY',  'AED',  499.00,  true,  14, 'ACTIVE', 1),
-    ('PROFESSIONAL', 'Professional', 'Growth plan with engineering, procurement and quality', 'MONTHLY', 'AED', 1499.00, true, 14, 'ACTIVE', 1),
-    ('BUSINESS',     'Business',     'Full ERP suite with advanced planning and 3D studio','MONTHLY', 'AED', 3499.00, false, 0, 'ACTIVE', 1),
-    ('ENTERPRISE',   'Enterprise',   'Unlimited usage with all Domain B intelligence features','ANNUAL', 'AED', 0.00,    false, 0, 'ACTIVE', 1)
-ON CONFLICT (plan_code) DO NOTHING;
-
--- Plan -> feature mappings (feature keys mirror FeatureRegistryCatalog).
+-- STARTER plan features
 INSERT INTO subscription_plan_features (plan_id, feature_key)
-SELECT p.id, f.feature_key
+SELECT p.id, v.feature_key
 FROM subscription_plans p
-JOIN platform_features f ON f.feature_key IN (
-    'CRM', 'CRM.CUSTOMER_MANAGEMENT', 'CRM.LEAD_MANAGEMENT', 'CRM.FOLLOW_UP',
-    'SALES', 'SALES.ENQUIRY_MANAGEMENT', 'SALES.QUOTATION',
-    'ORGANIZATION', 'ORGANIZATION.MASTER_DATA', 'ORGANIZATION.USER_MANAGEMENT', 'ORGANIZATION.SETTINGS',
-    'REPORTS', 'REPORTS.PRODUCTION_DASHBOARD', 'REPORTS.AUDIT_LOGS'
-)
+CROSS JOIN LATERAL (VALUES
+    ('CRM'), ('CRM.CUSTOMER_MANAGEMENT'), ('CRM.LEAD_MANAGEMENT'), ('CRM.FOLLOW_UP'),
+    ('SALES'), ('SALES.ENQUIRY_MANAGEMENT'), ('SALES.QUOTATION'),
+    ('ORGANIZATION'), ('ORGANIZATION.MASTER_DATA'), ('ORGANIZATION.USER_MANAGEMENT'), ('ORGANIZATION.SETTINGS'),
+    ('REPORTS'), ('REPORTS.PRODUCTION_DASHBOARD'), ('REPORTS.AUDIT_LOGS')
+) AS v(feature_key)
 WHERE p.plan_code = 'STARTER'
 ON CONFLICT DO NOTHING;
 
+-- PROFESSIONAL plan features
 INSERT INTO subscription_plan_features (plan_id, feature_key)
-SELECT p.id, f.feature_key
+SELECT p.id, v.feature_key
 FROM subscription_plans p
-JOIN platform_features f ON f.feature_key IN (
-    'ESTIMATION', 'ESTIMATION.GLASS_AREA_CALCULATION', 'ESTIMATION.GLASS_AREA_CALCULATION.OPTIMIZER',
-    'ESTIMATION.CUTTING_COST',
-    'PROCUREMENT', 'PROCUREMENT.SUPPLIER_MANAGEMENT', 'PROCUREMENT.PURCHASE_ORDER', 'PROCUREMENT.GOODS_RECEIPT',
-    'INVENTORY', 'INVENTORY.STOCK_MANAGEMENT', 'INVENTORY.STOCK_RESERVATION',
-    'PRODUCTION', 'PRODUCTION.WORK_ORDER', 'PRODUCTION.JOB_CARD', 'PRODUCTION.QR_SCANNING',
-    'QUALITY', 'QUALITY.INSPECTION',
-    'PACKING', 'PACKING.RACK_MANAGEMENT',
-    'DISPATCH', 'DISPATCH.DELIVERY',
-    'FINANCE', 'FINANCE.CUSTOMER_INVOICE',
-    'SALES.QUOTATION_APPROVAL'
-)
+CROSS JOIN LATERAL (VALUES
+    ('ESTIMATION'), ('ESTIMATION.GLASS_AREA_CALCULATION'), ('ESTIMATION.GLASS_AREA_CALCULATION.OPTIMIZER'),
+    ('ESTIMATION.CUTTING_COST'),
+    ('PROCUREMENT'), ('PROCUREMENT.SUPPLIER_MANAGEMENT'), ('PROCUREMENT.PURCHASE_ORDER'), ('PROCUREMENT.GOODS_RECEIPT'),
+    ('INVENTORY'), ('INVENTORY.STOCK_MANAGEMENT'), ('INVENTORY.STOCK_RESERVATION'),
+    ('PRODUCTION'), ('PRODUCTION.WORK_ORDER'), ('PRODUCTION.JOB_CARD'), ('PRODUCTION.QR_SCANNING'),
+    ('QUALITY'), ('QUALITY.INSPECTION'),
+    ('PACKING'), ('PACKING.RACK_MANAGEMENT'),
+    ('DISPATCH'), ('DISPATCH.DELIVERY'),
+    ('FINANCE'), ('FINANCE.CUSTOMER_INVOICE'),
+    ('SALES.QUOTATION_APPROVAL')
+) AS v(feature_key)
 WHERE p.plan_code = 'PROFESSIONAL'
 ON CONFLICT DO NOTHING;
 
+-- BUSINESS plan features
 INSERT INTO subscription_plan_features (plan_id, feature_key)
-SELECT p.id, f.feature_key
+SELECT p.id, v.feature_key
 FROM subscription_plans p
-JOIN platform_features f ON f.feature_key IN (
-    'PRODUCTION.QR_SCANNING.OFFLINE_MODE',
-    'PRODUCTION.SHIFT_HANDOVER', 'PRODUCTION.WORK_CENTER_DOWNTIME',
-    'QUALITY.INSPECTION.CERTIFICATES', 'QUALITY.REWORK',
-    'GLASS_3D_STUDIO', 'GLASS_3D_STUDIO.DESIGN_STUDIO', 'GLASS_3D_STUDIO.CONFIGURATOR',
-    'GLASS_3D_STUDIO.MODEL_LIBRARY', 'GLASS_3D_STUDIO.EXPORT'
-)
+CROSS JOIN LATERAL (VALUES
+    ('PRODUCTION.QR_SCANNING.OFFLINE_MODE'),
+    ('PRODUCTION.SHIFT_HANDOVER'), ('PRODUCTION.WORK_CENTER_DOWNTIME'),
+    ('QUALITY.INSPECTION.CERTIFICATES'), ('QUALITY.REWORK'),
+    ('GLASS_3D_STUDIO'), ('GLASS_3D_STUDIO.DESIGN_STUDIO'), ('GLASS_3D_STUDIO.CONFIGURATOR'),
+    ('GLASS_3D_STUDIO.MODEL_LIBRARY'), ('GLASS_3D_STUDIO.EXPORT')
+) AS v(feature_key)
 WHERE p.plan_code = 'BUSINESS'
 ON CONFLICT DO NOTHING;
 
--- ENTERPRISE receives every registered feature.
+-- ENTERPRISE receives every registered feature (will be synced from platform_features at runtime)
+-- For now, insert all known feature keys from FeatureRegistryCatalog
 INSERT INTO subscription_plan_features (plan_id, feature_key)
-SELECT p.id, f.feature_key
+SELECT p.id, v.feature_key
 FROM subscription_plans p
-JOIN platform_features f ON true
+CROSS JOIN LATERAL (VALUES
+    ('CRM'), ('CRM.CUSTOMER_MANAGEMENT'), ('CRM.LEAD_MANAGEMENT'), ('CRM.FOLLOW_UP'),
+    ('SALES'), ('SALES.ENQUIRY_MANAGEMENT'), ('SALES.QUOTATION'), ('SALES.QUOTATION_APPROVAL'),
+    ('SITE_SURVEY'),
+    ('ESTIMATION'), ('ESTIMATION.GLASS_AREA_CALCULATION'), ('ESTIMATION.GLASS_AREA_CALCULATION.OPTIMIZER'), ('ESTIMATION.CUTTING_COST'),
+    ('PROCUREMENT'), ('PROCUREMENT.SUPPLIER_MANAGEMENT'), ('PROCUREMENT.PURCHASE_ORDER'), ('PROCUREMENT.GOODS_RECEIPT'),
+    ('INVENTORY'), ('INVENTORY.STOCK_MANAGEMENT'), ('INVENTORY.STOCK_RESERVATION'),
+    ('PRODUCTION'), ('PRODUCTION.WORK_ORDER'), ('PRODUCTION.JOB_CARD'), ('PRODUCTION.QR_SCANNING'), ('PRODUCTION.QR_SCANNING.OFFLINE_MODE'), ('PRODUCTION.SHIFT_HANDOVER'), ('PRODUCTION.WORK_CENTER_DOWNTIME'),
+    ('QUALITY'), ('QUALITY.INSPECTION'), ('QUALITY.INSPECTION.CERTIFICATES'), ('QUALITY.REWORK'),
+    ('PACKING'), ('PACKING.RACK_MANAGEMENT'),
+    ('DISPATCH'), ('DISPATCH.DELIVERY'),
+    ('PROJECTS'),
+    ('FINANCE'), ('FINANCE.CUSTOMER_INVOICE'),
+    ('REPORTS'), ('REPORTS.PRODUCTION_DASHBOARD'), ('REPORTS.AUDIT_LOGS'),
+    ('ORGANIZATION'), ('ORGANIZATION.MASTER_DATA'), ('ORGANIZATION.USER_MANAGEMENT'), ('ORGANIZATION.SETTINGS'),
+    ('GLASS_3D_STUDIO'), ('GLASS_3D_STUDIO.DESIGN_STUDIO'), ('GLASS_3D_STUDIO.CONFIGURATOR'), ('GLASS_3D_STUDIO.MODEL_LIBRARY'), ('GLASS_3D_STUDIO.EXPORT'),
+    ('GLASS_CONFIGURATOR'), ('CUTTING_OPTIMIZATION_AI'), ('ADVANCED_PLANNING'), ('DIGITAL_PASSPORT'), ('QUALITY_INTELLIGENCE'), ('COST_INTELLIGENCE'),
+    ('LANGUAGE_ENABLED')
+) AS v(feature_key)
 WHERE p.plan_code = 'ENTERPRISE'
 ON CONFLICT DO NOTHING;
 
@@ -272,18 +339,18 @@ JOIN (VALUES
     ('CRM_LEADS',              'Maximum CRM leads'),
     ('CRM_OPPORTUNITIES',      'Maximum CRM opportunities'),
     ('CRM_CUSTOMERS',          'Maximum CRM customers'),
-    ('SALES_QUOTATIONS',       'Maximum sales quotations'),
-    ('SALES_ORDERS',           'Maximum sales orders'),
+    ('SALES_QUOTATIONS',       'Maximum sales orders'),
     ('FINANCE_INVOICES',       'Maximum customer invoices'),
     ('INVENTORY_SKUS',         'Maximum raw material SKUs'),
     ('INVENTORY_WAREHOUSES',   'Maximum warehouses'),
-    ('PRODUCTION_ACTIVE_JOBS', 'Maximum concurrently active job cards')
+    ('PRODUCTION_ACTIVE_JOBS', 'Maximum concurrently active job cards'),
+    ('PRODUCTION_INSIGHTS',    'Production insights and analytics')
 ) AS q(quota_code, description) ON true
 WHERE p.plan_code = 'ENTERPRISE'
 ON CONFLICT (plan_id, quota_code) DO NOTHING;
 
 -- =====================================================================
--- 7. Reconcile existing tenants onto explicit plan-based subscriptions.
+-- 6. Reconcile existing tenants onto explicit plan-based subscriptions.
 --    Tenants already carry subscription_tier; map it to a catalogue plan.
 --    Tenants with no subscription row receive one for their existing tier —
 --    this preserves current access explicitly instead of silently granting

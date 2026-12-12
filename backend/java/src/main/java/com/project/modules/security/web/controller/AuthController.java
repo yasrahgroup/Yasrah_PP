@@ -59,7 +59,11 @@ public class AuthController {
             HttpServletRequest httpRequest
     ) {
         String refreshToken = request != null ? request.refreshToken() : null;
-        authService.logout(principal != null ? principal.getId() : null, refreshToken, extractClientIp(httpRequest));
+        String authHeader = httpRequest.getHeader("Authorization");
+        String accessToken = (authHeader != null && authHeader.startsWith("Bearer "))
+                ? authHeader.substring(7).trim()
+                : null;
+        authService.logout(principal != null ? principal.getId() : null, refreshToken, accessToken, extractClientIp(httpRequest));
         return Map.of("message", "Logged out successfully");
     }
 

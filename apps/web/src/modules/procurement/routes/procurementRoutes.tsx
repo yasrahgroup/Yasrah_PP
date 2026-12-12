@@ -10,7 +10,7 @@ import { WarehousesPage } from '../pages/WarehousesPage';
 import { PermissionRouteGuard } from '../../../app/router/guards';
 
 const guarded = (path: string, element: React.ReactNode) => (
-  <PermissionRouteGuard path={path}>{element}</PermissionRouteGuard>
+  <PermissionRouteGuard path={path} featureKey="PROCUREMENT">{element}</PermissionRouteGuard>
 );
 
 export const procurementRoutes = (

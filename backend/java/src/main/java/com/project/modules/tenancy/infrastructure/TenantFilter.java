@@ -84,13 +84,23 @@ public class TenantFilter extends OncePerRequestFilter {
             }
         }
 
-        if (tenantId == null) {
+        // Skip default tenant assignment for public auth endpoints to allow platform users (tenant_id = NULL) to login
+        String requestUri = request.getRequestURI();
+        boolean isPublicAuthEndpoint = requestUri.equals("/api/v1/auth/login")
+                || requestUri.equals("/api/v1/auth/refresh")
+                || requestUri.equals("/api/v1/auth/logout");
+
+        if (tenantId == null && !isPublicAuthEndpoint) {
             tenantId = TenantContext.DEFAULT_TENANT_ID;
         }
 
-        TenantContext.setTenantId(tenantId);
-        MDC.put("tenantId", tenantId.toString());
-        response.setHeader(TENANT_HEADER, tenantId.toString());
+        if (tenantId != null) {
+            TenantContext.setTenantId(tenantId);
+            MDC.put("tenantId", tenantId.toString());
+            response.setHeader(TENANT_HEADER, tenantId.toString());
+        } else {
+            TenantContext.clear();
+        }
 
         try {
             filterChain.doFilter(request, response);

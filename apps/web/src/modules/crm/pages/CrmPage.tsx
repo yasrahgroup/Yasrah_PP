@@ -39,6 +39,14 @@ export function CrmPage() {
     },
   });
 
+  const updateLeadStatusMutation = useMutation({
+    mutationFn: ({ id, status }: { id: string; status: string }) => crmApi.updateLeadStatus(id, status),
+    onSuccess: (_, vars) => {
+      void queryClient.invalidateQueries({ queryKey: ['crm-leads'] });
+      toast.success(`Lead moved to ${vars.status}`);
+    },
+  });
+
   const convertLeadMutation = useMutation({
     mutationFn: (id: string) => crmApi.convertLead(id),
     onSuccess: () => {
@@ -165,30 +173,57 @@ export function CrmPage() {
                   <tr><th>Lead #</th><th>Company</th><th>Contact</th><th>Class</th><th>Value</th><th>Status</th><th>Action</th></tr>
                 </thead>
                 <tbody>
-                  {leads.map((l: any) => (
+                  {leads.map((l: any) => {
+                    const convertedCustomerId = l.convertedCustomerId ?? l.converted_customer_id;
+                    return (
                     <tr key={l.id}>
-                      <td className="font-mono text-xs">{l.leadNo}</td>
-                      <td className="font-medium">{l.companyName}</td>
-                      <td>{l.contactName}</td>
+                      <td className="font-mono text-xs">{l.leadNo ?? l.lead_no}</td>
+                      <td className="font-medium">{l.companyName ?? l.company_name}</td>
+                      <td>{l.contactName ?? l.contact_name}</td>
                       <td><span className="badge-neutral">{l.classification}</span></td>
-                      <td>{Number(l.estimatedValue || 0).toLocaleString()}</td>
+                      <td>{Number(l.estimatedValue ?? l.estimated_value ?? 0).toLocaleString()}</td>
                       <td><span className="badge-info">{l.status}</span></td>
                       <td>
-                        {!l.convertedCustomerId ? (
-                          <button type="button" className="btn-secondary text-xs py-1 px-2" onClick={() => convertLeadMutation.mutate(l.id)}>
-                            Convert <ArrowRight className="w-3 h-3" />
-                          </button>
+                        {!convertedCustomerId ? (
+                          <div className="flex flex-wrap items-center gap-1">
+                            {l.status === 'NEW' && (
+                              <button type="button" className="btn-secondary text-xs py-1 px-2" onClick={() => updateLeadStatusMutation.mutate({ id: l.id, status: 'CONTACTED' })}>
+                                Contact
+                              </button>
+                            )}
+                            {(l.status === 'NEW' || l.status === 'CONTACTED') && (
+                              <button type="button" className="btn-secondary text-xs py-1 px-2" onClick={() => updateLeadStatusMutation.mutate({ id: l.id, status: 'QUALIFIED' })}>
+                                Qualify
+                              </button>
+                            )}
+                            {l.status === 'QUALIFIED' && (
+                              <button type="button" className="btn-primary text-xs py-1 px-2" onClick={() => convertLeadMutation.mutate(l.id)}>
+                                Convert <ArrowRight className="w-3 h-3" />
+                              </button>
+                            )}
+                            {(l.status === 'NEW' || l.status === 'CONTACTED' || l.status === 'QUALIFIED') && (
+                              <>
+                                <button type="button" className="btn-secondary text-xs py-1 px-2" onClick={() => updateLeadStatusMutation.mutate({ id: l.id, status: 'DISQUALIFIED' })}>
+                                  Disqualify
+                                </button>
+                                <button type="button" className="btn-secondary text-xs py-1 px-2" onClick={() => updateLeadStatusMutation.mutate({ id: l.id, status: 'LOST' })}>
+                                  Lost
+                                </button>
+                              </>
+                            )}
+                          </div>
                         ) : (
                           <div className="flex items-center gap-1.5">
                             <span className="badge-success">Converted</span>
-                            <Link to={`/sales?tab=quotations&customerId=${l.convertedCustomerId}`} className="btn-secondary text-xs py-1 px-2">
+                            <Link to={`/sales?tab=quotations&customerId=${convertedCustomerId}`} className="btn-secondary text-xs py-1 px-2">
                               Quote <ArrowRight className="w-3 h-3" />
                             </Link>
                           </div>
                         )}
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                   {leads.length === 0 && <tr><td colSpan={7} className="text-center text-[var(--color-text-muted)] py-6">No leads recorded yet.</td></tr>}
                 </tbody>
               </table>

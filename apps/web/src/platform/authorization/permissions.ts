@@ -205,6 +205,7 @@ export const PLATFORM_ROLES = [
   'PLATFORM_SUPPORT',
   'PLATFORM_SUPPORT_ADMIN',
   'PLATFORM_FINANCE_ADMIN',
+  'PLATFORM_OPERATIONS_ADMIN',
   'PLATFORM_AUDITOR',
 ] as const;
 
@@ -276,6 +277,7 @@ export const ROLE_PERMISSION_MAP: Record<string, ModulePermission[]> = {
   PLATFORM_SUPPORT: PLATFORM_SUPPORT_PERMISSIONS,
   PLATFORM_SUPPORT_ADMIN: PLATFORM_SUPPORT_ADMIN_PERMISSIONS,
   PLATFORM_FINANCE_ADMIN: ['dashboard:view'],
+  PLATFORM_OPERATIONS_ADMIN: ['dashboard:view', 'platform:system:view'],
   PLATFORM_AUDITOR: ['dashboard:view'],
   COMPANY_OWNER: ALL_COMPANY_PERMISSIONS,
   COMPANY_SUPER_ADMIN: ALL_COMPANY_PERMISSIONS,
@@ -289,13 +291,21 @@ export const ROLE_PERMISSION_MAP: Record<string, ModulePermission[]> = {
     'quality:inspect', 'projects:manage', 'reporting:view',
   ],
   DEPARTMENT_MANAGER: ALL_COMPANY_PERMISSIONS,
+  BRANCH_MANAGER: ALL_COMPANY_PERMISSIONS.filter((p) => p !== 'organization:manage'),
 
-  // 3. Commercial & Estimation
+  // 3. Commercial, Estimation & Engineering
   EXECUTIVE: ['dashboard:view', 'crm:manage', 'sales:read', 'sales:write', 'reporting:view', 'glass3d:view', 'glass3d:export'],
+  SALES_DIRECTOR: ['dashboard:view', 'crm:manage', 'sales:read', 'sales:write', 'glass-engineering:manage', 'reporting:view', 'glass3d:view', 'glass3d:export'],
   SALES_MANAGER: ['dashboard:view', 'crm:manage', 'sales:read', 'sales:write', 'glass-engineering:manage', 'reporting:view', 'glass3d:view', 'glass3d:create', 'glass3d:edit', 'glass3d:export', 'site-survey:manage'],
   SALES_EXECUTIVE: ['dashboard:view', 'crm:manage', 'sales:read', 'sales:write', 'glass3d:view', 'glass3d:create', 'glass3d:edit', 'glass3d:export', 'site-survey:manage'],
+  CRM_EXECUTIVE: ['dashboard:view', 'crm:manage', 'sales:read'],
+  CUSTOMER_ACCOUNT_MANAGER: ['dashboard:view', 'crm:manage', 'sales:read', 'sales:write'],
   ESTIMATOR: ['dashboard:view', 'glass-engineering:manage', 'sales:read', 'glass3d:view', 'glass3d:create', 'glass3d:edit', 'glass3d:export', 'site-survey:manage'],
   ESTIMATION_ENGINEER: ['dashboard:view', 'glass-engineering:manage', 'sales:read', 'glass3d:view', 'glass3d:create', 'glass3d:edit', 'glass3d:export', 'site-survey:manage'],
+  DESIGN_ENGINEER: ['dashboard:view', 'glass-engineering:manage', 'glass3d:view', 'glass3d:create', 'glass3d:edit', 'glass3d:export'],
+  CAD_CAM_ENGINEER: ['dashboard:view', 'glass-engineering:manage', 'glass3d:view', 'glass3d:create', 'glass3d:edit', 'glass3d:export'],
+  PROJECT_ENGINEER: ['dashboard:view', 'projects:manage', 'glass-engineering:manage', 'site-survey:manage', 'glass3d:view'],
+  FACADE_ENGINEER: ['dashboard:view', 'projects:manage', 'glass-engineering:manage', 'site-survey:manage', 'glass3d:view', 'glass3d:create', 'glass3d:edit'],
 
   // 4. Procurement & Warehouse
   PROCUREMENT_MANAGER: ['dashboard:view', 'procurement:manage', 'inventory:read', 'reporting:view'],
@@ -303,8 +313,11 @@ export const ROLE_PERMISSION_MAP: Record<string, ModulePermission[]> = {
   STORE_MANAGER: ['dashboard:view', 'inventory:read', 'inventory:write'],
   WAREHOUSE_MANAGER: ['dashboard:view', 'inventory:read', 'inventory:write'],
   WAREHOUSE_OPERATOR: ['dashboard:view', 'inventory:read', 'inventory:write'],
+  INVENTORY_CONTROLLER: ['dashboard:view', 'inventory:read', 'inventory:write', 'reporting:view'],
 
   // 5. Production & Shop-Floor
+  PRODUCTION_DIRECTOR: ['dashboard:view', 'glass-engineering:manage', 'projects:manage', 'production:execute', 'inventory:read', 'quality:inspect', 'reporting:view'],
+  PRODUCTION_PLANNER: ['dashboard:view', 'glass-engineering:manage', 'production:execute', 'inventory:read', 'reporting:view'],
   PRODUCTION_MANAGER: [
     'dashboard:view',
     'glass-engineering:manage',
@@ -347,30 +360,46 @@ export const ROLE_PERMISSION_MAP: Record<string, ModulePermission[]> = {
   CUTTING_OPERATOR: ['dashboard:view', 'production:cutting'],
   GRINDING_OPERATOR: ['dashboard:view', 'production:grinding'],
   TEMPERING_OPERATOR: ['dashboard:view', 'production:tempering'],
+  LAMINATION_OPERATOR: ['dashboard:view', 'production:assembly'],
   IGU_ASSEMBLY_OPERATOR: ['dashboard:view', 'production:assembly'],
   ASSEMBLY_OPERATOR: ['dashboard:view', 'production:assembly'],
+  CNC_OPERATOR: ['dashboard:view', 'production:execute'],
 
   // 6. Quality & Inspection
   QC_INSPECTOR: ['dashboard:view', 'quality:inspect', 'glass3d:view', 'glass3d:export'],
   QC: ['dashboard:view', 'quality:inspect', 'glass3d:view', 'glass3d:export'],
   QUALITY_MANAGER: ['dashboard:view', 'quality:inspect', 'reporting:view', 'glass3d:view', 'glass3d:export'],
+  QUALITY_ENGINEER: ['dashboard:view', 'quality:inspect', 'reporting:view'],
 
-  // 7. Packing, Dispatch & Projects
+  // 7. Packing, Dispatch, Logistics & Projects
   PACKING_OPERATOR: ['dashboard:view', 'sales:read', 'inventory:read', 'inventory:write'],
   PACKING: ['dashboard:view', 'sales:read', 'inventory:read', 'inventory:write'],
   DISPATCH_OPERATOR: ['dashboard:view', 'inventory:read', 'inventory:write'],
   DISPATCH_MANAGER: ['dashboard:view', 'sales:read', 'sales:write', 'inventory:read', 'inventory:write', 'reporting:view'],
+  LOGISTICS_MANAGER: ['dashboard:view', 'sales:read', 'inventory:read', 'inventory:write', 'reporting:view'],
+  DRIVER: ['dashboard:view', 'inventory:read'],
   PROJECT_MANAGER: ['dashboard:view', 'projects:manage', 'site-survey:manage', 'reporting:view'],
   SITE_ENGINEER: ['dashboard:view', 'projects:manage', 'site-survey:manage'],
+  SITE_SUPERVISOR: ['dashboard:view', 'projects:manage', 'site-survey:manage'],
+  INSTALLATION_MANAGER: ['dashboard:view', 'projects:manage', 'site-survey:manage', 'reporting:view'],
+  INSTALLATION_TECHNICIAN: ['dashboard:view', 'projects:manage', 'site-survey:manage'],
 
   // 8. Finance, HR, Audit & Portals
+  CFO: ['dashboard:view', 'sales:read', 'finance:read', 'reporting:view'],
   ACCOUNTANT: ['dashboard:view', 'sales:read', 'finance:read', 'reporting:view'],
   FINANCE_MANAGER: ['dashboard:view', 'sales:read', 'finance:read', 'reporting:view'],
   FINANCE_VIEWER: ['dashboard:view', 'finance:read', 'reporting:view'],
+  AR_EXECUTIVE: ['dashboard:view', 'sales:read', 'finance:read'],
+  AP_EXECUTIVE: ['dashboard:view', 'finance:read'],
   HR_MANAGER: ['dashboard:view', 'organization:manage', 'reporting:view'],
+  HR_EXECUTIVE: ['dashboard:view', 'organization:manage'],
+  PAYROLL_EXECUTIVE: ['dashboard:view', 'finance:read'],
   AUDITOR: ['dashboard:view', 'sales:read', 'inventory:read', 'finance:read', 'reporting:view'],
   VIEWER: ['dashboard:view', 'reporting:view'],
+  DEALER: ['dashboard:view', 'sales:read', 'finance:read'],
   CUSTOMER: ['dashboard:view', 'sales:read', 'finance:read'],
+  ARCHITECT: ['dashboard:view', 'projects:manage', 'glass3d:view'],
+  CONTRACTOR: ['dashboard:view', 'projects:manage'],
   SUPPLIER: ['dashboard:view', 'procurement:manage'],
 };
 
@@ -449,7 +478,22 @@ export const ROLE_GRANULAR_PERMISSIONS: Record<string, GranularPermission[]> = {
   AUDITOR: ['finance.access', 'inventory.stock.view'],
   VIEWER: [],
   CUSTOMER: ['portal.customer.access'],
+  DEALER: ['portal.customer.access'],
+  ARCHITECT: ['projects.access'],
+  CONTRACTOR: ['projects.access'],
   SUPPLIER: ['portal.supplier.access'],
+  DRIVER: ['dispatch.access'],
+  LOGISTICS_MANAGER: ['dispatch.access', 'dispatch.delivery.confirm', 'inventory.stock.view'],
+  SITE_SUPERVISOR: ['projects.access'],
+  INSTALLATION_MANAGER: ['projects.access', 'projects.installation.complete'],
+  INSTALLATION_TECHNICIAN: ['projects.access'],
+  PRODUCTION_PLANNER: ['production.access', 'production.job.assign', 'inventory.stock.view'],
+  CFO: [
+    'finance.access', 'finance.invoice.approve', 'finance.payment.create', 'finance.payment.approve',
+    'finance.journal.create', 'finance.journal.post', 'accounting.period.close', 'reports.financial.export',
+    'procurement.purchase_order.approve',
+  ],
+  PLATFORM_OPERATIONS_ADMIN: ['platform.admin.access'],
 };
 
 /**

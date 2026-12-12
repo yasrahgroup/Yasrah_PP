@@ -2,6 +2,8 @@ package com.project.modules.glass3dstudio.domain.model;
 
 import com.project.modules.tenancy.api.TenantContext;
 import jakarta.persistence.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
@@ -40,6 +42,7 @@ public class Glass3dModelEntity {
     private String status = "DRAFT";
     @Column(name = "is_template")
     private Boolean isTemplate = false;
+    @JdbcTypeCode(SqlTypes.JSON)
     @Column(columnDefinition = "jsonb")
     private String metadata;
     @Column(name = "tags")

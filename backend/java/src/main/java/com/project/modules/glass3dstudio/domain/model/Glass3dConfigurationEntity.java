@@ -2,6 +2,8 @@ package com.project.modules.glass3dstudio.domain.model;
 
 import com.project.modules.tenancy.api.TenantContext;
 import jakarta.persistence.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
@@ -58,6 +60,7 @@ public class Glass3dConfigurationEntity {
     private String interlayerType;
     @Column(name = "spacer_thickness_mm", precision = 10, scale = 2)
     private BigDecimal spacerThicknessMm;
+    @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "custom_properties", columnDefinition = "jsonb")
     private String customProperties;
     @Column(name = "is_template")

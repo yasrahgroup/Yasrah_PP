@@ -21,20 +21,20 @@ public class BoqController {
     }
 
     @GetMapping
-    @PreAuthorize("@authz.allow(authentication, 'GLASS_ENGINEERING.MANAGE', 'SALES.READ')")
+    @PreAuthorize("@authz.allow(authentication, 'GLASS_ENGINEERING.MANAGE', 'ESTIMATION')")
     public List<BoqRecordResponse> list(@RequestParam(required = false) UUID projectId) {
         return boqService.listDtos(projectId);
     }
 
     @GetMapping("/{boqId}")
-    @PreAuthorize("@authz.allow(authentication, 'GLASS_ENGINEERING.MANAGE', 'SALES.READ')")
+    @PreAuthorize("@authz.allow(authentication, 'GLASS_ENGINEERING.MANAGE', 'ESTIMATION')")
     public BoqDetailResponse get(@PathVariable UUID boqId) {
         return boqService.getDto(boqId);
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("@authz.allow(authentication, 'GLASS_ENGINEERING.MANAGE', 'SALES.WRITE')")
+    @PreAuthorize("@authz.allow(authentication, 'GLASS_ENGINEERING.MANAGE', 'ESTIMATION')")
     public BoqDetailResponse create(@Valid @RequestBody BoqCreateRequest request) {
         return boqService.createDto(request);
     }

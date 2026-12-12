@@ -128,13 +128,13 @@ export function PermissionProvider({ children }: { children: ReactNode }) {
   );
 
   const checkModulePermission = useCallback(
-    (modulePermission: string): boolean => {
+    (modulePermission: string): boolean | null => {
       // Mirror backend behaviour: PLATFORM_SUPER_ADMIN bypasses permission checks
       if ((user?.role ?? '').toUpperCase() === 'PLATFORM_SUPER_ADMIN') {
         return true;
       }
       const codes = backendCodesForModulePermission(modulePermission as ModulePermission);
-      if (!codes) return false;  // fail-closed: no backend mapping = denied
+      if (!codes) return null; // No backend equivalent (e.g. dashboard:view, station-scoped ops) -> fall back to role map
       return codes.some((code) => hasPermission(code));
     },
     [hasPermission, user?.role]

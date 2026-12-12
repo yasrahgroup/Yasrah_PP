@@ -39,7 +39,7 @@ public class ProductionPlanningController {
 
     @PostMapping("/machines")
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("@authz.allow(authentication, 'ORGANIZATION.MANAGE', 'PRODUCTION.ORDER.CREATE')")
+    @PreAuthorize("@authz.allow(authentication, 'ORGANIZATION.MANAGE', 'PRODUCTION')")
     public MachineResponse createMachine(@Valid @RequestBody MachineCreateRequest req) {
         return schedulerService.createMachine(req);
     }
@@ -71,7 +71,7 @@ public class ProductionPlanningController {
 
     @PostMapping("/terminals")
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("@authz.allow(authentication, 'ORGANIZATION.MANAGE', 'PRODUCTION.EXECUTE')")
+    @PreAuthorize("@authz.allow(authentication, 'ORGANIZATION.MANAGE', 'PRODUCTION')")
     public TerminalResponse registerTerminal(@Valid @RequestBody TerminalCreateRequest req) {
         return schedulerService.registerTerminal(req);
     }

@@ -28,9 +28,52 @@ import type {
 } from '@yasrah/api-client';
 
 // Auth
+export interface AuthTokenResponse {
+  access_token: string | null;
+  token_type?: string | null;
+  expires_in?: number | null;
+  refresh_token?: string | null;
+  user?: UserResponse | null;
+  mfa_required?: boolean;
+  mfa_challenge_token?: string | null;
+}
+
+export interface MfaSetupResponse {
+  secret?: string;
+  otpauth_uri?: string;
+  qr_uri?: string;
+  manual_entry_key?: string;
+}
+
+export interface UserSessionItem {
+  id: string;
+  device_id?: string | null;
+  ip_address?: string | null;
+  user_agent?: string | null;
+  created_at: string;
+  expires_at: string;
+  current?: boolean;
+}
+
 export const authApi = {
   login: (username: string, password: string) =>
-    api.post<TokenResponse>('/api/v1/auth/login', { username, password }),
+    api.post<AuthTokenResponse>('/api/v1/auth/login', { username, password }),
+  mfaVerify: (mfa_challenge_token: string, code: string) =>
+    api.post<AuthTokenResponse>('/api/v1/auth/mfa/verify', { mfa_challenge_token, code }),
+  mfaSetup: () => api.post<MfaSetupResponse>('/api/v1/auth/mfa/setup'),
+  mfaConfirm: (code: string) =>
+    api.post<{ mfa_enabled: boolean; message?: string }>('/api/v1/auth/mfa/confirm', { code }),
+  changePassword: (current_password: string, new_password: string) =>
+    api.post<{ message: string }>('/api/v1/auth/change-password', { current_password, new_password }),
+  requestPasswordReset: (username_or_email: string) =>
+    api.post<{ message: string; reset_token?: string }>('/api/v1/auth/password-reset/request', {
+      username_or_email,
+      username: username_or_email,
+    }),
+  confirmPasswordReset: (token: string, new_password: string) =>
+    api.post<{ message: string }>('/api/v1/auth/password-reset/confirm', { token, new_password }),
+  listSessions: () => api.get<UserSessionItem[]>('/api/v1/auth/sessions'),
+  revokeSession: (id: string) => api.delete<{ message?: string }>(`/api/v1/auth/sessions/${id}`),
   me: () => api.get<UserResponse>('/api/v1/auth/me'),
   refresh: (refresh_token: string) =>
     api.post<TokenResponse>('/api/v1/auth/refresh', { refresh_token }),
@@ -438,13 +481,146 @@ export const languageApi = {
     api.post<TenantLanguageResponse>('/api/v1/tenants/language', { language }),
 };
 
+export interface FeatureRegistryItem {
+  feature_key: string;
+  name: string;
+  description: string;
+  parent_module: string;
+  parent_feature_key?: string | null;
+  category: string;
+  is_module: boolean;
+  default_available: boolean;
+  globally_enabled: boolean;
+  dependencies: string[];
+  api_permissions: string[];
+  ui_navigation: string[];
+  status: string;
+  metadata?: Record<string, unknown>;
+  sort_order: number;
+}
+
+export interface RegisterFeaturePayload {
+  feature_key: string;
+  name: string;
+  description?: string;
+  parent_module: string;
+  parent_feature_key?: string | null;
+  category: string;
+  is_module: boolean;
+  default_available: boolean;
+  dependencies: string[];
+  api_permissions: string[];
+  ui_navigation: string[];
+  status: string;
+  metadata?: Record<string, unknown>;
+  sort_order: number;
+}
+
+export interface CompanyHealthResponse {
+  company_id: string;
+  company_name: string;
+  status: string;
+  config_version: number;
+  active_users: number;
+  enabled_feature_count: number;
+  healthy: boolean;
+  checked_at: string;
+}
+
+export interface PlatformAdminUserItem {
+  id: string;
+  username: string;
+  full_name: string;
+  role?: string;
+  active: boolean;
+  created_at: string;
+}
+
+export interface PlatformAuditLogItem {
+  id: number;
+  user_id?: string;
+  username?: string;
+  actor_role?: string;
+  company_id?: string;
+  module_name?: string;
+  feature_key?: string;
+  previous_value?: string;
+  new_value?: string;
+  correlation_id?: string;
+  reason?: string;
+  action_source?: string;
+  outcome?: string;
+  event_type: string;
+  ip_address?: string;
+  details?: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface CrossCompanyGrantItem {
+  id: string;
+  admin_user_id?: string;
+  admin_username: string;
+  target_tenant_id: string;
+  reason: string;
+  granted_at: string;
+  expires_at: string;
+  revoked_at?: string | null;
+}
+
+export interface PlatformConfigItem {
+  config_key: string;
+  config_value: string | null;
+  value_type?: string;
+  category?: string;
+  description?: string | null;
+  is_secret?: boolean;
+  updated_by?: string | null;
+  updated_at?: string | null;
+}
+
+export interface PlatformSystemHealthResponse {
+  status: string;
+  checked_at: string;
+  uptime_seconds?: number;
+  version?: string;
+  database?: {
+    status: string;
+    latency_ms?: number;
+    active_connections?: number;
+    idle_connections?: number;
+    max_connections?: number;
+    threads_awaiting?: number;
+  };
+  redis?: {
+    status: string;
+    latency_ms?: number;
+    connected?: boolean;
+    error?: string;
+  };
+  jvm?: {
+    heap_used_mb?: number;
+    heap_max_mb?: number;
+    heap_usage_pct?: number;
+    active_threads?: number;
+    available_processors?: number;
+    java_version?: string;
+  };
+  outbox?: {
+    pending_count?: number;
+    failed_count?: number;
+    dlq_count?: number;
+  };
+}
+
 export const platformApi = {
   getDashboard: () => api.get<PlatformDashboard>('/api/v1/platform/dashboard'),
   listCompanies: () => api.get<CompanySummary[]>('/api/v1/platform/companies'),
+  getCompany: (companyId: string) => api.get<CompanySummary>(`/api/v1/platform/companies/${companyId}`),
   createCompany: (data: {
     slug: string;
     name: string;
     subscription_tier?: string;
+    plan_code?: string;
     is_demo?: boolean;
     contact_email?: string;
     custom_domain?: string;
@@ -461,16 +637,11 @@ export const platformApi = {
       deployment_url: deploymentUrl,
     }),
   getCompanyHealth: (companyId: string) =>
-    api.get<{
-      company_id: string;
-      company_name: string;
-      status: string;
-      config_version: number;
-      active_users: number;
-      enabled_feature_count: number;
-      healthy: boolean;
-      checked_at: string;
-    }>(`/api/v1/platform/companies/${companyId}/health`),
+    api.get<CompanyHealthResponse>(`/api/v1/platform/companies/${companyId}/health`),
+  listFeatureRegistry: () =>
+    api.get<FeatureRegistryItem[]>('/api/v1/platform/features/registry'),
+  registerFeature: (data: RegisterFeaturePayload) =>
+    api.post<FeatureRegistryItem>('/api/v1/platform/features/registry', data),
   getCompanyFeatures: (companyId: string) =>
     api.get<EffectiveFeatureSetResponse>(`/api/v1/platform/companies/${companyId}/features`),
   updateCompanyFeatures: (
@@ -488,37 +659,32 @@ export const platformApi = {
   toggleGlobalFeature: (featureKey: string, enabled: boolean, reason?: string) =>
     api.put<Record<string, boolean>>(`/api/v1/platform/features/${encodeURIComponent(featureKey)}`, { enabled, reason }),
   listPlatformAdmins: () =>
-    api.get<Array<{ id: string; username: string; full_name: string; active: boolean; created_at: string }>>('/api/v1/platform/admins'),
-  createPlatformAdmin: (data: { username: string; full_name: string; password: string }) =>
-    api.post('/api/v1/platform/admins', data),
-  listAuditLogs: (limit = 50) =>
-    api.get<
-      Array<{
-        id: number;
-        user_id?: string;
-        username?: string;
-        actor_role?: string;
-        company_id?: string;
-        module_name?: string;
-        feature_key?: string;
-        previous_value?: string;
-        new_value?: string;
-        correlation_id?: string;
-        reason?: string;
-        action_source?: string;
-        outcome?: string;
-        event_type: string;
-        ip_address?: string;
-        details?: Record<string, unknown>;
-        created_at: string;
-      }>
-    >('/api/v1/platform/audit-logs', { params: { limit } }),
+    api.get<PlatformAdminUserItem[]>('/api/v1/platform/admins'),
+  createPlatformAdmin: (data: { username: string; full_name: string; password: string; role?: string }) =>
+    api.post<PlatformAdminUserItem>('/api/v1/platform/admins', data),
+  setPlatformAdminActive: (userId: string, active: boolean) =>
+    api.patch<PlatformAdminUserItem>(`/api/v1/platform/admins/${userId}/status`, { active }),
+  listAuditLogs: (params?: { companyId?: string; eventType?: string; outcome?: string; limit?: number } | number) => {
+    const query = typeof params === 'number' ? { limit: params } : (params ?? { limit: 50 });
+    return api.get<PlatformAuditLogItem[]>('/api/v1/platform/audit-logs', { params: query });
+  },
+  exportAuditLogsCsv: (params?: { companyId?: string; eventType?: string; outcome?: string; limit?: number }) =>
+    api.get<string>('/api/v1/platform/audit-logs/export', {
+      params,
+      responseType: 'text',
+    }),
   listCrossCompanyGrants: () =>
-    api.get<Array<{ id: string; admin_username: string; target_tenant_id: string; reason: string; granted_at: string; expires_at: string; revoked_at?: string | null }>>('/api/v1/platform/cross-company-access'),
+    api.get<CrossCompanyGrantItem[]>('/api/v1/platform/cross-company-access'),
   grantCrossCompanyAccess: (data: { target_tenant_id: string; reason: string; duration_minutes?: number }) =>
-    api.post('/api/v1/platform/cross-company-access', data),
+    api.post<CrossCompanyGrantItem>('/api/v1/platform/cross-company-access', data),
   revokeCrossCompanyGrant: (grantId: string) =>
-    api.delete(`/api/v1/platform/cross-company-access/${grantId}`),
+    api.delete<void>(`/api/v1/platform/cross-company-access/${grantId}`),
+  inspectTenantDiagnostic: (tenantId: string, endpoint: string) =>
+    api.get<unknown>(endpoint, { headers: { 'X-Tenant-Id': tenantId } }),
+  getPlatformConfig: () => api.get<PlatformConfigItem[]>('/api/v1/platform/config'),
+  updatePlatformConfig: (configKey: string, data: { config_value: string; description?: string }) =>
+    api.put<PlatformConfigItem>(`/api/v1/platform/config/${encodeURIComponent(configKey)}`, data),
+  getSystemHealth: () => api.get<PlatformSystemHealthResponse>('/api/v1/platform/system-health'),
   listGlobalUsers: (params: {
     search?: string;
     companyId?: string;
@@ -754,6 +920,14 @@ export const estimationApi = {
   list: () => api.get<any[]>('/api/v1/estimations'),
   get: (id: string) => api.get<any>(`/api/v1/estimations/${id}`),
   create: (data: any) => api.post<any>('/api/v1/estimations', data),
+  createFromConfiguration: (
+    configurationId: string,
+    data?: { customerId?: string; projectId?: string; currencyCode?: string; quantity?: number }
+  ) => api.post<any>(`/api/v1/estimations/from-configuration/${configurationId}`, data ?? {}),
+  createFrom3dConfiguration: (
+    config3dId: string,
+    data?: { customerId?: string; projectId?: string; currencyCode?: string; quantity?: number }
+  ) => api.post<any>(`/api/v1/estimations/from-3d-configuration/${config3dId}`, data ?? {}),
   approve: (id: string) => api.post<any>(`/api/v1/estimations/${id}/approve`),
   convertToQuotation: (id: string) => api.post<any>(`/api/v1/estimations/${id}/convert-to-quotation`),
 };
@@ -828,12 +1002,151 @@ export const qcExtApi = {
   getSummary: () => api.get<any>('/api/v1/qc/extensions/summary'),
 };
 
-// 7.1 Subscription Persistence
+// 7.1 Subscription Persistence & Lifecycle
+export interface SubscriptionPlanView {
+  id: string;
+  plan_code: string;
+  name: string;
+  description?: string | null;
+  billing_cycle: string;
+  currency: string;
+  price: number;
+  trial_eligible: boolean;
+  trial_days: number;
+  status: string;
+  version: number;
+}
+
+export interface TenantSubscriptionStatus {
+  tenant_id: string;
+  plan_code: string;
+  status: string;
+  max_users: number;
+  valid_until?: string | null;
+  billing_cycle?: string | null;
+  monthly_price: number;
+  currency?: string | null;
+  auto_renew: boolean;
+  notes?: string | null;
+  updated_at?: string | null;
+}
+
+export interface QuotaUsageItem {
+  quota_code: string;
+  limit?: number | null;
+  used: number;
+  remaining?: number | null;
+  unlimited: boolean;
+  configured: boolean;
+}
+
+export interface SubscriptionEntitlementSnapshot {
+  tenant_id: string;
+  plan_code: string;
+  plan_name?: string;
+  subscription_status: string;
+  trial_end?: string | null;
+  billing_period_end?: string | null;
+  entitled_features: string[];
+  quotas: QuotaUsageItem[];
+}
+
+export interface SubscriptionUsageSummary {
+  tenant_id: string;
+  plan_code: string;
+  quotas: QuotaUsageItem[];
+}
+
+export interface SubscriptionHistoryItem {
+  id: string;
+  tenant_id: string;
+  plan_id?: string | null;
+  from_status?: string | null;
+  to_status: string;
+  from_plan_code?: string | null;
+  to_plan_code?: string | null;
+  changed_by?: string | null;
+  changed_by_username?: string | null;
+  reason?: string | null;
+  created_at: string;
+}
+
+export type SubscriptionLifecycleAction =
+  | 'PROVISION'
+  | 'CHANGE_PLAN'
+  | 'RENEW'
+  | 'SUSPEND'
+  | 'REACTIVATE'
+  | 'MARK_PAST_DUE'
+  | 'EXPIRE'
+  | 'CANCEL';
+
+export interface ProrationPreview {
+  tenant_id: string;
+  current_plan_code: string;
+  target_plan_code: string;
+  currency: string;
+  current_plan_price: number;
+  target_plan_price: number;
+  total_period_days: number;
+  remaining_days: number;
+  unused_credit: number;
+  prorated_charge: number;
+  net_amount_due: number;
+}
+
+export interface BillingHistoryEntry {
+  id: string;
+  tenant_id: string;
+  event_type: string;
+  plan_code?: string | null;
+  status: string;
+  amount: number;
+  currency: string;
+  billing_cycle: string;
+  reason?: string | null;
+  recorded_at: string;
+}
+
 export const subscriptionsApi = {
-  getCurrent: () => api.get<any>('/api/v1/subscriptions/current'),
-  listAll: () => api.get<any[]>('/api/v1/subscriptions'),
-  getForTenant: (tenantId: string) => api.get<any>(`/api/v1/subscriptions/${tenantId}`),
-  upsertForTenant: (tenantId: string, data: any) => api.put<any>(`/api/v1/subscriptions/${tenantId}`, data),
+  getCurrent: () => api.get<TenantSubscriptionStatus>('/api/v1/subscriptions/current'),
+  getEntitlements: () => api.get<SubscriptionEntitlementSnapshot>('/api/v1/subscriptions/entitlements'),
+  getUsage: () => api.get<SubscriptionUsageSummary>('/api/v1/subscriptions/usage'),
+  getHistory: () => api.get<SubscriptionHistoryItem[]>('/api/v1/subscriptions/history'),
+  getBillingHistory: () => api.get<BillingHistoryEntry[]>('/api/v1/subscriptions/billing-history'),
+  previewProration: (planCode: string) =>
+    api.get<ProrationPreview>('/api/v1/subscriptions/proration', { params: { planCode } }),
+  listPlans: () => api.get<SubscriptionPlanView[]>('/api/v1/subscriptions/plans'),
+  listAll: () => api.get<TenantSubscriptionStatus[]>('/api/v1/subscriptions'),
+  getForTenant: (tenantId: string) => api.get<TenantSubscriptionStatus>(`/api/v1/subscriptions/${tenantId}`),
+  getEntitlementsForTenant: (tenantId: string) =>
+    api.get<SubscriptionEntitlementSnapshot>(`/api/v1/subscriptions/${tenantId}/entitlements`),
+  getUsageForTenant: (tenantId: string) =>
+    api.get<SubscriptionUsageSummary>(`/api/v1/subscriptions/${tenantId}/usage`),
+  getHistoryForTenant: (tenantId: string) =>
+    api.get<SubscriptionHistoryItem[]>(`/api/v1/subscriptions/${tenantId}/history`),
+  getBillingHistoryForTenant: (tenantId: string) =>
+    api.get<BillingHistoryEntry[]>(`/api/v1/subscriptions/${tenantId}/billing-history`),
+  previewProrationForTenant: (tenantId: string, planCode: string) =>
+    api.get<ProrationPreview>(`/api/v1/subscriptions/${tenantId}/proration`, { params: { planCode } }),
+  upsertForTenant: (
+    tenantId: string,
+    data: {
+      plan_code?: string;
+      status?: string;
+      max_users?: number;
+      valid_until?: string;
+      billing_cycle?: string;
+      monthly_price?: number;
+      currency?: string;
+      auto_renew?: boolean;
+      notes?: string;
+    }
+  ) => api.put<TenantSubscriptionStatus>(`/api/v1/subscriptions/${tenantId}`, data),
+  lifecycle: (
+    tenantId: string,
+    data: { action: SubscriptionLifecycleAction; plan_code?: string; reason?: string }
+  ) => api.post<Record<string, unknown>>(`/api/v1/subscriptions/${tenantId}/lifecycle`, data),
 };
 
 // 7.12 Packing & Dispatch Notes

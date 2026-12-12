@@ -2,6 +2,7 @@ package com.project.modules.crm.web.controller;
 
 import com.project.modules.crm.application.dto.CrmDtos.*;
 import com.project.modules.crm.application.service.CrmService;
+import com.project.modules.crm.domain.model.CrmSupportTicketEntity;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -75,6 +76,45 @@ public class CrmController {
     @PreAuthorize("@authz.allow(authentication, 'CRM.CUSTOMER.CREATE', 'CRM.LEAD_MANAGEMENT')")
     public CustomerProfileResponse convertLead(@PathVariable UUID leadId) {
         return crmService.convertLeadToCustomer(leadId);
+    }
+
+    @GetMapping("/leads/{leadId}/score")
+    @PreAuthorize("@authz.allow(authentication, 'CRM.CUSTOMER.VIEW', 'CRM')")
+    public java.util.Map<String, Object> scoreLead(@PathVariable UUID leadId) {
+        return crmService.scoreLead(leadId);
+    }
+
+    public record SupportTicketRequest(UUID customerId, String subject, String description, String priority) {}
+    public record TicketResolveRequest(String resolutionNotes) {}
+    public record WhatsAppSendRequest(UUID customerId, String phone, String message) {}
+
+    @GetMapping("/tickets")
+    @PreAuthorize("@authz.allow(authentication, 'CRM.CUSTOMER.VIEW', 'CRM')")
+    public List<CrmSupportTicketEntity> listTickets() {
+        return crmService.listSupportTickets();
+    }
+
+    @PostMapping("/tickets")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("@authz.allow(authentication, 'CRM.CUSTOMER.CREATE', 'CRM')")
+    public CrmSupportTicketEntity createTicket(@RequestBody SupportTicketRequest req) {
+        return crmService.createSupportTicket(req.customerId(), req.subject(), req.description(), req.priority());
+    }
+
+    @PostMapping("/tickets/{ticketId}/resolve")
+    @PreAuthorize("@authz.allow(authentication, 'CRM.CUSTOMER.UPDATE', 'CRM')")
+    public CrmSupportTicketEntity resolveTicket(
+            @PathVariable UUID ticketId,
+            @RequestBody(required = false) TicketResolveRequest req
+    ) {
+        return crmService.resolveSupportTicket(ticketId, req != null ? req.resolutionNotes() : null);
+    }
+
+    @PostMapping("/communications/whatsapp")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("@authz.allow(authentication, 'CRM.CUSTOMER.UPDATE', 'CRM')")
+    public CommunicationResponse sendWhatsApp(@RequestBody WhatsAppSendRequest req) {
+        return crmService.sendWhatsAppMessage(req.customerId(), req.phone(), req.message());
     }
 
     @GetMapping("/opportunities")

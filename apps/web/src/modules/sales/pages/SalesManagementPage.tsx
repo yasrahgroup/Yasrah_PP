@@ -287,9 +287,9 @@ export function SalesManagementPage() {
                   <tbody>
                     {quotations.map((q: any) => (
                       <tr key={q.id}>
-                        <td className="font-mono text-xs">{q.quotationNo}</td>
-                        <td>v{q.revisionNo}</td>
-                        <td className="font-semibold">{Number(q.totalAmount || 0).toLocaleString()} {q.currencyCode}</td>
+                        <td className="font-mono text-xs">{q.quotationNo ?? q.quotation_no}</td>
+                        <td>v{q.revisionNo ?? q.revision_no ?? 1}</td>
+                        <td className="font-semibold">{Number(q.totalAmount ?? q.total_amount ?? 0).toLocaleString()} {q.currencyCode ?? q.currency_code}</td>
                         <td><span className="badge-info">{q.status}</span></td>
                         <td className="flex flex-wrap items-center gap-1.5">
                           {q.status === 'DRAFT' && (
@@ -301,7 +301,7 @@ export function SalesManagementPage() {
                             <PermissionGate
                               permissions="sales.order.approve"
                               sodOperation="QUOTATION_APPROVAL"
-                              initiatorUserId={q.createdBy}
+                              initiatorUserId={q.createdBy ?? q.created_by}
                               fallback={
                                 <span className="inline-flex items-center gap-1 text-xs text-amber-700">
                                   <ShieldAlert className="w-3.5 h-3.5" /> Checker required

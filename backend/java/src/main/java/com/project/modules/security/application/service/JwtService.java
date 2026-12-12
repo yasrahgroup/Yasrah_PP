@@ -44,6 +44,7 @@ public class JwtService {
         Instant now = Instant.now();
         Instant exp = now.plus(properties.getAccessTokenMinutes(), ChronoUnit.MINUTES);
         return Jwts.builder()
+                .id(UUID.randomUUID().toString())
                 .subject(userId.toString())
                 .claim("role", role)
                 .claim("username", username)

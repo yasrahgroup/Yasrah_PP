@@ -33,6 +33,10 @@ services:
     container_name: yasrah-web-prod
     ports:
       - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - ${TLS_CERTS_DIR:-./infrastructure/certs}:/etc/ssl/certs/yasrah-glass.com:ro
     depends_on:
       backend:
         condition: service_healthy

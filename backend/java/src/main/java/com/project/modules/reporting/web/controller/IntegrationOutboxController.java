@@ -24,39 +24,39 @@ public class IntegrationOutboxController {
     }
 
     @GetMapping
-    @PreAuthorize("@authz.allow(authentication, 'REPORTING.VIEW', 'PLATFORM.SECURITY.MANAGE')")
+    @PreAuthorize("@authz.allow(authentication, 'REPORTING.VIEW', 'REPORTS')")
     public List<OutboxEventResponse> list() {
         return service.listDtos();
     }
 
     @GetMapping("/dead-letters")
-    @PreAuthorize("@authz.allow(authentication, 'REPORTING.VIEW', 'PLATFORM.SECURITY.MANAGE')")
+    @PreAuthorize("@authz.allow(authentication, 'REPORTING.VIEW', 'REPORTS')")
     public List<OutboxEventResponse> listDeadLetters() {
         return service.listDeadLetters();
     }
 
     @GetMapping("/summary")
-    @PreAuthorize("@authz.allow(authentication, 'REPORTING.VIEW', 'PLATFORM.SECURITY.MANAGE')")
+    @PreAuthorize("@authz.allow(authentication, 'REPORTING.VIEW', 'REPORTS')")
     public Map<String, Long> summary() {
         return service.statusSummary();
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("@authz.hasPermission(authentication, 'PLATFORM.SECURITY.MANAGE')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'REPORTS')")
     public OutboxEventResponse publish(@Valid @RequestBody OutboxPublishRequest request) {
         return service.toResponse(service.publish(request));
     }
 
     @PostMapping("/{eventId}/replay")
-    @PreAuthorize("@authz.hasPermission(authentication, 'PLATFORM.SECURITY.MANAGE')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'REPORTS')")
     public OutboxEventResponse replay(@PathVariable UUID eventId, Authentication authentication) {
         String actor = authentication != null ? authentication.getName() : "system";
         return service.toResponse(service.replayDeadLetter(eventId, actor));
     }
 
     @PatchMapping("/{eventId}/status")
-    @PreAuthorize("@authz.hasPermission(authentication, 'PLATFORM.SECURITY.MANAGE')")
+    @PreAuthorize("@authz.hasPermission(authentication, 'REPORTS')")
     public OutboxEventResponse updateStatus(
             @PathVariable UUID eventId,
             @Valid @RequestBody OutboxStatusRequest request

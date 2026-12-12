@@ -45,6 +45,7 @@ import { useAuth } from '../../../platform/authentication/auth-context';
 import { useFeatures } from '../../../platform/features/FeatureContext';
 import { canAccessPath } from '../../../platform/authorization/path-permissions';
 import { usePermissions } from '../../../platform/authorization/PermissionContext';
+import { getRoleDashboardConfig } from '../roleDashboardRegistry';
 import {
   BarChart,
   Bar,
@@ -558,6 +559,7 @@ export function DashboardPage() {
   }
 
   if (!canReadSummary) {
+    const roleConfig = getRoleDashboardConfig(user?.role);
     return (
       <div className="space-y-6 pb-12 max-w-5xl mx-auto">
         {/* Dedicated Role Workspace Header */}
@@ -570,10 +572,15 @@ export function DashboardPage() {
                 </span>
                 <span className="text-xs text-slate-300 font-medium">Logged in as {user?.full_name || user?.username}</span>
               </div>
-              <h1 className="text-2xl font-bold mt-1 text-white">Manufacturing Role Workspace</h1>
-              <p className="text-xs text-slate-300 mt-1">
-                Displaying only authorized modules and terminals configured for your assigned role.
-              </p>
+              <h1 className="text-2xl font-bold mt-1 text-white">{roleConfig.workspaceTitle}</h1>
+              <p className="text-xs text-slate-300 mt-1">{roleConfig.subtitle}</p>
+              <div className="flex flex-wrap items-center gap-1.5 mt-3">
+                {roleConfig.workflowSteps.map((step, idx) => (
+                  <span key={step} className="inline-flex items-center gap-1 text-[11px] bg-slate-800 text-slate-200 px-2 py-0.5 rounded-md border border-slate-700">
+                    <span className="text-blue-400 font-semibold">{idx + 1}.</span> {step}
+                  </span>
+                ))}
+              </div>
             </div>
             {moduleCards.length > 0 && (
               <Button
@@ -591,11 +598,11 @@ export function DashboardPage() {
 
         {/* Authorized Modules Grid */}
         <div className="space-y-3">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
             <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
               Authorized Modules & Work Stations ({moduleCards.length})
             </span>
-            <span className="text-xs text-slate-400">Role-Based Access Control Enforced</span>
+            <span className="text-xs text-slate-400">{roleConfig.restrictionNote}</span>
           </div>
 
           {moduleCards.length === 0 ? (

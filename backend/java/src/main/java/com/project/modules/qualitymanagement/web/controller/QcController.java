@@ -23,6 +23,12 @@ public class QcController {
         this.qcService = qcService;
     }
 
+    @GetMapping("/inspections")
+    @PreAuthorize("@authz.hasPermission(authentication, 'QUALITY.INSPECT')")
+    public List<QcInspectionResponse> listAllInspections() {
+        return qcService.listAllInspections();
+    }
+
     @PostMapping("/inspections")
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("@authz.hasPermission(authentication, 'QUALITY.INSPECTION.CREATE')")

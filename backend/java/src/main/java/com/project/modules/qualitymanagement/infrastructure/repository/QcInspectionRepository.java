@@ -8,4 +8,5 @@ import java.util.UUID;
 
 public interface QcInspectionRepository extends JpaRepository<QcInspectionEntity, UUID> {
     List<QcInspectionEntity> findByRoutingStepIdOrderByInspectedAtAsc(UUID routingStepId);
+    List<QcInspectionEntity> findAllByOrderByInspectedAtDesc();
 }

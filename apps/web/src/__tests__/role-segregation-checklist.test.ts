@@ -14,8 +14,12 @@ import {
 } from '../platform/navigation/navigation';
 import { createMockApiHandler } from '../../vite.mock-api';
 
+const ALL_FEATURES_ENABLED = new Proxy({ __enabled: true } as Record<string, boolean>, {
+  get: () => true,
+});
+
 function collectNavIds(role: string, features?: Record<string, boolean>): string[] {
-  const cats = filterNavigationCategories(NAVIGATION_CATEGORIES, '', role, features ?? {});
+  const cats = filterNavigationCategories(NAVIGATION_CATEGORIES, '', role, features ?? ALL_FEATURES_ENABLED);
   const ids: string[] = [];
   for (const cat of cats) {
     if (cat.items) ids.push(...cat.items.map((i) => i.id));

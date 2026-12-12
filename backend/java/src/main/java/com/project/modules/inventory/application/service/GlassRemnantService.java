@@ -2,6 +2,7 @@ package com.project.modules.inventory.application.service;
 
 import com.project.modules.inventory.api.GlassRemnantPort;
 import com.project.modules.inventory.application.dto.GlassRemnantDtos.*;
+import com.project.modules.inventory.application.dto.RawMaterialDtos.RawMaterialMovementCreate;
 import com.project.modules.inventory.domain.model.*;
 import com.project.modules.inventory.infrastructure.repository.GlassRemnantEventRepository;
 import com.project.modules.inventory.infrastructure.repository.GlassRemnantRepository;
@@ -11,6 +12,8 @@ import com.project.modules.platformsettings.domain.exception.BusinessRuleExcepti
 import com.project.modules.platformsettings.domain.exception.ResourceNotFoundException;
 import com.project.modules.reporting.api.SyncChangePublisher;
 import com.project.modules.tenancy.api.TenantContext;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
@@ -29,6 +32,7 @@ public class GlassRemnantService implements GlassRemnantPort {
     private final WarehouseRackRepository rackRepository;
     private final RawMaterialMovementRepository movementRepository;
     private final SyncChangePublisher syncChangePublisher;
+    private final RawMaterialService rawMaterialService;
 
     public GlassRemnantService(
             GlassRemnantRepository remnantRepository,
@@ -37,16 +41,71 @@ public class GlassRemnantService implements GlassRemnantPort {
             RawMaterialMovementRepository movementRepository,
             SyncChangePublisher syncChangePublisher
     ) {
+        this(remnantRepository, eventRepository, rackRepository, movementRepository, syncChangePublisher,
+                (RawMaterialService) null);
+    }
+
+    @Autowired
+    public GlassRemnantService(
+            GlassRemnantRepository remnantRepository,
+            GlassRemnantEventRepository eventRepository,
+            WarehouseRackRepository rackRepository,
+            RawMaterialMovementRepository movementRepository,
+            SyncChangePublisher syncChangePublisher,
+            ObjectProvider<RawMaterialService> rawMaterialServiceProvider
+    ) {
+        this(remnantRepository, eventRepository, rackRepository, movementRepository, syncChangePublisher,
+                rawMaterialServiceProvider != null ? rawMaterialServiceProvider.getIfAvailable() : null);
+    }
+
+    public GlassRemnantService(
+            GlassRemnantRepository remnantRepository,
+            GlassRemnantEventRepository eventRepository,
+            WarehouseRackRepository rackRepository,
+            RawMaterialMovementRepository movementRepository,
+            SyncChangePublisher syncChangePublisher,
+            RawMaterialService rawMaterialService
+    ) {
         this.remnantRepository = remnantRepository;
         this.eventRepository = eventRepository;
         this.rackRepository = rackRepository;
         this.movementRepository = movementRepository;
         this.syncChangePublisher = syncChangePublisher;
+        this.rawMaterialService = rawMaterialService;
     }
 
     // ---- GlassRemnantPort adapter (used by cutting optimization) ----
     // Maps the port contract onto this service's lifecycle. expectedVersion is
     // not enforced: the remnant entity carries no optimistic-locking column.
+
+    @Override
+    @Transactional
+    public void deductRawMaterialForCuttingRun(
+            UUID materialId, UUID runId, String runName, BigDecimal sheetsUsed, UUID actorId
+    ) {
+        if (rawMaterialService == null || materialId == null || sheetsUsed == null || sheetsUsed.signum() <= 0) {
+            return;
+        }
+        var stockEntries = rawMaterialService.getMaterialStock(materialId, null);
+        if (stockEntries.isEmpty()) {
+            return;
+        }
+        String location = stockEntries.get(0).location();
+        rawMaterialService.createMovement(new RawMaterialMovementCreate(
+                materialId,
+                stockEntries.get(0).id(),
+                "ISSUE",
+                sheetsUsed,
+                null,
+                "CUTTING_RUN",
+                runId,
+                runName,
+                location,
+                "CUTTING_FLOOR",
+                stockEntries.get(0).batchNo(),
+                "Auto-issued for cutting optimization run " + runName
+        ), actorId);
+    }
 
     @Override
     @Transactional(readOnly = true)
@@ -180,7 +239,7 @@ public class GlassRemnantService implements GlassRemnantPort {
             recordLedgerMovement(saved, MovementType.RETURN, "Remnant stock registration " + saved.getRemnantCode());
         }
 
-        syncChangePublisher.publishUpsert("glass_remnant", saved.getId().toString(), 1L);
+        syncChangePublisher.publishUpsert("glass_remnant", saved.getId().toString(), 1);
         return toResponse(saved);
     }
 
