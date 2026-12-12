@@ -430,7 +430,11 @@ public class SubscriptionLifecycleService {
                 if (plan != null) applyBillingPeriod(sub, plan, now);
                 sub.setCancelledAt(null);
             }
-            case "CANCELLED" -> sub.setCancelledAt(now);
+            case "CANCELLED" -> {
+                sub.setCancelledAt(now);
+                // Data preservation: Disable all features but keep the records for audit/legal compliance
+                disableAllTenantFeatures(sub.getTenantId());
+            }
             case "EXPIRED" -> { /* terminal until manually reactivated */ }
             default -> { }
         }
@@ -521,6 +525,15 @@ public class SubscriptionLifecycleService {
             case "QUARTERLY" -> from.atZone(java.time.ZoneOffset.UTC).plusMonths(3).toInstant();
             default -> from.atZone(java.time.ZoneOffset.UTC).plusMonths(1).toInstant();
         };
+    }
+
+    private void disableAllTenantFeatures(UUID tenantId) {
+        tenantFeatureRepository.findByTenantId(tenantId).forEach(f -> {
+            f.setEnabled(false);
+            f.setAvailabilityStatus("CANCELLED");
+            f.setEffectiveUntil(Instant.now());
+            tenantFeatureRepository.save(f);
+        });
     }
 
     private int maxUsersForPlan(SubscriptionPlanEntity plan) {

@@ -26,6 +26,15 @@ public class TenantFeatureRepository {
     }
 
     @Transactional(readOnly = true)
+    public List<TenantFeatureEntity> findByTenantId(UUID tenantId) {
+        return entityManager.createQuery(
+                        "select tf from TenantFeatureEntity tf where tf.tenantId = :tenantId",
+                        TenantFeatureEntity.class)
+                .setParameter("tenantId", tenantId)
+                .getResultList();
+    }
+
+    @Transactional(readOnly = true)
     public Optional<TenantFeatureEntity> findByTenantIdAndFeatureKey(UUID tenantId, String featureKey) {
         return Optional.ofNullable(entityManager.createQuery(
                         "select tf from TenantFeatureEntity tf where tf.tenantId = :tenantId and tf.featureKey = :featureKey",
