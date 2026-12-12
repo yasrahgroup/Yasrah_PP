@@ -357,7 +357,7 @@ export function ProjectsPage() {
     onError: (err) => toast.error('Error', getApiErrorMessage(err, 'Failed to delete record')),
   });
 
-  const handleSnagAction = (snag: any, action: string) => {
+  const handleSnagAction = (snag: { id: string }, action: string) => {
     if (action === 'RESOLVED') {
       const notes = window.prompt('Resolution notes (what was done to fix the snag):');
       if (notes === null) return;
@@ -367,7 +367,7 @@ export function ProjectsPage() {
     snagTransitionMutation.mutate({ snagId: snag.id, action });
   };
 
-  const handleSnagSignoff = (snag: any) => {
+  const handleSnagSignoff = (snag: { id: string }) => {
     const name = window.prompt('Customer representative name for sign-off:');
     if (!name) return;
     snagSignoffMutation.mutate({ snagId: snag.id, signoffBy: name });
@@ -511,7 +511,7 @@ export function ProjectsPage() {
                   </div>
 
                   <div className="space-y-2">
-                    {tasks.map((t: any) => (
+                    {tasks.map((t: { id: string; title?: string; zoneOrFloor?: string; progressPct?: number; plannedDate?: string; status: string }) => (
                       <div key={t.id} className="flex items-center justify-between p-3 border border-slate-200 rounded-lg">
                         <div>
                           <div className="font-medium text-slate-900">{t.title}</div>
@@ -585,7 +585,7 @@ export function ProjectsPage() {
                   </div>
 
                   <div className="space-y-2">
-                    {snags.map((s: any) => {
+                    {snags.map((s: { id: string; snagNo?: string; title?: string; location?: string; severity?: string; assignedTo?: string; dueDate?: string; reopenedCount: number; status: string; customerSignoffAt?: string; resolutionNotes?: string; customerSignoffBy?: string }) => {
                       const isExpanded = expandedSnagId === s.id;
                       const photos = isExpanded ? snagDetail?.photos || [] : [];
                       return (
@@ -648,7 +648,7 @@ export function ProjectsPage() {
                                 </div>
                               )}
                               <div className="space-y-1">
-                                {photos.map((p: any) => (
+                                {photos.map((p: { id: string; photoType: string; photoUrl?: string; caption?: string }) => (
                                   <div key={p.id} className="flex items-center gap-2 text-xs text-slate-700">
                                     <StatusBadge status={p.photoType} size="sm" />
                                     <a href={p.photoUrl} target="_blank" rel="noreferrer" className="text-blue-600 hover:underline truncate max-w-md">
@@ -730,7 +730,7 @@ export function ProjectsPage() {
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {teams.map((tm: any) => {
+                    {teams.map((tm: { id: string; name?: string; teamCode?: string; supervisorName?: string; memberCount?: number }) => {
                       const isExpanded = expandedTeamId === tm.id;
                       return (
                         <div key={tm.id} className="border border-slate-200 rounded-lg">
@@ -745,7 +745,7 @@ export function ProjectsPage() {
                           </button>
                           {isExpanded && (
                             <div className="border-t border-slate-200 p-3 space-y-2 bg-slate-50 rounded-b-lg">
-                              {teamMembers.map((m: any) => (
+                              {teamMembers.map((m: { id: string; fullName?: string; role?: string; phone?: string; active?: boolean }) => (
                                 <div key={m.id} className="flex items-center justify-between text-sm">
                                   <div>
                                     <span className="font-medium text-slate-900">{m.fullName}</span>
@@ -830,7 +830,7 @@ export function ProjectsPage() {
                   ) : (
                     <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
                       <div className="space-y-2">
-                        {handovers.map((h: any) => (
+                        {handovers.map((h: { id: string; title?: string; checklistNo?: string; handoverDate?: string; status: string }) => (
                           <button
                             key={h.id}
                             onClick={() => setSelectedHandoverId(h.id)}
@@ -875,7 +875,7 @@ export function ProjectsPage() {
                             </div>
 
                             <div className="space-y-1 max-h-80 overflow-y-auto">
-                              {handoverDetail.items.map((item: any) => (
+                              {handoverDetail.items.map((item: { id: string; status: string; itemName?: string; required?: boolean; category?: string; completedBy?: string }) => (
                                 <div
                                   key={item.id}
                                   className={`flex items-center justify-between gap-2 p-2 rounded-lg border text-sm ${
@@ -1039,7 +1039,7 @@ export function ProjectsPage() {
                       onChange={(e) => setNewConsumption({ ...newConsumption, taskId: e.target.value })}
                     >
                       <option value="">No task link</option>
-                      {tasks.map((t: any) => (
+                      {tasks.map((t: { id: string; title?: string }) => (
                         <option key={t.id} value={t.id}>{t.title}</option>
                       ))}
                     </select>
@@ -1066,7 +1066,7 @@ export function ProjectsPage() {
 
                   {consumptionSummary.length > 0 && (
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                      {consumptionSummary.map((s: any) => (
+                      {consumptionSummary.map((s: { materialName: string; totalQuantity?: number; unit?: string; entryCount?: number }) => (
                         <div key={s.materialName} className="border border-slate-200 rounded-lg p-3">
                           <div className="text-xs text-slate-500 truncate">{s.materialName}</div>
                           <div className="text-lg font-bold text-slate-900">
@@ -1079,7 +1079,7 @@ export function ProjectsPage() {
                   )}
 
                   <div className="space-y-2">
-                    {consumptions.map((c: any) => (
+                    {consumptions.map((c: { id: string; materialName?: string; quantity?: number; unit?: string; consumptionDate?: string; recordedBy?: string; notes?: string }) => (
                       <div key={c.id} className="flex items-center justify-between p-3 border border-slate-200 rounded-lg">
                         <div>
                           <div className="font-medium text-slate-900">{c.materialName}</div>

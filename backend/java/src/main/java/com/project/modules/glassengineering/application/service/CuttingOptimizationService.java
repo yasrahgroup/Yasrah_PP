@@ -134,6 +134,7 @@ public class CuttingOptimizationService {
         run = runRepository.saveAndFlush(run);
 
         int remnantsUsed = 0;
+        int fullSheetsUsed = 0;
         List<UUID> createdRemnantIds = new ArrayList<>();
         int offcutSeq = 1;
 
@@ -148,6 +149,7 @@ public class CuttingOptimizationService {
                             sheet.usedAreaSqm(), sheet.wasteAreaSqm());
                 }
             } else if (req.materialId() != null) {
+                fullSheetsUsed++;
                 recordConsumption(tenantId, run.getId(), req.materialId(), null,
                         BigDecimal.ONE, sheet.wasteAreaSqm());
             }
@@ -171,6 +173,16 @@ public class CuttingOptimizationService {
                     createdRemnantIds.add(created.id());
                 }
             }
+        }
+
+        if (req.materialId() != null && fullSheetsUsed > 0) {
+            glassRemnantPort.deductRawMaterialForCuttingRun(
+                    req.materialId(),
+                    run.getId(),
+                    run.getName(),
+                    BigDecimal.valueOf(fullSheetsUsed),
+                    currentUserId()
+            );
         }
 
         run.setRemnantsUsedCount(remnantsUsed);

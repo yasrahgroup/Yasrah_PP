@@ -33,7 +33,7 @@ export function SalesManagementPage() {
   const initialTab: SalesTab =
     initialTabParam === 'sales-orders' || initialTabParam === 'enquiries' ? initialTabParam : 'quotations';
   const [tab, setTab] = useState<SalesTab>(initialTab);
-  const [amendTarget, setAmendTarget] = useState<any | null>(null);
+  const [amendTarget, setAmendTarget] = useState<{ id: string; salesOrderNo?: string; totalAmount?: number; currencyCode?: string } | null>(null);
   const [amendReason, setAmendReason] = useState('');
   const [amendTotal, setAmendTotal] = useState('');
 
@@ -123,7 +123,7 @@ export function SalesManagementPage() {
   });
 
   const quoteActionMutation = useMutation({
-    mutationFn: ({ id, action, quotation }: { id: string; action: 'submit' | 'approve' | 'send' | 'accept' | 'convert' | 'revise'; quotation?: any }) => {
+    mutationFn: ({ id, action, quotation }: { id: string; action: 'submit' | 'approve' | 'send' | 'accept' | 'convert' | 'revise'; quotation?: { customerId?: string; currencyCode?: string; discountAmount?: number; taxPercent?: number } }) => {
       if (action === 'submit') return salesApi.submitQuotation(id);
       if (action === 'approve') return salesApi.approveQuotation(id);
       if (action === 'send') return salesApi.sendQuotation(id);
@@ -163,7 +163,7 @@ export function SalesManagementPage() {
 
   const releaseToProductionMutation = useMutation({
     mutationFn: (salesOrderId: string) => salesApi.releaseToProduction(salesOrderId),
-    onSuccess: (res: any) => {
+    onSuccess: (res: { productionOrder?: { orderNo?: string; order_no?: string } }) => {
       refreshAll();
       const orderNo = res?.productionOrder?.orderNo || res?.productionOrder?.order_no || 'Production Order';
       toast.success('Released to Production', `${orderNo} created and queued for job cards.`);
@@ -172,11 +172,13 @@ export function SalesManagementPage() {
   });
 
   const amendSalesOrderMutation = useMutation({
-    mutationFn: () =>
-      salesApi.amendSalesOrder(amendTarget.id, {
+    mutationFn: () => {
+      if (!amendTarget) throw new Error('No sales order selected');
+      return salesApi.amendSalesOrder(amendTarget.id, {
         reason: amendReason.trim(),
         newTotal: Number(amendTotal),
-      }),
+      });
+    },
     onSuccess: () => {
       refreshAll();
       setAmendTarget(null);
@@ -260,7 +262,7 @@ export function SalesManagementPage() {
                 <label className="label">Customer</label>
                 <select className="input" value={quoteForm.customerId} onChange={(e) => setQuoteForm({ ...quoteForm, customerId: e.target.value })}>
                   <option value="">-- Select Customer --</option>
-                  {customers.map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                  {customers.map((c: { id: string; name?: string }) => <option key={c.id} value={c.id}>{c.name}</option>)}
                 </select>
               </div>
               <div><label className="label">Item Description</label><input className="input" value={quoteForm.description} onChange={(e) => setQuoteForm({ ...quoteForm, description: e.target.value })} /></div>
@@ -285,11 +287,11 @@ export function SalesManagementPage() {
                 <table className="table">
                   <thead><tr><th>Quote #</th><th>Rev</th><th>Total</th><th>Status</th><th>Workflow Actions</th></tr></thead>
                   <tbody>
-                    {quotations.map((q: any) => (
+                    {quotations.map((q: { id: string; quotationNo?: string; quotation_no?: string; revisionNo?: number; revision_no?: number; totalAmount?: number; total_amount?: number; currencyCode?: string; currency_code?: string; status: string; createdBy?: string; created_by?: string; customerId?: string; discountAmount?: number; taxPercent?: number }) => (
                       <tr key={q.id}>
-                        <td className="font-mono text-xs">{q.quotationNo}</td>
-                        <td>v{q.revisionNo}</td>
-                        <td className="font-semibold">{Number(q.totalAmount || 0).toLocaleString()} {q.currencyCode}</td>
+                        <td className="font-mono text-xs">{q.quotationNo ?? q.quotation_no}</td>
+                        <td>v{q.revisionNo ?? q.revision_no ?? 1}</td>
+                        <td className="font-semibold">{Number(q.totalAmount ?? q.total_amount ?? 0).toLocaleString()} {q.currencyCode ?? q.currency_code}</td>
                         <td><span className="badge-info">{q.status}</span></td>
                         <td className="flex flex-wrap items-center gap-1.5">
                           {q.status === 'DRAFT' && (
@@ -301,7 +303,7 @@ export function SalesManagementPage() {
                             <PermissionGate
                               permissions="sales.order.approve"
                               sodOperation="QUOTATION_APPROVAL"
-                              initiatorUserId={q.createdBy}
+                              initiatorUserId={q.createdBy ?? q.created_by}
                               fallback={
                                 <span className="inline-flex items-center gap-1 text-xs text-amber-700">
                                   <ShieldAlert className="w-3.5 h-3.5" /> Checker required
@@ -362,7 +364,7 @@ export function SalesManagementPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {salesOrders.map((so: any) => (
+                  {salesOrders.map((so: { id: string; salesOrderNo?: string; customerPoNumber?: string; subtotal?: number; taxAmount?: number; taxPercent?: number; totalAmount?: number; currencyCode?: string; amendmentCount?: number; status: string; productionOrderId?: string }) => (
                     <tr key={so.id}>
                       <td className="font-mono text-xs">{so.salesOrderNo}</td>
                       <td>{so.customerPoNumber || '—'}</td>
@@ -414,7 +416,7 @@ export function SalesManagementPage() {
                 <label className="label">Customer</label>
                 <select className="input" value={enquiryForm.customerId} onChange={(e) => setEnquiryForm({ ...enquiryForm, customerId: e.target.value })}>
                   <option value="">-- Select Customer --</option>
-                  {customers.map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                  {customers.map((c: { id: string; name?: string }) => <option key={c.id} value={c.id}>{c.name}</option>)}
                 </select>
               </div>
               <div><label className="label">Product Requirements</label><textarea className="input" rows={3} value={enquiryForm.productRequirements} onChange={(e) => setEnquiryForm({ ...enquiryForm, productRequirements: e.target.value })} /></div>
@@ -426,7 +428,7 @@ export function SalesManagementPage() {
                 <table className="table">
                   <thead><tr><th>Enquiry #</th><th>Requirements</th><th>Status</th><th>Action</th></tr></thead>
                   <tbody>
-                    {enquiries.map((e: any) => (
+                    {enquiries.map((e: { id: string; enquiryNo?: string; productRequirements?: string; status: string; customerId?: string }) => (
                       <tr key={e.id}>
                         <td className="font-mono text-xs">{e.enquiryNo}</td>
                         <td className="text-xs">{e.productRequirements || '—'}</td>

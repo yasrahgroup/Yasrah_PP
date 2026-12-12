@@ -48,6 +48,8 @@ import com.project.modules.sales.domain.model.ProductionOrderEntity;
 import com.project.modules.sales.infrastructure.repository.ProductionOrderRepository;
 import com.project.modules.sales.infrastructure.repository.SalesOrderRepository;
 import com.project.modules.security.application.service.JwtService;
+import com.project.modules.subscriptionmanagement.application.service.SubscriptionLifecycleService;
+import com.project.modules.subscriptionmanagement.application.service.SubscriptionLifecycleService.CreateSubscriptionRequest;
 import com.project.modules.tenancy.api.TenantContext;
 import com.project.modules.tenancy.domain.model.TenantEntity;
 import com.project.modules.tenancy.infrastructure.repository.TenantRepository;
@@ -98,6 +100,7 @@ class ManufacturingCostAndCoreM1Test {
     @Autowired private PasswordEncoder passwordEncoder;
     @Autowired private JwtService jwtService;
     @Autowired private FeatureAccessService featureAccessService;
+    @Autowired private SubscriptionLifecycleService lifecycleService;
     @Autowired private CustomerRepository customerRepository;
     @Autowired private ProductRepository productRepository;
     @Autowired private WorkCenterRepository workCenterRepository;
@@ -128,6 +131,11 @@ class ManufacturingCostAndCoreM1Test {
         UserEntity financeMgr = createUser(tenant.getId(), "finmgr_" + suffix, UserRole.FINANCE_MANAGER);
         UserEntity operator = createUser(tenant.getId(), "op_" + suffix, UserRole.OPERATOR);
         UserEntity platAdmin = createUser(null, "plat_" + suffix, UserRole.PLATFORM_SUPER_ADMIN);
+
+        // Provision a STARTER subscription so entitlements resolve
+        lifecycleService.createSubscription(tenant.getId(),
+                new CreateSubscriptionRequest("STARTER", "ACTIVE", false, false, null, "test"),
+                null, "tester");
 
         String finToken = token(financeMgr);
         String opToken = token(operator);
@@ -250,6 +258,9 @@ class ManufacturingCostAndCoreM1Test {
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("FEATURE_DISABLED"));
 
+        // Upgrade to ENTERPRISE plan (which includes COST_INTELLIGENCE)
+        lifecycleService.changePlan(tenant.getId(), "ENTERPRISE", platAdmin.getId(), platAdmin.getUsername(), "Upgrade for COST_INTELLIGENCE test");
+
         // Enable FINANCE + COST_INTELLIGENCE for tenant
         featureAccessService.updateCompanyFeatures(
                 tenant.getId(),
@@ -265,7 +276,7 @@ class ManufacturingCostAndCoreM1Test {
                 platAdmin.getUsername()
         );
 
-        // 2. Operator lacks COST_INTELLIGENCE.VIEW -> 403 FORBIDDEN with error envelope correlation_id & tenant_id
+        // 2. Operator lacks COST_INTELLIGENCE.VIEW permission -> 403 FORBIDDEN with error envelope correlation_id & tenant_id
         mockMvc.perform(get("/api/v1/finance/manufacturing-costs/orders/" + order.getId())
                         .header("Authorization", "Bearer " + opToken)
                         .header("X-Correlation-Id", "corr-rbac-403"))
@@ -316,7 +327,33 @@ class ManufacturingCostAndCoreM1Test {
         String suffix = UUID.randomUUID().toString().substring(0, 6);
         TenantEntity tenant = createTenant("crm-" + suffix, "CRM Glass " + suffix);
         UserEntity salesMgr = createUser(tenant.getId(), "salesmgr_" + suffix, UserRole.SALES_MANAGER);
+        UserEntity platAdmin = createUser(null, "plat_" + suffix, UserRole.PLATFORM_SUPER_ADMIN);
         String token = token(salesMgr);
+        String adminToken = token(platAdmin);
+
+        // Provision a STARTER subscription so entitlements resolve
+        lifecycleService.createSubscription(tenant.getId(),
+                new CreateSubscriptionRequest("STARTER", "ACTIVE", false, false, null, "test"),
+                null, "tester");
+
+        // Enable CRM features
+        featureAccessService.updateCompanyFeatures(
+                tenant.getId(),
+                new UpdateCompanyFeaturesRequest(
+                        List.of(
+                                new FeatureUpdateEntry("CRM", true, "ACTIVE", null, null, null),
+                                new FeatureUpdateEntry("CRM.CUSTOMER_MANAGEMENT", true, "ACTIVE", null, null, null),
+                                new FeatureUpdateEntry("CRM.LEAD_MANAGEMENT", true, "ACTIVE", null, null, null),
+                                new FeatureUpdateEntry("SALES", true, "ACTIVE", null, null, null),
+                                new FeatureUpdateEntry("SALES.ENQUIRY_MANAGEMENT", true, "ACTIVE", null, null, null),
+                                new FeatureUpdateEntry("SALES.QUOTATION", true, "ACTIVE", null, null, null)
+                        ),
+                        Map.of(),
+                        "Enable CRM for test"
+                ),
+                platAdmin.getId(),
+                platAdmin.getUsername()
+        );
 
         TenantContext.setTenantId(tenant.getId());
         CustomerEntity customer = new CustomerEntity();
@@ -399,6 +436,11 @@ class ManufacturingCostAndCoreM1Test {
         UserEntity estimator = createUser(tenant.getId(), "est_" + suffix, UserRole.ESTIMATOR);
         UserEntity prodMgr = createUser(tenant.getId(), "pm_" + suffix, UserRole.PRODUCTION_MANAGER);
         UserEntity finMgr = createUser(tenant.getId(), "fm_" + suffix, UserRole.FINANCE_MANAGER);
+
+        // Provision a STARTER subscription so entitlements resolve
+        lifecycleService.createSubscription(tenant.getId(),
+                new CreateSubscriptionRequest("STARTER", "ACTIVE", false, false, null, "test"),
+                null, "tester");
 
         String adminToken = token(admin);
         String estToken = token(estimator);
@@ -493,6 +535,14 @@ class ManufacturingCostAndCoreM1Test {
         TenantEntity tenantB = createTenant("doc-b-" + suffix, "Doc Beta " + suffix);
         UserEntity userA = createUser(tenantA.getId(), "doca_" + suffix, UserRole.COMPANY_ADMIN);
         UserEntity userB = createUser(tenantB.getId(), "docb_" + suffix, UserRole.COMPANY_ADMIN);
+
+        // Provision STARTER subscriptions for both tenants
+        lifecycleService.createSubscription(tenantA.getId(),
+                new CreateSubscriptionRequest("STARTER", "ACTIVE", false, false, null, "test"),
+                null, "tester");
+        lifecycleService.createSubscription(tenantB.getId(),
+                new CreateSubscriptionRequest("STARTER", "ACTIVE", false, false, null, "test"),
+                null, "tester");
 
         String tokenA = token(userA);
         String tokenB = token(userB);

@@ -5,6 +5,7 @@ import com.project.modules.identity.domain.model.UserEntity;
 import com.project.modules.identity.infrastructure.repository.UserRepository;
 import com.project.modules.security.api.UserPrincipal;
 import com.project.modules.security.application.service.JwtService;
+import com.project.modules.security.application.service.TokenRevocationService;
 import com.project.modules.tenancy.api.TenantContext;
 import io.jsonwebtoken.Claims;
 import jakarta.servlet.FilterChain;
@@ -35,13 +36,14 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private final UserRepository userRepository;
     private final PermissionService permissionService;
     private final JdbcTemplate jdbcTemplate;
+    private final TokenRevocationService tokenRevocationService;
 
     public JwtAuthenticationFilter(
             JwtService jwtService,
             UserRepository userRepository,
             PermissionService permissionService
     ) {
-        this(jwtService, userRepository, permissionService, (JdbcTemplate) null);
+        this(jwtService, userRepository, permissionService, (JdbcTemplate) null, null);
     }
 
     @Autowired
@@ -49,13 +51,15 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             JwtService jwtService,
             UserRepository userRepository,
             PermissionService permissionService,
-            ObjectProvider<JdbcTemplate> jdbcTemplateProvider
+            ObjectProvider<JdbcTemplate> jdbcTemplateProvider,
+            ObjectProvider<TokenRevocationService> tokenRevocationServiceProvider
     ) {
         this(
                 jwtService,
                 userRepository,
                 permissionService,
-                jdbcTemplateProvider != null ? jdbcTemplateProvider.getIfAvailable() : null
+                jdbcTemplateProvider != null ? jdbcTemplateProvider.getIfAvailable() : null,
+                tokenRevocationServiceProvider != null ? tokenRevocationServiceProvider.getIfAvailable() : null
         );
     }
 
@@ -65,10 +69,21 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             PermissionService permissionService,
             JdbcTemplate jdbcTemplate
     ) {
+        this(jwtService, userRepository, permissionService, jdbcTemplate, null);
+    }
+
+    public JwtAuthenticationFilter(
+            JwtService jwtService,
+            UserRepository userRepository,
+            PermissionService permissionService,
+            JdbcTemplate jdbcTemplate,
+            TokenRevocationService tokenRevocationService
+    ) {
         this.jwtService = jwtService;
         this.userRepository = userRepository;
         this.permissionService = permissionService;
         this.jdbcTemplate = jdbcTemplate;
+        this.tokenRevocationService = tokenRevocationService;
     }
 
     @Override
@@ -128,6 +143,16 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     } else if (user.getRole().isPlatformRole()) {
                         TenantContext.clear();
                         MDC.remove("tenantId");
+                    }
+
+                    if (tokenRevocationService != null) {
+                        java.util.Date iat = claims.getIssuedAt();
+                        boolean tokenRevoked = tokenRevocationService.isRevoked(claims.getId());
+                        boolean userRevoked = iat != null && tokenRevocationService.isUserRevoked(user.getId(), iat.toInstant());
+                        if (tokenRevoked || userRevoked) {
+                            response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Token has been revoked");
+                            return;
+                        }
                     }
 
                     Set<String> perms = permissionService.resolveEffectivePermissionCodes(user);

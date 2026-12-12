@@ -106,4 +106,22 @@ public class Glass3dConfigurationController {
         configurationService.deleteConfiguration(id);
         return ResponseEntity.noContent().build();
     }
+
+    @GetMapping("/{id}/geometry-validation")
+    @PreAuthorize("@authz.hasPermission(authentication, 'GLASS3D.VIEW') or @authz.hasPermission(authentication, 'GLASS3D.MANAGE')")
+    public ResponseEntity<java.util.Map<String, Object>> validateGeometry(@PathVariable UUID id) {
+        return ResponseEntity.ok(configurationService.validateManufacturabilityGeometry(id));
+    }
+
+    @GetMapping(value = "/{id}/production-drawing.svg", produces = "image/svg+xml")
+    @PreAuthorize("@authz.hasPermission(authentication, 'GLASS3D.VIEW') or @authz.hasPermission(authentication, 'GLASS3D.MANAGE')")
+    public ResponseEntity<String> productionDrawingSvg(@PathVariable UUID id) {
+        return ResponseEntity.ok(configurationService.generateProductionDrawingSvg(id));
+    }
+
+    @GetMapping("/{id}/render-scene")
+    @PreAuthorize("@authz.hasPermission(authentication, 'GLASS3D.VIEW') or @authz.hasPermission(authentication, 'GLASS3D.MANAGE')")
+    public ResponseEntity<java.util.Map<String, Object>> renderSceneSpec(@PathVariable UUID id) {
+        return ResponseEntity.ok(configurationService.getRenderSceneSpec(id));
+    }
 }

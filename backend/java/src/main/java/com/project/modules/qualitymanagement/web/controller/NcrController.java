@@ -60,4 +60,32 @@ public class NcrController {
     ) {
         return ncrService.closeNcr(id, req);
     }
+
+    public record CapaCreateRequest(String actionType, String ownerUsername, java.time.LocalDate dueDate, String description) {}
+    public record CapaCompleteRequest(String verificationNotes) {}
+
+    @GetMapping("/{ncrId}/capa")
+    @PreAuthorize("@authz.allow(authentication, 'QUALITY.READ', 'QUALITY_INTELLIGENCE')")
+    public List<com.project.modules.qualitymanagement.domain.model.CapaActionEntity> listCapa(@PathVariable UUID ncrId) {
+        return ncrService.listCapaActions(ncrId);
+    }
+
+    @PostMapping("/{ncrId}/capa")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("@authz.allow(authentication, 'QUALITY.NCR.MANAGE', 'QUALITY_INTELLIGENCE')")
+    public com.project.modules.qualitymanagement.domain.model.CapaActionEntity createCapa(
+            @PathVariable UUID ncrId,
+            @RequestBody CapaCreateRequest req
+    ) {
+        return ncrService.createCapaAction(ncrId, req.actionType(), req.ownerUsername(), req.dueDate(), req.description());
+    }
+
+    @PostMapping("/capa/{capaId}/complete")
+    @PreAuthorize("@authz.allow(authentication, 'QUALITY.NCR.MANAGE', 'QUALITY_INTELLIGENCE')")
+    public com.project.modules.qualitymanagement.domain.model.CapaActionEntity completeCapa(
+            @PathVariable UUID capaId,
+            @RequestBody(required = false) CapaCompleteRequest req
+    ) {
+        return ncrService.completeCapaAction(capaId, req != null ? req.verificationNotes() : null);
+    }
 }

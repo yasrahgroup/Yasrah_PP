@@ -7,8 +7,10 @@ import com.project.modules.production.domain.model.JobCardEntity;
 import com.project.modules.production.infrastructure.repository.JobCardRepository;
 import com.project.modules.qualitymanagement.api.QualityScrapRecordedEvent;
 import com.project.modules.qualitymanagement.application.dto.QualityIntelligenceDtos.*;
+import com.project.modules.qualitymanagement.domain.model.CapaActionEntity;
 import com.project.modules.qualitymanagement.domain.model.NcrEntity;
 import com.project.modules.qualitymanagement.domain.model.QcDefectCategoryEntity;
+import com.project.modules.qualitymanagement.infrastructure.repository.CapaActionRepository;
 import com.project.modules.qualitymanagement.infrastructure.repository.NcrRepository;
 import com.project.modules.qualitymanagement.infrastructure.repository.QcDefectCategoryRepository;
 import com.project.modules.sales.domain.model.ProductionOrderEntity;
@@ -34,6 +36,7 @@ public class NcrService {
     private final JobCardRepository jobCardRepository;
     private final ProductionOrderRepository productionOrderRepository;
     private final ApplicationEventPublisher eventPublisher;
+    private final CapaActionRepository capaRepository;
 
     public NcrService(
             NcrRepository ncrRepository,
@@ -42,11 +45,76 @@ public class NcrService {
             ProductionOrderRepository productionOrderRepository,
             ApplicationEventPublisher eventPublisher
     ) {
+        this(ncrRepository, defectCategoryRepository, jobCardRepository, productionOrderRepository,
+                eventPublisher, (CapaActionRepository) null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public NcrService(
+            NcrRepository ncrRepository,
+            QcDefectCategoryRepository defectCategoryRepository,
+            JobCardRepository jobCardRepository,
+            ProductionOrderRepository productionOrderRepository,
+            ApplicationEventPublisher eventPublisher,
+            org.springframework.beans.factory.ObjectProvider<CapaActionRepository> capaRepositoryProvider
+    ) {
+        this(ncrRepository, defectCategoryRepository, jobCardRepository, productionOrderRepository,
+                eventPublisher, capaRepositoryProvider != null ? capaRepositoryProvider.getIfAvailable() : null);
+    }
+
+    public NcrService(
+            NcrRepository ncrRepository,
+            QcDefectCategoryRepository defectCategoryRepository,
+            JobCardRepository jobCardRepository,
+            ProductionOrderRepository productionOrderRepository,
+            ApplicationEventPublisher eventPublisher,
+            CapaActionRepository capaRepository
+    ) {
         this.ncrRepository = ncrRepository;
         this.defectCategoryRepository = defectCategoryRepository;
         this.jobCardRepository = jobCardRepository;
         this.productionOrderRepository = productionOrderRepository;
         this.eventPublisher = eventPublisher;
+        this.capaRepository = capaRepository;
+    }
+
+    /** Quality CAPA (Corrective and Preventive Action) management */
+    @Transactional(readOnly = true)
+    public List<CapaActionEntity> listCapaActions(UUID ncrId) {
+        if (capaRepository == null) return List.of();
+        return capaRepository.findByTenantIdAndNcrIdOrderByCreatedAtDesc(TenantContext.currentOrDefault(), ncrId);
+    }
+
+    @Transactional
+    public CapaActionEntity createCapaAction(
+            UUID ncrId, String actionType, String ownerUsername, java.time.LocalDate dueDate, String description
+    ) {
+        if (capaRepository == null) throw new IllegalStateException("CapaActionRepository is not available");
+        if (description == null || description.isBlank()) throw new IllegalArgumentException("CAPA description is required");
+        UUID tenantId = TenantContext.currentOrDefault();
+        ncrRepository.findByIdAndTenantId(ncrId, tenantId)
+                .orElseThrow(() -> new ResourceNotFoundException("NCR not found"));
+        CapaActionEntity capa = new CapaActionEntity();
+        capa.setTenantId(tenantId);
+        capa.setNcrId(ncrId);
+        capa.setActionType(actionType != null && !actionType.isBlank() ? actionType.trim().toUpperCase() : "CORRECTIVE");
+        capa.setOwnerUsername(ownerUsername);
+        capa.setDueDate(dueDate);
+        capa.setDescription(description.trim());
+        capa.setStatus("OPEN");
+        return capaRepository.save(capa);
+    }
+
+    @Transactional
+    public CapaActionEntity completeCapaAction(UUID capaId, String verificationNotes) {
+        if (capaRepository == null) throw new IllegalStateException("CapaActionRepository is not available");
+        UUID tenantId = TenantContext.currentOrDefault();
+        CapaActionEntity capa = capaRepository.findByIdAndTenantId(capaId, tenantId)
+                .orElseThrow(() -> new ResourceNotFoundException("CAPA action not found"));
+        capa.setStatus("COMPLETED");
+        capa.setVerificationNotes(verificationNotes);
+        capa.setCompletedAt(Instant.now());
+        return capaRepository.save(capa);
     }
 
     @Transactional

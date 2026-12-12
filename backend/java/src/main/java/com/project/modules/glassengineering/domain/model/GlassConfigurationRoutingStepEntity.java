@@ -2,6 +2,8 @@ package com.project.modules.glassengineering.domain.model;
 
 import com.project.modules.tenancy.api.TenantContext;
 import jakarta.persistence.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -49,6 +51,7 @@ public class GlassConfigurationRoutingStepEntity {
     @Column(name = "quality_checkpoint_type", length = 50)
     private String qualityCheckpointType;
 
+    @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "parameters_json", columnDefinition = "jsonb")
     private String parametersJson;
 

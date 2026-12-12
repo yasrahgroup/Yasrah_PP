@@ -36,7 +36,7 @@ public class EngineeringDesignRevisionController {
     ) {}
 
     @GetMapping
-    @PreAuthorize("@authz.allow(authentication, 'GLASS_ENGINEERING.MANAGE', 'GLASS3D.VIEW')")
+    @PreAuthorize("@authz.allow(authentication, 'GLASS_ENGINEERING.MANAGE', 'GLASS_3D_STUDIO')")
     public List<EngineeringDesignRevisionResponse> list(@RequestParam UUID designId) {
         return service.list(designId).stream().map(EngineeringDesignRevisionController::toResponse).toList();
     }

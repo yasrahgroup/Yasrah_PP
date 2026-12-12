@@ -41,7 +41,7 @@ export function Step1CreateOrder({ onNext, onOrderCreated }: Step1CreateOrderPro
   const totalLites = formData.quantity * litesPerUnit;
 
   const createOrderMutation = useMutation({
-    mutationFn: async (data: any) => {
+    mutationFn: async (data: typeof formData) => {
       const customer = customers?.find(c => c.name === data.customerName);
       const product = products?.find(p => p.name === data.productType);
 

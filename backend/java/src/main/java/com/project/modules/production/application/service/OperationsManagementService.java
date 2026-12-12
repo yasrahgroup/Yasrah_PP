@@ -1,20 +1,27 @@
 package com.project.modules.production.application.service;
 
 import com.project.modules.production.application.dto.OperationsDtos.*;
+import com.project.modules.production.domain.model.MachineTelemetryEntity;
 import com.project.modules.production.domain.model.ShiftHandoverEntity;
 import com.project.modules.production.domain.model.WorkCenterDowntimeEntity;
 import com.project.modules.organization.domain.model.WorkCenterEntity;
 import com.project.modules.platformsettings.domain.exception.BusinessRuleException;
 import com.project.modules.platformsettings.domain.exception.ConflictException;
 import com.project.modules.platformsettings.domain.exception.ResourceNotFoundException;
+import com.project.modules.production.infrastructure.repository.MachineTelemetryRepository;
 import com.project.modules.production.infrastructure.repository.ShiftHandoverRepository;
 import com.project.modules.production.infrastructure.repository.WorkCenterDowntimeRepository;
 import com.project.modules.organization.infrastructure.repository.WorkCenterRepository;
 import com.project.modules.security.api.UserPrincipal;
+import com.project.modules.tenancy.api.TenantContext;
 import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.dao.DataIntegrityViolationException;
+
+import java.math.BigDecimal;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -30,15 +37,60 @@ public class OperationsManagementService {
     private final ShiftHandoverRepository handoverRepository;
     private final WorkCenterDowntimeRepository downtimeRepository;
     private final WorkCenterRepository workCenterRepository;
+    private final MachineTelemetryRepository telemetryRepository;
 
     public OperationsManagementService(
             ShiftHandoverRepository handoverRepository,
             WorkCenterDowntimeRepository downtimeRepository,
             WorkCenterRepository workCenterRepository
     ) {
+        this(handoverRepository, downtimeRepository, workCenterRepository, (MachineTelemetryRepository) null);
+    }
+
+    @Autowired
+    public OperationsManagementService(
+            ShiftHandoverRepository handoverRepository,
+            WorkCenterDowntimeRepository downtimeRepository,
+            WorkCenterRepository workCenterRepository,
+            ObjectProvider<MachineTelemetryRepository> telemetryRepositoryProvider
+    ) {
+        this(handoverRepository, downtimeRepository, workCenterRepository,
+                telemetryRepositoryProvider != null ? telemetryRepositoryProvider.getIfAvailable() : null);
+    }
+
+    public OperationsManagementService(
+            ShiftHandoverRepository handoverRepository,
+            WorkCenterDowntimeRepository downtimeRepository,
+            WorkCenterRepository workCenterRepository,
+            MachineTelemetryRepository telemetryRepository
+    ) {
         this.handoverRepository = handoverRepository;
         this.downtimeRepository = downtimeRepository;
         this.workCenterRepository = workCenterRepository;
+        this.telemetryRepository = telemetryRepository;
+    }
+
+    /** INT-010/011: Machine & IoT Telemetry ingestion and query */
+    @Transactional
+    public MachineTelemetryEntity recordMachineTelemetry(
+            UUID machineId, String status, BigDecimal temperatureC, Integer spindleRpm, BigDecimal powerKw
+    ) {
+        if (telemetryRepository == null) throw new IllegalStateException("MachineTelemetryRepository is not available");
+        MachineTelemetryEntity t = new MachineTelemetryEntity();
+        t.setTenantId(TenantContext.currentOrDefault());
+        t.setMachineId(machineId);
+        t.setStatus(status != null && !status.isBlank() ? status.trim().toUpperCase() : "RUNNING");
+        t.setTemperatureC(temperatureC);
+        t.setSpindleRpm(spindleRpm);
+        t.setPowerKw(powerKw);
+        return telemetryRepository.save(t);
+    }
+
+    @Transactional(readOnly = true)
+    public List<MachineTelemetryEntity> listMachineTelemetry(UUID machineId) {
+        if (telemetryRepository == null) return List.of();
+        return telemetryRepository.findByTenantIdAndMachineIdOrderByRecordedAtDesc(
+                TenantContext.currentOrDefault(), machineId);
     }
 
     @Transactional(readOnly = true)

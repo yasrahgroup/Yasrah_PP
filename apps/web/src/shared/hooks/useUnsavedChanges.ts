@@ -95,7 +95,7 @@ export function useUnsavedChanges({
 /**
  * Hook to persist form data to localStorage and restore on mount
  */
-export function useFormPersistence<T extends Record<string, any>>(
+export function useFormPersistence<T extends Record<string, unknown>>(
   formKey: string,
   initialValues: T,
   getValues: () => T,

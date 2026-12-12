@@ -9,10 +9,13 @@ import com.project.modules.production.domain.model.RoutingStepEntity;
 import com.project.modules.production.infrastructure.repository.OperationRunRepository;
 import com.project.modules.production.infrastructure.repository.RoutingStepRepository;
 import com.project.modules.production.api.JobCardLookupHelper;
+import com.project.modules.qualitymanagement.api.QcReleasePort;
+import com.project.modules.qualitymanagement.domain.model.NcrEntity;
 import com.project.modules.qualitymanagement.domain.model.QcInspectionEntity;
 import com.project.modules.qualitymanagement.domain.model.ReworkDecision;
 import com.project.modules.qualitymanagement.domain.model.ReworkDisposition;
 import com.project.modules.qualitymanagement.domain.model.ReworkItemEntity;
+import com.project.modules.qualitymanagement.infrastructure.repository.NcrRepository;
 import com.project.modules.qualitymanagement.infrastructure.repository.QcInspectionRepository;
 import com.project.modules.qualitymanagement.infrastructure.repository.ReworkItemRepository;
 
@@ -21,6 +24,8 @@ import com.project.modules.platformsettings.domain.exception.BusinessRuleExcepti
 import com.project.modules.platformsettings.domain.exception.ConflictException;
 import com.project.modules.reporting.application.service.NotificationService;
 import com.project.modules.reporting.api.SyncChangePublisher;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -28,7 +33,7 @@ import java.time.Instant;
 import java.util.*;
 
 @Service
-public class QcService {
+public class QcService implements QcReleasePort {
 
     private final RoutingStepRepository routingStepRepository;
     private final OperationRunRepository operationRunRepository;
@@ -38,6 +43,7 @@ public class QcService {
     private final JobCardLookupHelper jobCardLookupHelper;
     private final SyncChangePublisher syncChangePublisher;
     private final NotificationService notificationService;
+    private final NcrRepository ncrRepository;
 
     public QcService(
             RoutingStepRepository routingStepRepository,
@@ -49,6 +55,40 @@ public class QcService {
             SyncChangePublisher syncChangePublisher,
             NotificationService notificationService
     ) {
+        this(routingStepRepository, operationRunRepository, qcInspectionRepository,
+                reworkItemRepository, packingBatchRepository, jobCardLookupHelper,
+                syncChangePublisher, notificationService, (NcrRepository) null);
+    }
+
+    @Autowired
+    public QcService(
+            RoutingStepRepository routingStepRepository,
+            OperationRunRepository operationRunRepository,
+            QcInspectionRepository qcInspectionRepository,
+            ReworkItemRepository reworkItemRepository,
+            PackingBatchRepository packingBatchRepository,
+            JobCardLookupHelper jobCardLookupHelper,
+            SyncChangePublisher syncChangePublisher,
+            NotificationService notificationService,
+            ObjectProvider<NcrRepository> ncrRepositoryProvider
+    ) {
+        this(routingStepRepository, operationRunRepository, qcInspectionRepository,
+                reworkItemRepository, packingBatchRepository, jobCardLookupHelper,
+                syncChangePublisher, notificationService,
+                ncrRepositoryProvider != null ? ncrRepositoryProvider.getIfAvailable() : null);
+    }
+
+    public QcService(
+            RoutingStepRepository routingStepRepository,
+            OperationRunRepository operationRunRepository,
+            QcInspectionRepository qcInspectionRepository,
+            ReworkItemRepository reworkItemRepository,
+            PackingBatchRepository packingBatchRepository,
+            JobCardLookupHelper jobCardLookupHelper,
+            SyncChangePublisher syncChangePublisher,
+            NotificationService notificationService,
+            NcrRepository ncrRepository
+    ) {
         this.routingStepRepository = routingStepRepository;
         this.operationRunRepository = operationRunRepository;
         this.qcInspectionRepository = qcInspectionRepository;
@@ -57,6 +97,42 @@ public class QcService {
         this.jobCardLookupHelper = jobCardLookupHelper;
         this.syncChangePublisher = syncChangePublisher;
         this.notificationService = notificationService;
+        this.ncrRepository = ncrRepository;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public void assertJobCardQualityApproved(UUID jobCardId, UUID tenantId) {
+        if (jobCardId == null) {
+            return;
+        }
+        if (ncrRepository != null) {
+            boolean hasOpenNcr = ncrRepository
+                    .findByTenantIdAndJobCardIdOrderByCreatedAtDesc(tenantId, jobCardId)
+                    .stream()
+                    .anyMatch(n -> "OPEN".equalsIgnoreCase(n.getStatus())
+                            || "IN_PROGRESS".equalsIgnoreCase(n.getStatus())
+                            || "PENDING".equalsIgnoreCase(n.getStatus()));
+            if (hasOpenNcr) {
+                throw new BusinessRuleException("QC_OPEN_NCR_BLOCK",
+                        "Dispatch blocked: open NCR exists for job card " + jobCardId);
+            }
+        }
+        List<RoutingStepEntity> steps = routingStepRepository.findByJobCardIdOrderBySequenceAsc(jobCardId);
+        int totalApproved = 0;
+        for (RoutingStepEntity step : steps) {
+            List<QcInspectionEntity> inspections = qcInspectionRepository
+                    .findByRoutingStepIdOrderByInspectedAtAsc(step.getId());
+            for (QcInspectionEntity ins : inspections) {
+                if (ins.getApprovedQty() != null && ins.getApprovedQty() > 0) {
+                    totalApproved += ins.getApprovedQty();
+                }
+            }
+        }
+        if (totalApproved <= 0) {
+            throw new BusinessRuleException("QC_APPROVAL_REQUIRED",
+                    "Dispatch blocked: quality inspection approval is required for job card " + jobCardId);
+        }
     }
 
     @Transactional
@@ -246,6 +322,13 @@ public class QcService {
             items = items.stream().filter(r -> r.getDisposition() == target).toList();
         }
         return items.stream().map(this::toReworkResponse).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<QcInspectionResponse> listAllInspections() {
+        return qcInspectionRepository.findAllByOrderByInspectedAtDesc().stream()
+                .map(e -> toInspectionResponse(e, 0))
+                .toList();
     }
 
     @Transactional(readOnly = true)

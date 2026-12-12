@@ -90,6 +90,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const response = await authApi.login(username, password);
     const { access_token, refresh_token } = response;
 
+    if (!access_token) {
+      throw new Error('Authentication did not return an access token');
+    }
+
     sessionStorage.setItem('access_token', access_token);
     if (refresh_token) {
       sessionStorage.setItem('refresh_token', refresh_token);

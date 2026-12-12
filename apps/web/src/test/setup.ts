@@ -3,7 +3,7 @@ import { vi } from 'vitest'
 
 // Mock React Router
 vi.mock('react-router-dom', async (importOriginal) => {
-  const actual = await importOriginal<any>()
+  const actual = await importOriginal<Record<string, unknown>>()
   return {
     ...actual,
     useNavigate: () => vi.fn(),
@@ -15,7 +15,7 @@ vi.mock('react-router-dom', async (importOriginal) => {
 
 // Mock TanStack Query
 vi.mock('@tanstack/react-query', async (importOriginal) => {
-  const actual = await importOriginal<any>()
+  const actual = await importOriginal<Record<string, unknown>>()
   return {
     ...actual,
     useQuery: vi.fn(({ queryFn }) => queryFn ? queryFn() : undefined),

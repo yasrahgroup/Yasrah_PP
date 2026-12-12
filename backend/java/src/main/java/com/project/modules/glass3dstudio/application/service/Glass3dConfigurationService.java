@@ -308,6 +308,83 @@ public class Glass3dConfigurationService {
         configurationRepository.delete(entity);
     }
 
+    /** CAD-017: Geometry & manufacturability compliance validation */
+    @Transactional(readOnly = true)
+    public java.util.Map<String, Object> validateManufacturabilityGeometry(UUID id) {
+        UUID companyId = TenantContext.currentOrDefault();
+        Glass3dConfigurationEntity e = configurationRepository.findByIdAndCompanyId(id, companyId)
+                .orElseThrow(() -> new ResourceNotFoundException("Configuration not found: " + id));
+        java.util.List<String> warnings = new java.util.ArrayList<>();
+        BigDecimal w = e.getWidthMm() != null ? e.getWidthMm() : BigDecimal.ZERO;
+        BigDecimal h = e.getHeightMm() != null ? e.getHeightMm() : BigDecimal.ZERO;
+        BigDecimal t = e.getThicknessMm() != null ? e.getThicknessMm() : BigDecimal.ZERO;
+        if (w.signum() > 0 && h.signum() > 0) {
+            BigDecimal maxDim = w.max(h);
+            BigDecimal minDim = w.min(h);
+            if (minDim.signum() > 0 && maxDim.divide(minDim, 2, java.math.RoundingMode.HALF_UP)
+                    .compareTo(BigDecimal.valueOf(8)) > 0) {
+                warnings.add("Aspect ratio exceeds 8:1 tempering furnace limit");
+            }
+            if (maxDim.compareTo(BigDecimal.valueOf(2500)) > 0 && t.compareTo(BigDecimal.valueOf(8)) < 0) {
+                warnings.add("Panels wider/taller than 2500mm require >= 8mm thickness");
+            }
+        }
+        if (e.getCornerRadiusMm() != null && w.signum() > 0 && h.signum() > 0) {
+            BigDecimal maxRadius = w.min(h).divide(BigDecimal.valueOf(2), 2, java.math.RoundingMode.HALF_UP);
+            if (e.getCornerRadiusMm().compareTo(maxRadius) > 0) {
+                warnings.add("Corner radius exceeds half of shortest panel edge");
+            }
+        }
+        return java.util.Map.of(
+                "configurationId", e.getId(),
+                "code", e.getCode(),
+                "manufacturable", warnings.isEmpty(),
+                "warnings", warnings
+        );
+    }
+
+    /** CAD-013: Production-ready 2D SVG drawing with dimensions & annotations */
+    @Transactional(readOnly = true)
+    public String generateProductionDrawingSvg(UUID id) {
+        UUID companyId = TenantContext.currentOrDefault();
+        Glass3dConfigurationEntity e = configurationRepository.findByIdAndCompanyId(id, companyId)
+                .orElseThrow(() -> new ResourceNotFoundException("Configuration not found: " + id));
+        BigDecimal w = e.getWidthMm() != null ? e.getWidthMm() : new BigDecimal("1000");
+        BigDecimal h = e.getHeightMm() != null ? e.getHeightMm() : new BigDecimal("1000");
+        BigDecimal t = e.getThicknessMm() != null ? e.getThicknessMm() : new BigDecimal("10");
+        return "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 600 450\">"
+                + "<rect x=\"80\" y=\"60\" width=\"400\" height=\"300\" fill=\"#e0f2fe\" stroke=\"#0284c7\" stroke-width=\"2\"/>"
+                + "<text x=\"280\" y=\"40\" text-anchor=\"middle\" font-size=\"14\">"
+                + e.getCode() + " (" + w + "mm x " + h + "mm x " + t + "mm)</text>"
+                + "<text x=\"280\" y=\"390\" text-anchor=\"middle\" font-size=\"12\">"
+                + "Type: " + (e.getGlassType() != null ? e.getGlassType() : "SINGLE")
+                + " | Edge: " + (e.getEdgeType() != null ? e.getEdgeType() : "ARRIS") + "</text>"
+                + "</svg>";
+    }
+
+    /** CAD-011/012: PBR Material & Lighting Render Scene Spec */
+    @Transactional(readOnly = true)
+    public java.util.Map<String, Object> getRenderSceneSpec(UUID id) {
+        UUID companyId = TenantContext.currentOrDefault();
+        Glass3dConfigurationEntity e = configurationRepository.findByIdAndCompanyId(id, companyId)
+                .orElseThrow(() -> new ResourceNotFoundException("Configuration not found: " + id));
+        return java.util.Map.of(
+                "configurationId", e.getId(),
+                "code", e.getCode(),
+                "material", java.util.Map.of(
+                        "colorHex", e.getColorHex() != null ? e.getColorHex() : "#CFE9F7",
+                        "transmission", e.getTransparency() != null ? e.getTransparency() : new BigDecimal("0.8800"),
+                        "ior", new BigDecimal("1.52"),
+                        "roughness", new BigDecimal("0.05")
+                ),
+                "lighting", java.util.Map.of(
+                        "environment", "STUDIO_HDRI",
+                        "ambientIntensity", 0.65,
+                        "keyLightIntensity", 1.25
+                )
+        );
+    }
+
     private void validateDimensions(Glass3dConfigurationDto dto) {
         if (dto.getWidthMm() != null) {
             if (dto.getWidthMm().compareTo(BigDecimal.valueOf(100)) < 0 || dto.getWidthMm().compareTo(BigDecimal.valueOf(10000)) > 0) {

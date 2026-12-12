@@ -2,6 +2,8 @@ package com.project.modules.glass3dstudio.domain.model;
 
 import com.project.modules.tenancy.api.TenantContext;
 import jakarta.persistence.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
@@ -34,6 +36,7 @@ public class Glass3dMaterialEntity {
     private String colorHex = "#FFFFFF";
     @Column(name = "texture_path", length = 500)
     private String texturePath;
+    @JdbcTypeCode(SqlTypes.JSON)
     @Column(columnDefinition = "jsonb")
     private String properties;
     @Column(nullable = false)

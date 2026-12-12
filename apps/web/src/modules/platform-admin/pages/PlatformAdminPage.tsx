@@ -7,6 +7,7 @@ import {
   Building2,
   CheckCircle2,
   Cog,
+  CreditCard,
   Database,
   History,
   KeyRound,
@@ -26,6 +27,7 @@ import {
 } from '../../../shared/api/endpoints';
 import { GlobalUserDirectoryPanel } from '../components/GlobalUserDirectoryPanel';
 import { RbacMatrixEditor } from '../components/RbacMatrixEditor';
+import { SubscriptionsPanel } from '../components/SubscriptionsPanel';
 import { useAppToast } from '../../../App';
 import { Button } from '../../../shared/components/ui/Button';
 import { StatusBadge } from '../../../shared/components/ui/StatusBadge';
@@ -34,6 +36,7 @@ import { getApiErrorMessage } from '../../../shared/utilities/errors';
 export type TabId =
   | 'overview'
   | 'companies'
+  | 'subscriptions'
   | 'onboarding'
   | 'features'
   | 'registry'
@@ -378,6 +381,7 @@ export function PlatformAdminPage() {
         {[
           { id: 'overview' as TabId, label: 'Platform Overview', icon: LayoutDashboard },
           { id: 'companies' as TabId, label: 'Company Management', icon: Building2 },
+          { id: 'subscriptions' as TabId, label: 'Subscriptions & Billing', icon: CreditCard },
           { id: 'onboarding' as TabId, label: 'Company Onboarding', icon: Plus },
           { id: 'features' as TabId, label: 'Feature Management', icon: Cog },
           { id: 'registry' as TabId, label: 'Feature Registry', icon: Database },
@@ -641,6 +645,10 @@ export function PlatformAdminPage() {
       {/* ======================================================== */}
       {/* 3. COMPANY ONBOARDING WIZARD                             */}
       {/* ======================================================== */}
+      {activeTab === 'subscriptions' && (
+        <SubscriptionsPanel companies={companies} />
+      )}
+
       {activeTab === 'onboarding' && (
         <div className="max-w-3xl mx-auto bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-6">
           <div className="border-b border-slate-100 pb-4">

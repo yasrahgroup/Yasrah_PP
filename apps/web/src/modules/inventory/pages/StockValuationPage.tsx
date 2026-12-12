@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { DollarSign, RefreshCw } from 'lucide-react';
 import { useAppToast } from '../../../App';
 import { Button } from '../../../shared/components/ui/Button';
@@ -13,7 +13,7 @@ export function StockValuationPage() {
   const [materials, setMaterials] = useState<RawMaterialItem[]>([]);
   const [availability, setAvailability] = useState<StockAvailabilityItem[]>([]);
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     try {
       const [val, mats, avail] = await Promise.all([getValuation(), listMaterials(), getAvailability()]);
       setValuation(val);
@@ -22,11 +22,11 @@ export function StockValuationPage() {
     } catch (err) {
       toast.error('Load Failed', getApiErrorMessage(err, 'Could not load valuation'));
     }
-  };
+  }, [getAvailability, getValuation, listMaterials, toast]);
 
   useEffect(() => {
     void loadData();
-  }, []);
+  }, [loadData]);
 
   const costMap = new Map(materials.map((m) => [m.id, m.unit_cost || 0]));
 

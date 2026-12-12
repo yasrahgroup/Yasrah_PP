@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Plus, RefreshCw, Search, Recycle } from 'lucide-react';
 import { useAppToast } from '../../../App';
 import { Button } from '../../../shared/components/ui/Button';
@@ -20,7 +20,7 @@ export function ScrapBreakagePage() {
   const [reason, setReason] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     try {
       const [mats, avail] = await Promise.all([listMaterials(), getAvailability()]);
       setMaterials(mats);
@@ -28,11 +28,11 @@ export function ScrapBreakagePage() {
     } catch (err) {
       toast.error('Load Failed', getApiErrorMessage(err, 'Could not load materials'));
     }
-  };
+  }, [getAvailability, listMaterials, toast]);
 
   useEffect(() => {
     void loadData();
-  }, []);
+  }, [loadData]);
 
   const handleCreate = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();

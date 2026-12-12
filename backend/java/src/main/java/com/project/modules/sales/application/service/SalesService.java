@@ -2,6 +2,7 @@ package com.project.modules.sales.application.service;
 
 import com.project.modules.authorization.application.service.AuthorizationEvaluator;
 import com.project.modules.crm.api.OpportunitySalesOrderPort;
+import com.project.modules.sales.api.SalesOrderDeliveryPort;
 import com.project.modules.glassengineering.infrastructure.repository.ProductRepository;
 import com.project.modules.platformsettings.domain.exception.BusinessRuleException;
 import com.project.modules.platformsettings.domain.exception.ConflictException;
@@ -27,7 +28,7 @@ import java.util.Map;
 import java.util.UUID;
 
 @Service
-public class SalesService implements OpportunitySalesOrderPort {
+public class SalesService implements OpportunitySalesOrderPort, SalesOrderDeliveryPort {
 
     private final SalesEnquiryRepository enquiryRepo;
     private final QuotationRepository quotationRepo;
@@ -38,6 +39,7 @@ public class SalesService implements OpportunitySalesOrderPort {
     private final ProductionOrderRepository productionOrderRepo;
     private final ProductRepository productRepo;
     private final AuthorizationEvaluator authorizationEvaluator;
+    private final SalesContractRepository contractRepo;
 
     public SalesService(
             SalesEnquiryRepository enquiryRepo,
@@ -50,6 +52,23 @@ public class SalesService implements OpportunitySalesOrderPort {
             ProductRepository productRepo,
             AuthorizationEvaluator authorizationEvaluator
     ) {
+        this(enquiryRepo, quotationRepo, quotationItemRepo, salesOrderRepo, amendmentRepo,
+                entitlementPortProvider, productionOrderRepo, productRepo, authorizationEvaluator, null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public SalesService(
+            SalesEnquiryRepository enquiryRepo,
+            QuotationRepository quotationRepo,
+            QuotationItemRepository quotationItemRepo,
+            SalesOrderRepository salesOrderRepo,
+            SalesOrderAmendmentRepository amendmentRepo,
+            org.springframework.beans.factory.ObjectProvider<EntitlementPort> entitlementPortProvider,
+            ProductionOrderRepository productionOrderRepo,
+            ProductRepository productRepo,
+            AuthorizationEvaluator authorizationEvaluator,
+            org.springframework.beans.factory.ObjectProvider<SalesContractRepository> contractRepoProvider
+    ) {
         this.enquiryRepo = enquiryRepo;
         this.quotationRepo = quotationRepo;
         this.quotationItemRepo = quotationItemRepo;
@@ -59,6 +78,7 @@ public class SalesService implements OpportunitySalesOrderPort {
         this.productionOrderRepo = productionOrderRepo;
         this.productRepo = productRepo;
         this.authorizationEvaluator = authorizationEvaluator;
+        this.contractRepo = contractRepoProvider != null ? contractRepoProvider.getIfAvailable() : null;
     }
 
     private void consumeQuota(UUID tenantId, String quotaCode, String idempotencyKey, String resourceType) {
@@ -188,6 +208,12 @@ public class SalesService implements OpportunitySalesOrderPort {
             }
         }
         q.setSubtotal(subtotal);
+        if (q.getDiscountAmount() != null && q.getDiscountAmount().signum() < 0) {
+            throw new IllegalArgumentException("Discount amount cannot be negative");
+        }
+        if (q.getDiscountAmount() != null && subtotal.signum() > 0 && q.getDiscountAmount().compareTo(subtotal) > 0) {
+            throw new IllegalArgumentException("Discount amount cannot exceed quotation subtotal");
+        }
         BigDecimal net = subtotal.subtract(q.getDiscountAmount()).max(BigDecimal.ZERO);
         BigDecimal tax = net.multiply(q.getTaxPercent()).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
         q.setTaxAmount(tax);
@@ -218,13 +244,46 @@ public class SalesService implements OpportunitySalesOrderPort {
             throw new ConflictException("Self-approval is not permitted: the quotation creator must be different from the approver");
         }
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (!authorizationEvaluator.canApproveMakerChecker(auth, q.getCreatedBy())) {
+        if (!authorizationEvaluator.canApproveMakerChecker(auth, "SALES.APPROVE", null)) {
             throw new AccessDeniedException("Segregation of Duties violation: quotation creator cannot approve their own quotation");
         }
+        enforceDiscountApprovalThreshold(q, auth);
         q.setStatus("APPROVED");
         q.setApprovedBy(actor());
         q.setApprovedAt(Instant.now());
         return toQuotationResponse(quotationRepo.save(q));
+    }
+
+    private void enforceDiscountApprovalThreshold(QuotationEntity q, Authentication auth) {
+        if (q.getSubtotal() == null || q.getSubtotal().signum() <= 0 || q.getDiscountAmount() == null) {
+            return;
+        }
+        BigDecimal discountPct = q.getDiscountAmount()
+                .multiply(BigDecimal.valueOf(100))
+                .divide(q.getSubtotal(), 2, RoundingMode.HALF_UP);
+        boolean isExecutive = hasAnyRole(auth, "COMPANY_OWNER", "COMPANY_ADMIN", "SALES_DIRECTOR");
+        boolean isSeniorFinance = isExecutive || hasAnyRole(auth, "FINANCE_MANAGER");
+        if (discountPct.compareTo(new BigDecimal("25.00")) > 0 && !isExecutive) {
+            throw new AccessDeniedException("Discounts above 25% require SALES_DIRECTOR, COMPANY_ADMIN, or COMPANY_OWNER approval");
+        }
+        if (discountPct.compareTo(new BigDecimal("10.00")) > 0 && !isSeniorFinance) {
+            throw new AccessDeniedException("Discounts above 10% require FINANCE_MANAGER, SALES_DIRECTOR, COMPANY_ADMIN, or COMPANY_OWNER approval");
+        }
+    }
+
+    private boolean hasAnyRole(Authentication auth, String... roles) {
+        if (auth == null || auth.getAuthorities() == null) {
+            return false;
+        }
+        for (var authority : auth.getAuthorities()) {
+            String name = authority.getAuthority();
+            for (String role : roles) {
+                if (("ROLE_" + role).equals(name) || role.equals(name)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     @Transactional
@@ -283,6 +342,148 @@ public class SalesService implements OpportunitySalesOrderPort {
         q.setStatus("CONVERTED");
         quotationRepo.save(q);
         return toSalesOrderResponse(saved);
+    }
+
+    /** SALES-002: Role-based discount approval thresholds */
+    public List<Map<String, Object>> getApprovalThresholds() {
+        return List.of(
+                Map.of("role", "SALES_MANAGER", "maxDiscountPercent", 10),
+                Map.of("role", "FINANCE_MANAGER", "maxDiscountPercent", 25),
+                Map.of("role", "SALES_DIRECTOR", "maxDiscountPercent", 100),
+                Map.of("role", "COMPANY_ADMIN", "maxDiscountPercent", 100),
+                Map.of("role", "COMPANY_OWNER", "maxDiscountPercent", 100)
+        );
+    }
+
+    /** SALES-006: Weighted sales forecasting across active quotations and orders */
+    @Transactional(readOnly = true)
+    public Map<String, Object> getSalesForecast() {
+        UUID tenantId = TenantContext.currentOrDefault();
+        List<QuotationEntity> quotes = quotationRepo.findByTenantIdOrderByCreatedAtDesc(tenantId);
+        List<SalesOrderEntity> orders = salesOrderRepo.findByTenantIdOrderByCreatedAtDesc(tenantId);
+        BigDecimal weightedPipeline = BigDecimal.ZERO;
+        for (QuotationEntity q : quotes) {
+            BigDecimal amt = q.getTotalAmount() != null ? q.getTotalAmount() : BigDecimal.ZERO;
+            BigDecimal weight = switch (q.getStatus() != null ? q.getStatus() : "DRAFT") {
+                case "ACCEPTED" -> new BigDecimal("0.90");
+                case "SENT" -> new BigDecimal("0.60");
+                case "APPROVED" -> new BigDecimal("0.50");
+                case "PENDING_APPROVAL" -> new BigDecimal("0.30");
+                default -> new BigDecimal("0.15");
+            };
+            weightedPipeline = weightedPipeline.add(amt.multiply(weight));
+        }
+        BigDecimal committedOrders = orders.stream()
+                .map(o -> o.getTotalAmount() != null ? o.getTotalAmount() : BigDecimal.ZERO)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        return Map.of(
+                "committedRevenue", committedOrders.setScale(2, RoundingMode.HALF_UP),
+                "weightedPipeline", weightedPipeline.setScale(2, RoundingMode.HALF_UP),
+                "projectedTotalRevenue", committedOrders.add(weightedPipeline).setScale(2, RoundingMode.HALF_UP),
+                "activeQuotationsCount", quotes.size(),
+                "ordersCount", orders.size()
+        );
+    }
+
+    /** SALES-004 & SALES-003: Contract Management & E-Signature */
+    @Transactional(readOnly = true)
+    public List<SalesContractEntity> listContracts() {
+        if (contractRepo == null) return List.of();
+        return contractRepo.findByTenantIdOrderByCreatedAtDesc(TenantContext.currentOrDefault());
+    }
+
+    @Transactional
+    public SalesContractEntity createContract(
+            UUID customerId, UUID quotationId, UUID salesOrderId, String title,
+            BigDecimal totalValue, String currencyCode, LocalDate startDate, LocalDate endDate
+    ) {
+        if (contractRepo == null) throw new IllegalStateException("SalesContractRepository is not available");
+        if (customerId == null || title == null || title.isBlank()) {
+            throw new IllegalArgumentException("Customer ID and contract title are required");
+        }
+        SalesContractEntity c = new SalesContractEntity();
+        c.setTenantId(TenantContext.currentOrDefault());
+        c.setContractNo(nextNo("CTR"));
+        c.setCustomerId(customerId);
+        c.setQuotationId(quotationId);
+        c.setSalesOrderId(salesOrderId);
+        c.setTitle(title.trim());
+        c.setTotalValue(totalValue != null ? totalValue : BigDecimal.ZERO);
+        c.setCurrencyCode(currencyCode != null ? currencyCode : "AED");
+        c.setStartDate(startDate);
+        c.setEndDate(endDate);
+        c.setStatus("DRAFT");
+        return contractRepo.save(c);
+    }
+
+    @Transactional
+    public SalesContractEntity signContract(UUID contractId, String signerName, String signaturePayload) {
+        if (contractRepo == null) throw new IllegalStateException("SalesContractRepository is not available");
+        if (signerName == null || signerName.isBlank() || signaturePayload == null || signaturePayload.isBlank()) {
+            throw new IllegalArgumentException("Signer name and signature payload are required");
+        }
+        UUID tenantId = TenantContext.currentOrDefault();
+        SalesContractEntity c = contractRepo.findByIdAndTenantId(contractId, tenantId)
+                .orElseThrow(() -> new ResourceNotFoundException("Sales contract not found"));
+        if ("SIGNED".equalsIgnoreCase(c.getStatus())) {
+            throw new ConflictException("Contract is already signed");
+        }
+        c.setSignedBy(signerName.trim());
+        c.setSignatureHash(sha256Hex(contractId + ":" + signerName.trim() + ":" + signaturePayload));
+        c.setSignedAt(Instant.now());
+        c.setStatus("SIGNED");
+        return contractRepo.save(c);
+    }
+
+    /** SALES-007: Recurring Orders */
+    @Transactional
+    public SalesOrderResponse createRecurringOrder(UUID sourceOrderId) {
+        UUID tenantId = TenantContext.currentOrDefault();
+        SalesOrderEntity src = salesOrderRepo.findByIdAndTenantId(sourceOrderId, tenantId)
+                .orElseThrow(() -> new ResourceNotFoundException("Source sales order not found"));
+        SalesOrderEntity copy = new SalesOrderEntity();
+        copy.setTenantId(tenantId);
+        copy.setSalesOrderNo(nextNo("SO"));
+        consumeQuota(tenantId, "SALES_ORDERS", "sales-order:" + copy.getSalesOrderNo(), "SALES_ORDER");
+        copy.setCustomerId(src.getCustomerId());
+        copy.setProjectId(src.getProjectId());
+        copy.setQuotationId(src.getQuotationId());
+        copy.setCustomerPoNumber(src.getCustomerPoNumber());
+        copy.setCurrencyCode(src.getCurrencyCode());
+        copy.setSubtotal(src.getSubtotal());
+        copy.setDiscountAmount(src.getDiscountAmount());
+        copy.setTaxPercent(src.getTaxPercent());
+        copy.setTaxAmount(src.getTaxAmount());
+        copy.setTotalAmount(src.getTotalAmount());
+        copy.setNotes("Recurring order cloned from " + src.getSalesOrderNo());
+        return toSalesOrderResponse(salesOrderRepo.save(copy));
+    }
+
+    private String sha256Hex(String input) {
+        try {
+            byte[] hash = java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(input.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            StringBuilder sb = new StringBuilder();
+            for (byte b : hash) sb.append(String.format("%02x", b));
+            return sb.toString();
+        } catch (Exception e) {
+            throw new IllegalStateException("SHA-256 unavailable", e);
+        }
+    }
+
+    @Override
+    @Transactional
+    public void syncDeliveryStatus(UUID salesOrderId, UUID tenantId, String deliveryStatus) {
+        if (salesOrderId == null || deliveryStatus == null || deliveryStatus.isBlank()) {
+            return;
+        }
+        salesOrderRepo.findByIdAndTenantId(salesOrderId, tenantId).ifPresent(so -> {
+            String normalized = deliveryStatus.trim().toUpperCase();
+            if ("DISPATCHED".equals(normalized) || "DELIVERED".equals(normalized)) {
+                so.setStatus(normalized);
+                salesOrderRepo.save(so);
+            }
+        });
     }
 
     @Override
@@ -380,7 +581,7 @@ public class SalesService implements OpportunitySalesOrderPort {
         po.setAreaM2(totalArea.compareTo(BigDecimal.ZERO) > 0 ? totalArea : BigDecimal.ONE);
         po.setDeliveryDate(so.getDeliveryDate() != null ? so.getDeliveryDate() : LocalDate.now().plusDays(14));
         po.setInstructions("Released from Sales Order " + so.getSalesOrderNo() + (so.getCustomerPoNumber() != null ? " (PO: " + so.getCustomerPoNumber() + ")" : ""));
-        po.setStatus(OrderStatus.CONFIRMED);
+        po.setStatus(OrderStatus.READY_FOR_JOB_CARD);
         ProductionOrderEntity savedPo = productionOrderRepo.saveAndFlush(po);
 
         so.setProductionOrderId(savedPo.getId());

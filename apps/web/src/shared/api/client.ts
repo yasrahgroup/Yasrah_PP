@@ -10,10 +10,29 @@ const instance = axios.create({
 });
 
 instance.interceptors.request.use((config) => {
+  const url = config.url ?? '';
+  const isPublicAuthRequest =
+    url.includes('/auth/login') ||
+    url.includes('/auth/mfa/verify') ||
+    url.includes('/auth/password-reset');
+
   const token = sessionStorage.getItem('access_token');
-  if (token) {
+  if (token && !isPublicAuthRequest) {
     config.headers.Authorization = `Bearer ${token}`;
   }
+
+  // Never attach stale X-Tenant-Id for platform-scoped calls unless an explicit
+  // diagnostic target tenant header was provided by the caller.
+  const isPlatformScopedCall =
+    url.includes('/api/v1/platform/') ||
+    url.includes('/api/v1/auth/') ||
+    url.includes('/api/v1/authz/') ||
+    url.includes('/api/v1/subscriptions');
+  if (isPlatformScopedCall && config.headers && !config.headers['X-Tenant-Id'] && !config.headers['x-tenant-id']) {
+    delete config.headers['X-Tenant-Id'];
+    delete config.headers['x-tenant-id'];
+  }
+
   return config;
 });
 
@@ -40,10 +59,13 @@ instance.interceptors.response.use(
   },
   async (error) => {
     const original = error.config as RetryableConfig | undefined;
+    const url = original?.url ?? '';
     const isAuthPath =
-      original?.url?.includes('/auth/login') ||
-      original?.url?.includes('/auth/refresh') ||
-      original?.url?.includes('/auth/logout');
+      url.includes('/auth/login') ||
+      url.includes('/auth/refresh') ||
+      url.includes('/auth/logout') ||
+      url.includes('/auth/mfa/verify') ||
+      url.includes('/auth/password-reset');
 
     if (error.response?.status === 401 && original && !original._retry && !isAuthPath) {
       const refreshToken = sessionStorage.getItem('refresh_token');
@@ -82,7 +104,7 @@ instance.interceptors.response.use(
       }
     }
 
-    if (error.response?.status === 401 && !original?.url?.includes('/auth/login')) {
+    if (error.response?.status === 401 && !isAuthPath) {
       sessionStorage.removeItem('access_token');
       sessionStorage.removeItem('refresh_token');
       sessionStorage.removeItem('user');

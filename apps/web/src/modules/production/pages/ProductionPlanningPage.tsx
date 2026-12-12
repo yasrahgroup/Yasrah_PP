@@ -109,7 +109,7 @@ export function ProductionPlanningPage() {
               <label className="label">Work Center</label>
               <select className="input" value={machineForm.workCenterId} onChange={(e) => setMachineForm({ ...machineForm, workCenterId: e.target.value })}>
                 <option value="">-- Optional --</option>
-                {workCenters.map((w: any) => <option key={w.id} value={w.id}>{w.code} — {w.name}</option>)}
+                {workCenters.map((w: { id: string; code?: string; name?: string }) => <option key={w.id} value={w.id}>{w.code} — {w.name}</option>)}
               </select>
             </div>
             <button type="button" className="btn-primary w-full" disabled={!machineForm.machineCode || !machineForm.name} onClick={() => createMachineMutation.mutate()}>Add Machine</button>
@@ -120,7 +120,7 @@ export function ProductionPlanningPage() {
               <table className="table">
                 <thead><tr><th>Code</th><th>Name</th><th>Stage</th><th>Capacity/hr</th><th>Status</th></tr></thead>
                 <tbody>
-                  {machines.map((m: any) => (
+                  {machines.map((m: { id: string; machineCode?: string; name?: string; stage?: string; capacityPerHour?: number; status?: string }) => (
                     <tr key={m.id}><td className="font-mono text-xs">{m.machineCode}</td><td className="font-medium">{m.name}</td><td><span className="badge-neutral">{m.stage}</span></td><td>{m.capacityPerHour}</td><td><span className="badge-success">{m.status}</span></td></tr>
                   ))}
                   {machines.length === 0 && <tr><td colSpan={5} className="text-center text-[var(--color-text-muted)] py-6">No machines registered.</td></tr>}
@@ -139,7 +139,7 @@ export function ProductionPlanningPage() {
               <label className="label">Machine</label>
               <select className="input" value={scheduleForm.machineId} onChange={(e) => setScheduleForm({ ...scheduleForm, machineId: e.target.value })}>
                 <option value="">-- Select Machine --</option>
-                {machines.map((m: any) => <option key={m.id} value={m.id}>{m.machineCode} — {m.name}</option>)}
+                {machines.map((m: { id: string; machineCode?: string; name?: string }) => <option key={m.id} value={m.id}>{m.machineCode} — {m.name}</option>)}
               </select>
             </div>
             <div><label className="label">Start</label><input type="datetime-local" className="input" value={scheduleForm.scheduledStart} onChange={(e) => setScheduleForm({ ...scheduleForm, scheduledStart: e.target.value })} /></div>
@@ -158,7 +158,7 @@ export function ProductionPlanningPage() {
               <table className="table">
                 <thead><tr><th>Start</th><th>End</th><th>Priority</th><th>Status</th></tr></thead>
                 <tbody>
-                  {schedules.map((s: any) => (
+                  {schedules.map((s: { id: string; scheduledStart: string; scheduledEnd: string; priority?: string; status?: string }) => (
                     <tr key={s.id}><td className="text-xs">{new Date(s.scheduledStart).toLocaleString()}</td><td className="text-xs">{new Date(s.scheduledEnd).toLocaleString()}</td><td><span className="badge-warning">{s.priority}</span></td><td><span className="badge-info">{s.status}</span></td></tr>
                   ))}
                   {schedules.length === 0 && <tr><td colSpan={4} className="text-center text-[var(--color-text-muted)] py-6">No schedules created.</td></tr>}
@@ -184,7 +184,7 @@ export function ProductionPlanningPage() {
               <table className="table">
                 <thead><tr><th>Code</th><th>Name</th><th>Device ID</th><th>Status</th></tr></thead>
                 <tbody>
-                  {terminals.map((t: any) => (
+                  {terminals.map((t: { id: string; terminalCode?: string; name?: string; deviceIdentifier?: string; status?: string }) => (
                     <tr key={t.id}><td className="font-mono text-xs">{t.terminalCode}</td><td>{t.name}</td><td className="font-mono text-xs">{t.deviceIdentifier || '—'}</td><td><span className="badge-success">{t.status}</span></td></tr>
                   ))}
                   {terminals.length === 0 && <tr><td colSpan={4} className="text-center text-[var(--color-text-muted)] py-6">No terminals registered.</td></tr>}

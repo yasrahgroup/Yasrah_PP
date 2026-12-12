@@ -246,6 +246,12 @@ public class FinanceController {
         return financeService.getCashFlow();
     }
 
+    @GetMapping("/reconciliation")
+    @PreAuthorize("@authz.hasPermission(authentication, 'FINANCE.READ')")
+    public Map<String, Object> reconciliation() {
+        return financeService.reconcileFinancials();
+    }
+
     // ============ BANK ACCOUNTS & RECONCILIATION ============
 
     @GetMapping("/bank-accounts")

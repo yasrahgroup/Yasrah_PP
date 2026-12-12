@@ -1,8 +1,10 @@
 package com.project.modules.security.application.service;
 
 import com.project.modules.auditmanagement.application.service.SecurityAuditService;
+import com.project.modules.tenancy.api.TenantContext;
 import com.project.modules.tenancy.domain.model.TenantEntity;
 import com.project.modules.tenancy.infrastructure.repository.TenantRepository;
+import jakarta.persistence.EntityManager;
 
 import com.project.modules.platformsettings.config.AppProperties;
 import com.project.modules.security.application.dto.AuthDtos.*;
@@ -11,11 +13,14 @@ import com.project.modules.identity.domain.model.UserEntity;
 import com.project.modules.security.infrastructure.repository.RefreshTokenRepository;
 import com.project.modules.identity.infrastructure.repository.UserRepository;
 import io.jsonwebtoken.Claims;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
@@ -33,6 +38,8 @@ public class AuthService {
     private final AppProperties properties;
     private final TenantRepository tenantRepository;
     private final RefreshTokenReuseService refreshTokenReuseService;
+    private final EntityManager entityManager;
+    private final TokenRevocationService tokenRevocationService;
 
     public AuthService(
             UserRepository userRepository,
@@ -42,7 +49,42 @@ public class AuthService {
             JwtService jwtService,
             AppProperties properties,
             TenantRepository tenantRepository,
-            RefreshTokenReuseService refreshTokenReuseService
+            RefreshTokenReuseService refreshTokenReuseService,
+            EntityManager entityManager
+    ) {
+        this(userRepository, refreshTokenRepository, securityAuditService, passwordEncoder, jwtService,
+                properties, tenantRepository, refreshTokenReuseService, entityManager, (TokenRevocationService) null);
+    }
+
+    @Autowired
+    public AuthService(
+            UserRepository userRepository,
+            RefreshTokenRepository refreshTokenRepository,
+            SecurityAuditService securityAuditService,
+            PasswordEncoder passwordEncoder,
+            JwtService jwtService,
+            AppProperties properties,
+            TenantRepository tenantRepository,
+            RefreshTokenReuseService refreshTokenReuseService,
+            EntityManager entityManager,
+            ObjectProvider<TokenRevocationService> tokenRevocationServiceProvider
+    ) {
+        this(userRepository, refreshTokenRepository, securityAuditService, passwordEncoder, jwtService,
+                properties, tenantRepository, refreshTokenReuseService, entityManager,
+                tokenRevocationServiceProvider != null ? tokenRevocationServiceProvider.getIfAvailable() : null);
+    }
+
+    public AuthService(
+            UserRepository userRepository,
+            RefreshTokenRepository refreshTokenRepository,
+            SecurityAuditService securityAuditService,
+            PasswordEncoder passwordEncoder,
+            JwtService jwtService,
+            AppProperties properties,
+            TenantRepository tenantRepository,
+            RefreshTokenReuseService refreshTokenReuseService,
+            EntityManager entityManager,
+            TokenRevocationService tokenRevocationService
     ) {
         this.userRepository = userRepository;
         this.refreshTokenRepository = refreshTokenRepository;
@@ -52,10 +94,25 @@ public class AuthService {
         this.properties = properties;
         this.tenantRepository = tenantRepository;
         this.refreshTokenReuseService = refreshTokenReuseService;
+        this.entityManager = entityManager;
+        this.tokenRevocationService = tokenRevocationService;
     }
 
     @Transactional
     public TokenResponse login(LoginRequest request, String ipAddress) {
+        if (TenantContext.getTenantId() == null && request.username() != null) {
+            Object rawTid = entityManager
+                    .createNativeQuery("SELECT resolve_login_user_tenant_id(:uname)")
+                    .setParameter("uname", request.username())
+                    .getSingleResult();
+            if (rawTid != null) {
+                UUID resolvedTid = rawTid instanceof UUID u ? u : UUID.fromString(rawTid.toString());
+                TenantContext.setTenantId(resolvedTid);
+                entityManager.createNativeQuery("SELECT set_config('app.current_tenant_id', :tid, true)")
+                        .setParameter("tid", resolvedTid.toString())
+                        .getSingleResult();
+            }
+        }
         UserEntity user = userRepository.findByUsername(request.username()).orElse(null);
         if (user == null || !passwordEncoder.matches(request.password(), user.getPasswordHash())) {
             securityAuditService.recordEvent(user != null ? user.getId() : null, request.username(), "LOGIN_FAILED", ipAddress,
@@ -97,6 +154,27 @@ public class AuthService {
         Claims claims = jwtService.parseAndValidate(request.refreshToken(), "refresh");
         if (claims == null) {
             throw new BadCredentialsException("Invalid or expired refresh token");
+        }
+
+        if (TenantContext.getTenantId() == null) {
+            UUID tokenUserId = null;
+            try {
+                tokenUserId = UUID.fromString(claims.getSubject());
+            } catch (IllegalArgumentException ignored) {
+            }
+            if (tokenUserId != null) {
+                Object rawTid = entityManager
+                        .createNativeQuery("SELECT resolve_user_tenant_id_by_id(:uid)")
+                        .setParameter("uid", tokenUserId)
+                        .getSingleResult();
+                if (rawTid != null) {
+                    UUID resolvedTid = rawTid instanceof UUID u ? u : UUID.fromString(rawTid.toString());
+                    TenantContext.setTenantId(resolvedTid);
+                    entityManager.createNativeQuery("SELECT set_config('app.current_tenant_id', :tid, true)")
+                            .setParameter("tid", resolvedTid.toString())
+                            .getSingleResult();
+                }
+            }
         }
 
         String tokenHash = JwtService.sha256Hex(request.refreshToken());
@@ -154,7 +232,34 @@ public class AuthService {
 
     @Transactional
     public void logout(UUID userId, String refreshToken, String ipAddress) {
+        logout(userId, refreshToken, null, ipAddress);
+    }
+
+    @Transactional
+    public void logout(UUID userId, String refreshToken, String accessToken, String ipAddress) {
+        if (TenantContext.getTenantId() == null && userId != null) {
+            Object rawTid = entityManager
+                    .createNativeQuery("SELECT resolve_user_tenant_id_by_id(:uid)")
+                    .setParameter("uid", userId)
+                    .getSingleResult();
+            if (rawTid != null) {
+                UUID resolvedTid = rawTid instanceof UUID u ? u : UUID.fromString(rawTid.toString());
+                TenantContext.setTenantId(resolvedTid);
+                entityManager.createNativeQuery("SELECT set_config('app.current_tenant_id', :tid, true)")
+                        .setParameter("tid", resolvedTid.toString())
+                        .getSingleResult();
+            }
+        }
         Instant now = Instant.now();
+        if (tokenRevocationService != null && accessToken != null && !accessToken.isBlank()) {
+            Claims accessClaims = jwtService.parseAndValidate(accessToken, "access");
+            if (accessClaims != null && accessClaims.getId() != null && accessClaims.getExpiration() != null) {
+                Duration remaining = Duration.between(now, accessClaims.getExpiration().toInstant());
+                if (!remaining.isNegative() && !remaining.isZero()) {
+                    tokenRevocationService.revokeToken(accessClaims.getId(), remaining);
+                }
+            }
+        }
         if (refreshToken != null && !refreshToken.isBlank()) {
             String hash = JwtService.sha256Hex(refreshToken);
             refreshTokenRepository.findByTokenHash(hash).ifPresent(entity -> {
@@ -165,6 +270,9 @@ public class AuthService {
             List<RefreshTokenEntity> active = refreshTokenRepository.findByUserIdAndRevokedAtIsNull(userId);
             active.forEach(t -> t.setRevokedAt(now));
             refreshTokenRepository.saveAll(active);
+            if (tokenRevocationService != null) {
+                tokenRevocationService.revokeAllForUser(userId, Duration.ofMinutes(properties.getAccessTokenMinutes()));
+            }
         }
         securityAuditService.recordEvent(userId, null, "LOGOUT", ipAddress, Map.of());
     }
@@ -175,6 +283,9 @@ public class AuthService {
         Instant now = Instant.now();
         active.forEach(t -> t.setRevokedAt(now));
         refreshTokenRepository.saveAll(active);
+        if (tokenRevocationService != null) {
+            tokenRevocationService.revokeAllForUser(targetUserId, Duration.ofMinutes(properties.getAccessTokenMinutes()));
+        }
         securityAuditService.recordEvent(targetUserId, actorUsername, "SESSIONS_REVOKED", null,
                 Map.of("revoked_count", active.size(), "actor_id", actorId != null ? actorId.toString() : "system"));
         return active.size();

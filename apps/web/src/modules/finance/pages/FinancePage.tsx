@@ -196,7 +196,7 @@ export function FinancePage() {
 
   const updateTaxConfigMutation = useMutation({
     mutationFn: (taxCode: string) => {
-      const cfg = taxConfigs.find((t: any) => t.taxCode === taxCode);
+      const cfg = taxConfigs.find((t: { taxCode: string; countryCode?: string; ratePercent?: number }) => t.taxCode === taxCode);
       return financeApi.updateSettings({
         taxCode,
         countryCode: cfg?.countryCode || 'AE',
@@ -233,7 +233,7 @@ export function FinancePage() {
               value={settings?.taxCode || summary?.tax_code || 'VAT_5'}
               onChange={(e) => updateTaxConfigMutation.mutate(e.target.value)}
             >
-              {taxConfigs.map((t: any) => (
+              {taxConfigs.map((t: { taxCode: string; countryCode?: string; taxName?: string; ratePercent?: number }) => (
                 <option key={t.taxCode} value={t.taxCode}>
                   {t.countryCode} — {t.taxName} ({t.ratePercent}%)
                 </option>
@@ -339,7 +339,7 @@ export function FinancePage() {
                 </tr>
               </thead>
               <tbody className="divide-y">
-                {invoices.map((inv: any) => (
+                {invoices.map((inv: { id: string; invoiceNo?: string; customerName?: string; currency?: string; subtotal?: number; vatAmount?: number; totalAmount?: number; balanceDue: number; status: string }) => (
                   <tr key={inv.id}>
                     <td className="px-4 py-3 font-medium">{inv.invoiceNo}</td>
                     <td className="px-4 py-3">{inv.customerName}</td>
@@ -381,7 +381,7 @@ export function FinancePage() {
             <tbody className="divide-y">
               {apInvoices.length === 0 ? (
                 <tr><td colSpan={8} className="px-4 py-6 text-center text-slate-400">No supplier invoices pending.</td></tr>
-              ) : apInvoices.map((ap: any) => (
+              ) : apInvoices.map((ap: { id: string; invoiceNumber?: string; supplierName?: string; currency?: string; totalAmount?: number; paidAmount?: number; balanceDue?: number; matchStatus?: string; status: string }) => (
                 <tr key={ap.id}>
                   <td className="px-4 py-3 font-medium">{ap.invoiceNumber}</td>
                   <td className="px-4 py-3">{ap.supplierName}</td>
@@ -430,7 +430,7 @@ export function FinancePage() {
                 </tr>
               </thead>
               <tbody className="divide-y">
-                {expenses.map((exp: any) => (
+                {expenses.map((exp: { id: string; expenseNo?: string; vendorName?: string; currency?: string; amountExclVat?: number; vatAmount?: number; totalAmount?: number }) => (
                   <tr key={exp.id}>
                     <td className="px-4 py-3 font-medium">{exp.expenseNo}</td>
                     <td className="px-4 py-3">{exp.vendorName}</td>
@@ -475,7 +475,7 @@ export function FinancePage() {
                 </tr>
               </thead>
               <tbody className="divide-y">
-                {coa.map((a: any) => (
+                {coa.map((a: { id: string; accountCode?: string; name?: string; accountType: string; subType?: string }) => (
                   <tr key={a.id}>
                     <td className="px-4 py-3 font-mono font-medium">{a.accountCode}</td>
                     <td className="px-4 py-3">{a.name}</td>
@@ -504,7 +504,7 @@ export function FinancePage() {
               </tr>
             </thead>
             <tbody className="divide-y">
-              {journals.map((je: any) => (
+              {journals.map((je: { id: string; entryNo?: string; entryDate?: string; referenceType?: string; description?: string; totalDebit?: number; totalCredit?: number; status: string }) => (
                 <tr key={je.id}>
                   <td className="px-4 py-3 font-mono font-medium">{je.entryNo}</td>
                   <td className="px-4 py-3">{je.entryDate}</td>
@@ -535,7 +535,7 @@ export function FinancePage() {
             </Button>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            {bankAccounts.map((ba: any) => (
+            {bankAccounts.map((ba: { id: string; accountName?: string; bankName?: string; accountNumber?: string; currency?: string; currentBalance?: number }) => (
               <div key={ba.id} className="bg-white border border-slate-200 rounded-xl p-4">
                 <div className="font-semibold text-slate-900">{ba.accountName}</div>
                 <div className="text-xs text-slate-500">{ba.bankName} • {ba.accountNumber}</div>
@@ -581,7 +581,7 @@ export function FinancePage() {
                 </tr>
               </thead>
               <tbody className="divide-y">
-                {creditDebitNotes.map((n: any) => (
+                {creditDebitNotes.map((n: { id: string; noteNo?: string; noteType?: string; partyName?: string; currency?: string; totalAmount?: number; status: string }) => (
                   <tr key={n.id}>
                     <td className="px-4 py-3 font-medium">{n.noteNo}</td>
                     <td className="px-4 py-3">{n.noteType}</td>
@@ -606,7 +606,7 @@ export function FinancePage() {
             <table className="w-full text-xs mt-2">
               <thead className="bg-slate-50 text-left"><tr><th className="p-2">Code</th><th className="p-2">Account</th><th className="p-2">Debit</th><th className="p-2">Credit</th></tr></thead>
               <tbody className="divide-y">
-                {(trialBalance?.rows || []).map((r: any) => (
+                {(trialBalance?.rows || []).map((r: { accountId: string; accountCode?: string; accountName?: string; debit?: number; credit?: number }) => (
                   <tr key={r.accountId}><td className="p-2 font-mono">{r.accountCode}</td><td className="p-2">{r.accountName}</td><td className="p-2">{Number(r.debit).toFixed(2)}</td><td className="p-2">{Number(r.credit).toFixed(2)}</td></tr>
                 ))}
               </tbody>
@@ -662,7 +662,7 @@ export function FinancePage() {
                   <tr><th className="p-3">Return No</th><th className="p-3">Period</th><th className="p-3">Country / Tax</th><th className="p-3">Net Payable</th><th className="p-3">Status</th></tr>
                 </thead>
                 <tbody className="divide-y">
-                  {vatHistory.map((v: any) => (
+                  {vatHistory.map((v: { id: string; returnNo?: string; periodFrom?: string; periodTo?: string; countryCode?: string; taxCode?: string; netVatPayable?: number; status: string }) => (
                     <tr key={v.id}><td className="p-3 font-mono">{v.returnNo}</td><td className="p-3 text-xs">{v.periodFrom} → {v.periodTo}</td><td className="p-3 text-xs">{v.countryCode} / {v.taxCode}</td><td className="p-3 font-semibold">{Number(v.netVatPayable).toFixed(2)}</td><td className="p-3"><StatusBadge status={v.status} /></td></tr>
                   ))}
                 </tbody>

@@ -7,6 +7,7 @@ import com.project.modules.subscriptionmanagement.application.service.Subscripti
 import com.project.modules.subscriptionmanagement.application.service.SubscriptionValidationService.SubscriptionStatus;
 import com.project.modules.subscriptionmanagement.application.service.SubscriptionValidationService.UpsertSubscriptionRequest;
 import com.project.modules.subscriptionmanagement.domain.model.SubscriptionPlanEntity;
+import com.project.modules.subscriptionmanagement.domain.model.SubscriptionPaymentEntity;
 import com.project.modules.subscriptionmanagement.domain.model.TenantSubscriptionEntity;
 import com.project.modules.subscriptionmanagement.domain.model.TenantSubscriptionHistoryEntity;
 import com.project.modules.subscriptionmanagement.infrastructure.repository.SubscriptionPlanRepository;
@@ -74,6 +75,18 @@ public class SubscriptionController {
         return lifecycleService.getHistory(TenantContext.requireTenantId());
     }
 
+    @GetMapping("/billing-history")
+    @PreAuthorize("isAuthenticated()")
+    public List<SubscriptionLifecycleService.BillingHistoryEntry> getBillingHistory() {
+        return lifecycleService.getBillingHistory(TenantContext.requireTenantId());
+    }
+
+    @GetMapping("/proration")
+    @PreAuthorize("isAuthenticated()")
+    public SubscriptionLifecycleService.ProrationPreview previewProration(@RequestParam String planCode) {
+        return lifecycleService.previewPlanChange(TenantContext.requireTenantId(), planCode);
+    }
+
     @GetMapping("/plans")
     @PreAuthorize("isAuthenticated()")
     public List<PlanView> listPlans() {
@@ -112,6 +125,50 @@ public class SubscriptionController {
     @PreAuthorize("hasAnyRole('PLATFORM_SUPER_ADMIN','PLATFORM_ADMIN')")
     public List<TenantSubscriptionHistoryEntity> getHistoryForTenant(@PathVariable UUID tenantId) {
         return lifecycleService.getHistory(tenantId);
+    }
+
+    @GetMapping("/{tenantId}/billing-history")
+    @PreAuthorize("hasAnyRole('PLATFORM_SUPER_ADMIN','PLATFORM_ADMIN')")
+    public List<SubscriptionLifecycleService.BillingHistoryEntry> getBillingHistoryForTenant(@PathVariable UUID tenantId) {
+        return lifecycleService.getBillingHistory(tenantId);
+    }
+
+    @GetMapping("/{tenantId}/proration")
+    @PreAuthorize("hasAnyRole('PLATFORM_SUPER_ADMIN','PLATFORM_ADMIN')")
+    public SubscriptionLifecycleService.ProrationPreview previewProrationForTenant(
+            @PathVariable UUID tenantId,
+            @RequestParam String planCode
+    ) {
+        return lifecycleService.previewPlanChange(tenantId, planCode);
+    }
+
+    public record PaymentCaptureRequest(java.math.BigDecimal amount, String currency, String gateway) {}
+    public record PaymentRefundRequest(java.math.BigDecimal refundAmount, String reason) {}
+
+    @GetMapping("/{tenantId}/payments")
+    @PreAuthorize("hasAnyRole('PLATFORM_SUPER_ADMIN','PLATFORM_ADMIN')")
+    public List<SubscriptionPaymentEntity> listPaymentsForTenant(@PathVariable UUID tenantId) {
+        return lifecycleService.listPayments(tenantId);
+    }
+
+    @PostMapping("/{tenantId}/payments")
+    @PreAuthorize("hasAnyRole('PLATFORM_SUPER_ADMIN','PLATFORM_ADMIN')")
+    public SubscriptionPaymentEntity capturePaymentForTenant(
+            @PathVariable UUID tenantId,
+            @RequestBody PaymentCaptureRequest req
+    ) {
+        return lifecycleService.capturePayment(tenantId, req.amount(), req.currency(), req.gateway());
+    }
+
+    @PostMapping("/{tenantId}/payments/{paymentId}/refund")
+    @PreAuthorize("hasAnyRole('PLATFORM_SUPER_ADMIN','PLATFORM_ADMIN')")
+    public SubscriptionPaymentEntity refundPaymentForTenant(
+            @PathVariable UUID tenantId,
+            @PathVariable UUID paymentId,
+            @RequestBody(required = false) PaymentRefundRequest req
+    ) {
+        return lifecycleService.refundPayment(tenantId, paymentId,
+                req != null ? req.refundAmount() : null, req != null ? req.reason() : null);
     }
 
     @PutMapping("/{tenantId}")

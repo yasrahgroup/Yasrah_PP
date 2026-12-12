@@ -41,20 +41,20 @@ public class SiteSurveyController {
     public record AttachmentCreateRequest(@NotBlank String title, String fileType, @NotBlank String fileUrl) {}
 
     @GetMapping
-    @PreAuthorize("@authz.allow(authentication, 'SALES.READ', 'PRODUCTION.ORDER.VIEW')")
+    @PreAuthorize("@authz.allow(authentication, 'SALES.READ', 'SITE_SURVEY')")
     public List<SiteSurveyEntity> list() {
         return surveyService.listSurveys();
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("@authz.allow(authentication, 'SALES.READ', 'PRODUCTION.ORDER.VIEW')")
+    @PreAuthorize("@authz.allow(authentication, 'SALES.READ', 'SITE_SURVEY')")
     public SurveyDetail get(@PathVariable UUID id) {
         return surveyService.getSurvey(id);
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("@authz.allow(authentication, 'SALES.WRITE', 'PRODUCTION.ORDER.CREATE')")
+    @PreAuthorize("@authz.allow(authentication, 'SALES.WRITE', 'SITE_SURVEY')")
     public SiteSurveyEntity create(@Valid @RequestBody SurveyCreateRequest req) {
         return surveyService.createSurvey(
                 req.customerId(), req.projectId(), req.siteName(), req.siteAddress(),
@@ -64,7 +64,7 @@ public class SiteSurveyController {
 
     @PostMapping("/{id}/openings")
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("@authz.allow(authentication, 'SALES.WRITE', 'PRODUCTION.ORDER.CREATE')")
+    @PreAuthorize("@authz.allow(authentication, 'SALES.WRITE', 'SITE_SURVEY')")
     public SiteSurveyOpeningEntity addOpening(@PathVariable UUID id, @Valid @RequestBody OpeningCreateRequest req) {
         return surveyService.addOpening(
                 id, req.openingCode(), req.floorLocation(), req.width(), req.height(),
@@ -75,31 +75,31 @@ public class SiteSurveyController {
 
     @PostMapping("/{id}/attachments")
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("@authz.allow(authentication, 'SALES.WRITE', 'PRODUCTION.ORDER.CREATE')")
+    @PreAuthorize("@authz.allow(authentication, 'SALES.WRITE', 'SITE_SURVEY')")
     public SiteSurveyAttachmentEntity addAttachment(@PathVariable UUID id, @Valid @RequestBody AttachmentCreateRequest req) {
         return surveyService.addAttachment(id, req.title(), req.fileType(), req.fileUrl());
     }
 
     @PostMapping("/{id}/revise")
-    @PreAuthorize("@authz.allow(authentication, 'SALES.WRITE', 'PRODUCTION.ORDER.UPDATE')")
+    @PreAuthorize("@authz.allow(authentication, 'SALES.WRITE', 'SITE_SURVEY')")
     public SiteSurveyEntity revise(@PathVariable UUID id) {
         return surveyService.createNewRevision(id);
     }
 
     @PostMapping("/{id}/submit")
-    @PreAuthorize("@authz.allow(authentication, 'SALES.WRITE', 'PRODUCTION.ORDER.UPDATE')")
+    @PreAuthorize("@authz.allow(authentication, 'SALES.WRITE', 'SITE_SURVEY')")
     public SiteSurveyEntity submit(@PathVariable UUID id) {
         return surveyService.submitSurvey(id);
     }
 
     @PostMapping("/{id}/verify")
-    @PreAuthorize("@authz.allow(authentication, 'SALES.WRITE', 'QUALITY.INSPECT')")
+    @PreAuthorize("@authz.allow(authentication, 'SALES.WRITE', 'SITE_SURVEY')")
     public SiteSurveyEntity verify(@PathVariable UUID id) {
         return surveyService.verifySurvey(id);
     }
 
     @PostMapping("/{id}/approve")
-    @PreAuthorize("@authz.allow(authentication, 'SALES.QUOTATION.APPROVE', 'SALES.WRITE')")
+    @PreAuthorize("@authz.allow(authentication, 'SALES.QUOTATION.APPROVE', 'SITE_SURVEY')")
     public SiteSurveyEntity approve(@PathVariable UUID id) {
         return surveyService.approveSurvey(id);
     }

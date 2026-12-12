@@ -61,6 +61,10 @@ public class E2eDataSeeder implements ApplicationRunner {
         ensureUser(null, "superadmin", "Platform Super Admin", UserRole.PLATFORM_SUPER_ADMIN, true, "ACTIVE", defaultHash);
         ensureUser(null, "platformadmin", "Platform Admin", UserRole.PLATFORM_ADMIN, true, "ACTIVE", defaultHash);
         ensureUser(null, "support", "Platform Support", UserRole.PLATFORM_SUPPORT, true, "ACTIVE", defaultHash);
+        ensureUser(null, "platformsupport", "Platform Support Admin", UserRole.PLATFORM_SUPPORT_ADMIN, true, "ACTIVE", defaultHash);
+        ensureUser(null, "platformfinance", "Platform Finance Admin", UserRole.PLATFORM_FINANCE_ADMIN, true, "ACTIVE", defaultHash);
+        ensureUser(null, "platformops", "Platform Operations Admin", UserRole.PLATFORM_OPERATIONS_ADMIN, true, "ACTIVE", defaultHash);
+        ensureUser(null, "platformauditor", "Platform Auditor", UserRole.PLATFORM_AUDITOR, true, "ACTIVE", defaultHash);
 
         // 3. Seed Default Tenant Personas
         UUID def = TenantContext.DEFAULT_TENANT_ID;

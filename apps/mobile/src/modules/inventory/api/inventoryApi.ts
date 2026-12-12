@@ -3,7 +3,7 @@ import type {
   RawMaterialMovementCreate,
   StockAvailabilityItem,
 } from '@yasrah/api-client';
-import { mesApi } from '../../../api/client';
+import { httpClient, mesApi } from '../../../api/client';
 
 export const inventoryApi = {
   async getStockAvailability(lowStockOnly = false): Promise<StockAvailabilityItem[]> {
@@ -33,7 +33,7 @@ export const inventoryApi = {
     rackCode?: string | null;
     location: string;
   }>> {
-    const res = await mesApi.http.get('/api/v1/inventory/remnants', {
+    const res = await httpClient.get('/api/v1/inventory/remnants', {
       params: status ? { status } : undefined,
     });
     return res.data;
@@ -42,12 +42,12 @@ export const inventoryApi = {
   async lookupRemnantByQr(codeOrPayload: string) {
     const trimmed = codeOrPayload.trim();
     const code = trimmed.startsWith('YASRAH:REMNANT:') ? trimmed.split(':')[2] : trimmed;
-    const res = await mesApi.http.get(`/api/v1/inventory/remnants/${encodeURIComponent(code)}`);
+    const res = await httpClient.get(`/api/v1/inventory/remnants/${encodeURIComponent(code)}`);
     return res.data;
   },
 
   async registerRemnantToRack(id: string, rackCode: string, location = 'REMNANT-ZONE') {
-    const res = await mesApi.http.post(`/api/v1/inventory/remnants/${id}/register`, {
+    const res = await httpClient.post(`/api/v1/inventory/remnants/${id}/register`, {
       rackCode,
       location,
     });
@@ -55,12 +55,12 @@ export const inventoryApi = {
   },
 
   async reserveRemnant(id: string, notes?: string) {
-    const res = await mesApi.http.post(`/api/v1/inventory/remnants/${id}/reserve`, { notes });
+    const res = await httpClient.post(`/api/v1/inventory/remnants/${id}/reserve`, { notes });
     return res.data;
   },
 
   async reuseRemnant(id: string, usedAreaM2?: number, notes?: string) {
-    const res = await mesApi.http.post(`/api/v1/inventory/remnants/${id}/reuse`, {
+    const res = await httpClient.post(`/api/v1/inventory/remnants/${id}/reuse`, {
       usedAreaM2,
       notes,
     });

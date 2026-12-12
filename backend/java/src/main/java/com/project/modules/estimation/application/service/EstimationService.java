@@ -4,7 +4,14 @@ import com.project.modules.estimation.api.EstimationCostPort;
 import com.project.modules.estimation.application.dto.EstimationDtos.*;
 import com.project.modules.estimation.domain.model.*;
 import com.project.modules.estimation.infrastructure.repository.*;
+import com.project.modules.glass3dstudio.domain.model.Glass3dConfigurationEntity;
+import com.project.modules.glass3dstudio.domain.repository.Glass3dConfigurationRepository;
+import com.project.modules.glassengineering.domain.model.GlassConfigurationEntity;
+import com.project.modules.glassengineering.infrastructure.repository.GlassConfigurationRepository;
+import com.project.modules.platformsettings.domain.exception.ConflictException;
 import com.project.modules.platformsettings.domain.exception.ResourceNotFoundException;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import com.project.modules.sales.application.dto.SalesDtos.*;
 import com.project.modules.sales.application.service.SalesService;
 import com.project.modules.sitesurvey.domain.model.SiteSurveyOpeningEntity;
@@ -19,6 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
+import java.util.Map;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -34,6 +42,8 @@ public class EstimationService implements EstimationCostPort {
         private final SiteSurveyRepository surveyRepo;
         private final SiteSurveyOpeningRepository openingRepo;
         private final SalesService salesService;
+        private final GlassConfigurationRepository glassConfigRepo;
+        private final Glass3dConfigurationRepository glass3dConfigRepo;
 
         public EstimationService(
                         EstimationRecordRepository estRepo,
@@ -42,12 +52,54 @@ public class EstimationService implements EstimationCostPort {
                         SiteSurveyRepository surveyRepo,
                         SiteSurveyOpeningRepository openingRepo,
                         SalesService salesService) {
+                this(estRepo, itemRepo, taxRepo, surveyRepo, openingRepo, salesService,
+                                (GlassConfigurationRepository) null, (Glass3dConfigurationRepository) null);
+        }
+
+        @Autowired
+        public EstimationService(
+                        EstimationRecordRepository estRepo,
+                        EstimationRecordItemRepository itemRepo,
+                        TaxConfigurationRepository taxRepo,
+                        SiteSurveyRepository surveyRepo,
+                        SiteSurveyOpeningRepository openingRepo,
+                        SalesService salesService,
+                        ObjectProvider<GlassConfigurationRepository> glassConfigRepoProvider,
+                        ObjectProvider<Glass3dConfigurationRepository> glass3dConfigRepoProvider) {
+                this(estRepo, itemRepo, taxRepo, surveyRepo, openingRepo, salesService,
+                                glassConfigRepoProvider != null ? glassConfigRepoProvider.getIfAvailable() : null,
+                                glass3dConfigRepoProvider != null ? glass3dConfigRepoProvider.getIfAvailable() : null);
+        }
+
+        public EstimationService(
+                        EstimationRecordRepository estRepo,
+                        EstimationRecordItemRepository itemRepo,
+                        TaxConfigurationRepository taxRepo,
+                        SiteSurveyRepository surveyRepo,
+                        SiteSurveyOpeningRepository openingRepo,
+                        SalesService salesService,
+                        GlassConfigurationRepository glassConfigRepo) {
+                this(estRepo, itemRepo, taxRepo, surveyRepo, openingRepo, salesService,
+                                glassConfigRepo, null);
+        }
+
+        public EstimationService(
+                        EstimationRecordRepository estRepo,
+                        EstimationRecordItemRepository itemRepo,
+                        TaxConfigurationRepository taxRepo,
+                        SiteSurveyRepository surveyRepo,
+                        SiteSurveyOpeningRepository openingRepo,
+                        SalesService salesService,
+                        GlassConfigurationRepository glassConfigRepo,
+                        Glass3dConfigurationRepository glass3dConfigRepo) {
                 this.estRepo = estRepo;
                 this.itemRepo = itemRepo;
                 this.taxRepo = taxRepo;
                 this.surveyRepo = surveyRepo;
                 this.openingRepo = openingRepo;
                 this.salesService = salesService;
+                this.glassConfigRepo = glassConfigRepo;
+                this.glass3dConfigRepo = glass3dConfigRepo;
         }
 
         private String actor() {
@@ -410,10 +462,230 @@ public class EstimationService implements EstimationCostPort {
                 return estRepo.save(e);
         }
 
+        /** EST-002/007/008/009/013: Advanced Glass Costing (Material, Hardware, Accessories, Labor) with Multi-Currency */
+        public Map<String, Object> calculateAdvancedCostBreakdown(
+                        BigDecimal materialCost,
+                        BigDecimal hardwareCost,
+                        BigDecimal accessoriesCost,
+                        BigDecimal laborCost,
+                        String currencyCode) {
+                String currency = currencyCode != null && !currencyCode.isBlank()
+                                ? currencyCode.trim().toUpperCase() : "AED";
+                BigDecimal fxRate = switch (currency) {
+                        case "USD" -> new BigDecimal("0.2723");
+                        case "EUR" -> new BigDecimal("0.2510");
+                        case "SAR" -> new BigDecimal("1.0210");
+                        default -> BigDecimal.ONE;
+                };
+                BigDecimal mat = nz(materialCost);
+                BigDecimal hw = nz(hardwareCost);
+                BigDecimal acc = nz(accessoriesCost);
+                BigDecimal lab = nz(laborCost);
+                BigDecimal baseTotal = mat.add(hw).add(acc).add(lab);
+                BigDecimal convertedTotal = baseTotal.multiply(fxRate).setScale(2, RoundingMode.HALF_UP);
+                return Map.of(
+                                "currency", currency,
+                                "fxRateFromAed", fxRate,
+                                "materialCost", mat.multiply(fxRate).setScale(2, RoundingMode.HALF_UP),
+                                "hardwareCost", hw.multiply(fxRate).setScale(2, RoundingMode.HALF_UP),
+                                "accessoriesCost", acc.multiply(fxRate).setScale(2, RoundingMode.HALF_UP),
+                                "laborCost", lab.multiply(fxRate).setScale(2, RoundingMode.HALF_UP),
+                                "totalCost", convertedTotal);
+        }
+
+        /** EST-006: Wastage Analytics across estimations */
+        @Transactional(readOnly = true)
+        public Map<String, Object> getWastageAnalytics() {
+                List<EstimationRecordEntity> records = listEstimations();
+                BigDecimal totalArea = BigDecimal.ZERO;
+                BigDecimal avgWastage = BigDecimal.ZERO;
+                BigDecimal avgYield = BigDecimal.ZERO;
+                if (!records.isEmpty()) {
+                        for (EstimationRecordEntity r : records) {
+                                totalArea = totalArea.add(nz(r.getTotalAreaM2()));
+                                avgWastage = avgWastage.add(nz(r.getWastagePercent()));
+                                avgYield = avgYield.add(nz(r.getYieldPercent()));
+                        }
+                        BigDecimal count = BigDecimal.valueOf(records.size());
+                        avgWastage = avgWastage.divide(count, 2, RoundingMode.HALF_UP);
+                        avgYield = avgYield.divide(count, 2, RoundingMode.HALF_UP);
+                }
+                return Map.of(
+                                "estimationsAnalyzed", records.size(),
+                                "totalAreaM2", totalArea.setScale(4, RoundingMode.HALF_UP),
+                                "averageWastagePercent", avgWastage,
+                                "averageYieldPercent", avgYield);
+        }
+
+        /** EST-012: Apply pricing revision (margin/discount) and recalculate totals */
+        @Transactional
+        public EstimationRecordResponse applyPricingRevision(
+                        UUID estimationId, BigDecimal marginPercent, BigDecimal discountPercent) {
+                EstimationRecordEntity e = estRepo.findByIdAndTenantId(estimationId, TenantContext.currentOrDefault())
+                                .orElseThrow(() -> new ResourceNotFoundException("Estimation not found"));
+                BigDecimal baseCost = nz(e.getMaterialCost()).add(nz(e.getLaborCost()))
+                                .add(nz(e.getProcessingCost())).add(nz(e.getTemperingCost()))
+                                .add(nz(e.getLaminationCost())).add(nz(e.getIguCost()))
+                                .add(nz(e.getPackingCost())).add(nz(e.getTransportCost()))
+                                .add(nz(e.getInstallationCost())).add(nz(e.getOverheadCost()));
+                BigDecimal margin = marginPercent != null ? marginPercent : nz(e.getMarginPercent());
+                BigDecimal discount = discountPercent != null ? discountPercent : nz(e.getDiscountPercent());
+                e.setMarginPercent(margin);
+                e.setDiscountPercent(discount);
+                BigDecimal withMargin = baseCost.multiply(
+                                BigDecimal.ONE.add(margin.divide(BigDecimal.valueOf(100), 4, RoundingMode.HALF_UP)));
+                BigDecimal net = withMargin.multiply(
+                                BigDecimal.ONE.subtract(discount.divide(BigDecimal.valueOf(100), 4, RoundingMode.HALF_UP)))
+                                .max(BigDecimal.ZERO);
+                BigDecimal tax = net.multiply(nz(e.getTaxPercent()))
+                                .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+                e.setTaxAmount(tax);
+                e.setFinalAmount(net.add(tax).setScale(2, RoundingMode.HALF_UP));
+                return toEstimationDto(estRepo.save(e));
+        }
+
+        @Transactional
+        public EstimationDetailResponse createFromGlassConfiguration(
+                        UUID configurationId,
+                        UUID customerId,
+                        UUID projectId,
+                        String currencyCode,
+                        Integer quantity) {
+                if (glassConfigRepo == null) {
+                        throw new IllegalStateException("GlassConfigurationRepository is not available");
+                }
+                UUID tenantId = TenantContext.currentOrDefault();
+                GlassConfigurationEntity config = glassConfigRepo.findByIdAndTenantIdAndDeletedAtIsNull(configurationId, tenantId)
+                                .orElseThrow(() -> new ResourceNotFoundException("Glass configuration not found"));
+                if (!"APPROVED".equalsIgnoreCase(config.getStatus())) {
+                        throw new ConflictException("Glass configuration must be APPROVED before generating an estimation (current: "
+                                        + config.getStatus() + ")");
+                }
+                int qty = quantity != null && quantity > 0 ? quantity : 1;
+                int holes = config.getDrillingCount() != null ? config.getDrillingCount() : 0;
+                int cutouts = config.getCutoutCount() != null ? config.getCutoutCount() : 0;
+
+                EstimationItemInput item = new EstimationItemInput(
+                                config.getCode() + " - " + config.getName(),
+                                config.getGlazingType(),
+                                config.getTotalThicknessMm(),
+                                config.getWidthMm(),
+                                config.getHeightMm(),
+                                qty,
+                                null,
+                                config.isTemperingRequired() ? new BigDecimal("45.00") : BigDecimal.ZERO,
+                                "LAMINATED".equalsIgnoreCase(config.getGlazingType()) ? new BigDecimal("60.00") : BigDecimal.ZERO,
+                                "IGU".equalsIgnoreCase(config.getGlazingType()) || "DOUBLE".equalsIgnoreCase(config.getGlazingType())
+                                                ? new BigDecimal("75.00") : BigDecimal.ZERO,
+                                BigDecimal.ZERO,
+                                BigDecimal.ZERO,
+                                config.getEdgeProcessType(),
+                                null,
+                                holes,
+                                null,
+                                cutouts,
+                                null,
+                                BigDecimal.ZERO,
+                                config.isHeatSoakRequired(),
+                                null);
+
+                EstimationCreateRequest req = new EstimationCreateRequest(
+                                customerId,
+                                projectId,
+                                null,
+                                currencyCode != null ? currencyCode : "AED",
+                                null,
+                                null,
+                                null,
+                                BigDecimal.ZERO,
+                                BigDecimal.ZERO,
+                                BigDecimal.ZERO,
+                                BigDecimal.ZERO,
+                                BigDecimal.ZERO,
+                                BigDecimal.ZERO,
+                                null,
+                                null,
+                                "Generated from approved Glass Configuration " + config.getCode(),
+                                List.of(item));
+                return toDetailDto(createEstimation(req));
+        }
+
+        @Transactional
+        public EstimationDetailResponse createFromGlass3dConfiguration(
+                        UUID config3dId,
+                        UUID customerId,
+                        UUID projectId,
+                        String currencyCode,
+                        Integer quantity) {
+                if (glass3dConfigRepo == null) {
+                        throw new IllegalStateException("Glass3dConfigurationRepository is not available");
+                }
+                UUID tenantId = TenantContext.currentOrDefault();
+                Glass3dConfigurationEntity config = glass3dConfigRepo.findByIdAndCompanyId(config3dId, tenantId)
+                                .orElseThrow(() -> new ResourceNotFoundException("3D Glass configuration not found"));
+                if (!"APPROVED".equalsIgnoreCase(config.getStatus())) {
+                        throw new ConflictException("3D Glass configuration must be APPROVED before generating an estimation (current: "
+                                        + config.getStatus() + ")");
+                }
+                int qty = quantity != null && quantity > 0 ? quantity : 1;
+                String glassType = config.getGlassType() != null ? config.getGlassType() : "SINGLE";
+                boolean tempered = "TEMPERED".equalsIgnoreCase(glassType)
+                                || "TEMPERED".equalsIgnoreCase(config.getSurfaceTreatment());
+                boolean heatSoak = "HEAT_SOAK".equalsIgnoreCase(config.getSurfaceTreatment());
+
+                EstimationItemInput item = new EstimationItemInput(
+                                config.getCode() + " - " + config.getName(),
+                                glassType,
+                                config.getThicknessMm() != null ? config.getThicknessMm() : new BigDecimal("10"),
+                                config.getWidthMm() != null ? config.getWidthMm() : new BigDecimal("1000"),
+                                config.getHeightMm() != null ? config.getHeightMm() : new BigDecimal("1000"),
+                                qty,
+                                null,
+                                tempered ? new BigDecimal("45.00") : BigDecimal.ZERO,
+                                "LAMINATED".equalsIgnoreCase(glassType) ? new BigDecimal("60.00") : BigDecimal.ZERO,
+                                "IGU".equalsIgnoreCase(glassType) || "DOUBLE".equalsIgnoreCase(glassType)
+                                                ? new BigDecimal("75.00") : BigDecimal.ZERO,
+                                BigDecimal.ZERO,
+                                BigDecimal.ZERO,
+                                config.getEdgeType() != null ? config.getEdgeType() : "ARRIS",
+                                null,
+                                0,
+                                null,
+                                0,
+                                null,
+                                BigDecimal.ZERO,
+                                heatSoak,
+                                null);
+
+                EstimationCreateRequest req = new EstimationCreateRequest(
+                                customerId != null ? customerId : config.getCustomerId(),
+                                projectId,
+                                null,
+                                currencyCode != null ? currencyCode : "AED",
+                                null,
+                                null,
+                                null,
+                                BigDecimal.ZERO,
+                                BigDecimal.ZERO,
+                                BigDecimal.ZERO,
+                                BigDecimal.ZERO,
+                                BigDecimal.ZERO,
+                                BigDecimal.ZERO,
+                                null,
+                                null,
+                                "Generated from approved 3D Studio Configuration " + config.getCode(),
+                                List.of(item));
+                return toDetailDto(createEstimation(req));
+        }
+
         @Transactional
         public QuotationDetailResponse convertToQuotation(UUID estimationId) {
                 EstimationDetail detail = getEstimation(estimationId);
                 EstimationRecordEntity e = detail.estimation();
+                if (!"APPROVED".equalsIgnoreCase(e.getStatus())) {
+                        throw new ConflictException("Estimation must be APPROVED before converting to quotation (current: "
+                                        + e.getStatus() + ")");
+                }
                 List<QuotationItemInput> qItems = detail.items().stream().map(i -> new QuotationItemInput(
                                 i.getDescription(),
                                 i.getGlassType(),

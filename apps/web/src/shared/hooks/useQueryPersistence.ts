@@ -19,7 +19,7 @@ export function createPersistedQueryClient(): QueryClient {
  * Persist filter state for a specific page to localStorage
  * More granular than full query client persistence
  */
-export function useFilterPersistence<T extends Record<string, any>>(
+export function useFilterPersistence<T extends Record<string, unknown>>(
   pageKey: string,
   defaultFilters: T
 ) {
@@ -70,11 +70,11 @@ export function useUrlFilters<T extends Record<string, string | number | boolean
       if (value !== null) {
         // Try to parse as number or boolean
         if (!isNaN(Number(value))) {
-          filters[param as keyof T] = Number(value) as any;
+          filters[param as keyof T] = Number(value) as T[keyof T];
         } else if (value === 'true' || value === 'false') {
-          filters[param as keyof T] = (value === 'true') as any;
+          filters[param as keyof T] = (value === 'true') as T[keyof T];
         } else {
-          filters[param as keyof T] = value as any;
+          filters[param as keyof T] = value as T[keyof T];
         }
       }
     });

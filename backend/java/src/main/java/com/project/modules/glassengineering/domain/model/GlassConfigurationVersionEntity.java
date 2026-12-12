@@ -2,6 +2,8 @@ package com.project.modules.glassengineering.domain.model;
 
 import com.project.modules.tenancy.api.TenantContext;
 import jakarta.persistence.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -23,6 +25,7 @@ public class GlassConfigurationVersionEntity {
     @Column(name = "version_number", nullable = false)
     private Integer versionNumber;
 
+    @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "configuration_snapshot", nullable = false, columnDefinition = "jsonb")
     private String configurationSnapshot;
 

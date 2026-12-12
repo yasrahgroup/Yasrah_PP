@@ -213,6 +213,15 @@ public class FeatureAndBoundaryInterceptor implements HandlerInterceptor {
             body.put("featureKey", featureKey);
         }
         body.put("timestamp", Instant.now().toString());
+        // Attach trace context (correlation_id, tenant_id) for debugging consistency
+        String correlationId = org.slf4j.MDC.get("correlationId");
+        if (correlationId != null && !correlationId.isBlank()) {
+            body.put("correlation_id", correlationId);
+        }
+        java.util.UUID tenantId = com.project.modules.tenancy.api.TenantContext.getTenantId();
+        if (tenantId != null) {
+            body.put("tenant_id", tenantId.toString());
+        }
         objectMapper.writeValue(response.getWriter(), body);
     }
 

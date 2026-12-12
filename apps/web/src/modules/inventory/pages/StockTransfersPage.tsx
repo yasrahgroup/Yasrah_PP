@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ArrowLeftRight, Plus, RefreshCw } from 'lucide-react';
 import { useAppToast } from '../../../App';
 import { Button } from '../../../shared/components/ui/Button';
@@ -21,7 +21,7 @@ export function StockTransfersPage() {
   const [notes, setNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     try {
       const [mats, avail] = await Promise.all([listMaterials(), getAvailability()]);
       setMaterials(mats);
@@ -29,11 +29,11 @@ export function StockTransfersPage() {
     } catch (err) {
       toast.error('Load Failed', getApiErrorMessage(err, 'Could not load stock'));
     }
-  };
+  }, [getAvailability, listMaterials, toast]);
 
   useEffect(() => {
     void loadData();
-  }, []);
+  }, [loadData]);
 
   const handleTransfer = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();

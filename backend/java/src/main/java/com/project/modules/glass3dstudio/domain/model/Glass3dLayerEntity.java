@@ -1,6 +1,8 @@
 package com.project.modules.glass3dstudio.domain.model;
 
 import jakarta.persistence.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
@@ -27,6 +29,7 @@ public class Glass3dLayerEntity {
     private String colorHex;
     @Column(precision = 5, scale = 4)
     private BigDecimal transparency;
+    @JdbcTypeCode(SqlTypes.JSON)
     @Column(columnDefinition = "jsonb")
     private String properties;
     @Column(name = "created_at", nullable = false)

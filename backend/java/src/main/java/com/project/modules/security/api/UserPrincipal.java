@@ -54,7 +54,11 @@ public class UserPrincipal implements UserDetails {
         if (code == null || code.isBlank()) {
             return false;
         }
-        return permissions.contains(code);
+        String normalized = code.trim().toUpperCase();
+        return permissions.contains(code)
+                || permissions.contains(normalized)
+                || permissions.contains(normalized.replace('.', '_'))
+                || permissions.contains(normalized.replace('_', '.'));
     }
 
     @Override

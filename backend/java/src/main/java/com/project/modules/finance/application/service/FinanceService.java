@@ -1094,6 +1094,48 @@ public class FinanceService {
                 "balanced", totalAssets.compareTo(totalLiabilities.add(totalEquity)) == 0);
     }
 
+    /**
+     * Reconciles Trial Balance, Balance Sheet, and AR Invoice-to-Payment subledger totals.
+     */
+    @Transactional
+    public Map<String, Object> reconcileFinancials() {
+        UUID tenantId = TenantContext.currentOrDefault();
+        Map<String, Object> trialBalance = getTrialBalance();
+        Map<String, Object> balanceSheet = getBalanceSheet();
+
+        boolean tbBalanced = Boolean.TRUE.equals(trialBalance.get("balanced"));
+        boolean bsBalanced = Boolean.TRUE.equals(balanceSheet.get("balanced"));
+
+        List<InvoiceEntity> invoices = invoiceRepository.findByTenantIdOrderByIssueDateDescCreatedAtDesc(tenantId);
+        int mismatchedInvoices = 0;
+        BigDecimal totalInvoiced = BigDecimal.ZERO;
+        BigDecimal totalPaidOnInvoices = BigDecimal.ZERO;
+        for (InvoiceEntity inv : invoices) {
+            BigDecimal invTotal = inv.getTotalAmount() != null ? inv.getTotalAmount() : BigDecimal.ZERO;
+            BigDecimal invPaid = inv.getPaidAmount() != null ? inv.getPaidAmount() : BigDecimal.ZERO;
+            totalInvoiced = totalInvoiced.add(invTotal);
+            totalPaidOnInvoices = totalPaidOnInvoices.add(invPaid);
+            List<PaymentEntity> payments = paymentRepository.findByTenantIdAndInvoiceIdOrderByPaymentDateDesc(tenantId, inv.getId());
+            BigDecimal sumPayments = payments.stream()
+                    .map(p -> p.getAmount() != null ? p.getAmount() : BigDecimal.ZERO)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            if (invPaid.compareTo(sumPayments) != 0) {
+                mismatchedInvoices++;
+            }
+        }
+
+        boolean subledgerReconciled = mismatchedInvoices == 0;
+        return Map.of(
+                "trialBalanceBalanced", tbBalanced,
+                "balanceSheetBalanced", bsBalanced,
+                "arSubledgerReconciled", subledgerReconciled,
+                "mismatchedInvoices", mismatchedInvoices,
+                "totalInvoiced", totalInvoiced,
+                "totalPaid", totalPaidOnInvoices,
+                "fullyReconciled", tbBalanced && bsBalanced && subledgerReconciled
+        );
+    }
+
     @Transactional(readOnly = true)
     public Map<String, Object> getCashFlow() {
         UUID tenantId = TenantContext.currentOrDefault();

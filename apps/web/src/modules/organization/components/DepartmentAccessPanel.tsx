@@ -150,7 +150,7 @@ export function CompanyRbacAuditPanel() {
           {auditLogs.length === 0 ? (
             <div className="py-6 text-center text-slate-400">No audit logs recorded yet.</div>
           ) : (
-            auditLogs.map((a: any) => (
+            auditLogs.map((a: { id: string; event_type?: string; username?: string; outcome?: string; created_at: string }) => (
               <div key={a.id} className="py-2.5 flex justify-between gap-2">
                 <div>
                   <span className="font-semibold text-slate-800">{a.event_type}</span>

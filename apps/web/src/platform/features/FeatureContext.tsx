@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { featuresApi, type EffectiveFeatureItem, type EffectiveFeatureSetResponse } from '../../shared/api/endpoints';
 import { useAuth } from '../authentication/auth-context';
@@ -45,7 +45,7 @@ export function FeatureProvider({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener('feature-config-version-changed', onVersionChanged);
   }, [refreshFeatures]);
 
-  const features = data?.features ?? {};
+  const features = useMemo(() => data?.features ?? {}, [data?.features]);
   
   const getFeatureStatus = useCallback(
     (featureKey?: string): FeatureStatus => {

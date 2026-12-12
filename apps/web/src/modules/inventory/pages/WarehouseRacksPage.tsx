@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Grid3x3, Plus, RefreshCw } from 'lucide-react';
 import { useAppToast } from '../../../App';
 import { Button } from '../../../shared/components/ui/Button';
@@ -18,17 +18,17 @@ export function WarehouseRacksPage() {
   const [notes, setNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     try {
       setRacks(await listRacks());
     } catch (err) {
       toast.error('Load Failed', getApiErrorMessage(err, 'Could not load racks'));
     }
-  };
+  }, [listRacks, toast]);
 
   useEffect(() => {
     void loadData();
-  }, []);
+  }, [loadData]);
 
   const handleCreate = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();

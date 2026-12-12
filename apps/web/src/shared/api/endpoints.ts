@@ -1,4 +1,57 @@
-import api from './client';
+﻿import api from './client';
+import type {
+  ApiPayload,
+  ApInvoiceRecord,
+  AuditLogRecord,
+  BalanceSheetReportRecord,
+  BankAccountRecord,
+  CashFlowReportRecord,
+  CoaAccountRecord,
+  CreditDebitNoteRecord,
+  CrmCommunicationRecord,
+  CrmCustomerHistoryRecord,
+  CrmCustomerRecord,
+  CrmEnquiryRecord,
+  CrmFollowUpRecord,
+  CrmLeadRecord,
+  DispatchNoteRecord,
+  EstimationRecord,
+  ExecutiveAnalyticsRecord,
+  FinanceExpenseRecord,
+  FinanceInvoiceRecord,
+  FinanceSettingsRecord,
+  FinanceSummaryRecord,
+  GlassRemnantRecord,
+  HandoverChecklistRecord,
+  HandoverDetailRecord,
+  InstallationSnagRecord,
+  InstallationTaskRecord,
+  InstallationTeamRecord,
+  InventoryRackRecord,
+  InventoryReconciliationReportRecord,
+  JournalEntryRecord,
+  MaterialConsumptionRecord,
+  MaterialConsumptionSummaryRecord,
+  PlanningCapacityRecord,
+  PlanningMachineRecord,
+  PlanningScheduleRecord,
+  PlanningTerminalRecord,
+  ProfitAndLossReportRecord,
+  ProjectDetailsRecord,
+  RemnantMatchRecord,
+  RemnantYieldReportRecord,
+  SalesEnquiryRecord,
+  SalesOrderRecord,
+  SalesPipelineRecord,
+  SalesQuotationRecord,
+  SiteSurveyDetailRecord,
+  SiteSurveyRecord,
+  StockAdjustmentRequestRecord,
+  TaxConfigRecord,
+  TeamMemberRecord,
+  TrialBalanceReportRecord,
+  VatReturnRecord,
+} from './endpointTypes';
 import type {
   CustomerResponse,
   JobCardCloseResponse,
@@ -28,9 +81,52 @@ import type {
 } from '@yasrah/api-client';
 
 // Auth
+export interface AuthTokenResponse {
+  access_token: string | null;
+  token_type?: string | null;
+  expires_in?: number | null;
+  refresh_token?: string | null;
+  user?: UserResponse | null;
+  mfa_required?: boolean;
+  mfa_challenge_token?: string | null;
+}
+
+export interface MfaSetupResponse {
+  secret?: string;
+  otpauth_uri?: string;
+  qr_uri?: string;
+  manual_entry_key?: string;
+}
+
+export interface UserSessionItem {
+  id: string;
+  device_id?: string | null;
+  ip_address?: string | null;
+  user_agent?: string | null;
+  created_at: string;
+  expires_at: string;
+  current?: boolean;
+}
+
 export const authApi = {
   login: (username: string, password: string) =>
-    api.post<TokenResponse>('/api/v1/auth/login', { username, password }),
+    api.post<AuthTokenResponse>('/api/v1/auth/login', { username, password }),
+  mfaVerify: (mfa_challenge_token: string, code: string) =>
+    api.post<AuthTokenResponse>('/api/v1/auth/mfa/verify', { mfa_challenge_token, code }),
+  mfaSetup: () => api.post<MfaSetupResponse>('/api/v1/auth/mfa/setup'),
+  mfaConfirm: (code: string) =>
+    api.post<{ mfa_enabled: boolean; message?: string }>('/api/v1/auth/mfa/confirm', { code }),
+  changePassword: (current_password: string, new_password: string) =>
+    api.post<{ message: string }>('/api/v1/auth/change-password', { current_password, new_password }),
+  requestPasswordReset: (username_or_email: string) =>
+    api.post<{ message: string; reset_token?: string }>('/api/v1/auth/password-reset/request', {
+      username_or_email,
+      username: username_or_email,
+    }),
+  confirmPasswordReset: (token: string, new_password: string) =>
+    api.post<{ message: string }>('/api/v1/auth/password-reset/confirm', { token, new_password }),
+  listSessions: () => api.get<UserSessionItem[]>('/api/v1/auth/sessions'),
+  revokeSession: (id: string) => api.delete<{ message?: string }>(`/api/v1/auth/sessions/${id}`),
   me: () => api.get<UserResponse>('/api/v1/auth/me'),
   refresh: (refresh_token: string) =>
     api.post<TokenResponse>('/api/v1/auth/refresh', { refresh_token }),
@@ -438,13 +534,146 @@ export const languageApi = {
     api.post<TenantLanguageResponse>('/api/v1/tenants/language', { language }),
 };
 
+export interface FeatureRegistryItem {
+  feature_key: string;
+  name: string;
+  description: string;
+  parent_module: string;
+  parent_feature_key?: string | null;
+  category: string;
+  is_module: boolean;
+  default_available: boolean;
+  globally_enabled: boolean;
+  dependencies: string[];
+  api_permissions: string[];
+  ui_navigation: string[];
+  status: string;
+  metadata?: Record<string, unknown>;
+  sort_order: number;
+}
+
+export interface RegisterFeaturePayload {
+  feature_key: string;
+  name: string;
+  description?: string;
+  parent_module: string;
+  parent_feature_key?: string | null;
+  category: string;
+  is_module: boolean;
+  default_available: boolean;
+  dependencies: string[];
+  api_permissions: string[];
+  ui_navigation: string[];
+  status: string;
+  metadata?: Record<string, unknown>;
+  sort_order: number;
+}
+
+export interface CompanyHealthResponse {
+  company_id: string;
+  company_name: string;
+  status: string;
+  config_version: number;
+  active_users: number;
+  enabled_feature_count: number;
+  healthy: boolean;
+  checked_at: string;
+}
+
+export interface PlatformAdminUserItem {
+  id: string;
+  username: string;
+  full_name: string;
+  role?: string;
+  active: boolean;
+  created_at: string;
+}
+
+export interface PlatformAuditLogItem {
+  id: number;
+  user_id?: string;
+  username?: string;
+  actor_role?: string;
+  company_id?: string;
+  module_name?: string;
+  feature_key?: string;
+  previous_value?: string;
+  new_value?: string;
+  correlation_id?: string;
+  reason?: string;
+  action_source?: string;
+  outcome?: string;
+  event_type: string;
+  ip_address?: string;
+  details?: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface CrossCompanyGrantItem {
+  id: string;
+  admin_user_id?: string;
+  admin_username: string;
+  target_tenant_id: string;
+  reason: string;
+  granted_at: string;
+  expires_at: string;
+  revoked_at?: string | null;
+}
+
+export interface PlatformConfigItem {
+  config_key: string;
+  config_value: string | null;
+  value_type?: string;
+  category?: string;
+  description?: string | null;
+  is_secret?: boolean;
+  updated_by?: string | null;
+  updated_at?: string | null;
+}
+
+export interface PlatformSystemHealthResponse {
+  status: string;
+  checked_at: string;
+  uptime_seconds?: number;
+  version?: string;
+  database?: {
+    status: string;
+    latency_ms?: number;
+    active_connections?: number;
+    idle_connections?: number;
+    max_connections?: number;
+    threads_awaiting?: number;
+  };
+  redis?: {
+    status: string;
+    latency_ms?: number;
+    connected?: boolean;
+    error?: string;
+  };
+  jvm?: {
+    heap_used_mb?: number;
+    heap_max_mb?: number;
+    heap_usage_pct?: number;
+    active_threads?: number;
+    available_processors?: number;
+    java_version?: string;
+  };
+  outbox?: {
+    pending_count?: number;
+    failed_count?: number;
+    dlq_count?: number;
+  };
+}
+
 export const platformApi = {
   getDashboard: () => api.get<PlatformDashboard>('/api/v1/platform/dashboard'),
   listCompanies: () => api.get<CompanySummary[]>('/api/v1/platform/companies'),
+  getCompany: (companyId: string) => api.get<CompanySummary>(`/api/v1/platform/companies/${companyId}`),
   createCompany: (data: {
     slug: string;
     name: string;
     subscription_tier?: string;
+    plan_code?: string;
     is_demo?: boolean;
     contact_email?: string;
     custom_domain?: string;
@@ -461,16 +690,11 @@ export const platformApi = {
       deployment_url: deploymentUrl,
     }),
   getCompanyHealth: (companyId: string) =>
-    api.get<{
-      company_id: string;
-      company_name: string;
-      status: string;
-      config_version: number;
-      active_users: number;
-      enabled_feature_count: number;
-      healthy: boolean;
-      checked_at: string;
-    }>(`/api/v1/platform/companies/${companyId}/health`),
+    api.get<CompanyHealthResponse>(`/api/v1/platform/companies/${companyId}/health`),
+  listFeatureRegistry: () =>
+    api.get<FeatureRegistryItem[]>('/api/v1/platform/features/registry'),
+  registerFeature: (data: RegisterFeaturePayload) =>
+    api.post<FeatureRegistryItem>('/api/v1/platform/features/registry', data),
   getCompanyFeatures: (companyId: string) =>
     api.get<EffectiveFeatureSetResponse>(`/api/v1/platform/companies/${companyId}/features`),
   updateCompanyFeatures: (
@@ -488,37 +712,32 @@ export const platformApi = {
   toggleGlobalFeature: (featureKey: string, enabled: boolean, reason?: string) =>
     api.put<Record<string, boolean>>(`/api/v1/platform/features/${encodeURIComponent(featureKey)}`, { enabled, reason }),
   listPlatformAdmins: () =>
-    api.get<Array<{ id: string; username: string; full_name: string; active: boolean; created_at: string }>>('/api/v1/platform/admins'),
-  createPlatformAdmin: (data: { username: string; full_name: string; password: string }) =>
-    api.post('/api/v1/platform/admins', data),
-  listAuditLogs: (limit = 50) =>
-    api.get<
-      Array<{
-        id: number;
-        user_id?: string;
-        username?: string;
-        actor_role?: string;
-        company_id?: string;
-        module_name?: string;
-        feature_key?: string;
-        previous_value?: string;
-        new_value?: string;
-        correlation_id?: string;
-        reason?: string;
-        action_source?: string;
-        outcome?: string;
-        event_type: string;
-        ip_address?: string;
-        details?: Record<string, unknown>;
-        created_at: string;
-      }>
-    >('/api/v1/platform/audit-logs', { params: { limit } }),
+    api.get<PlatformAdminUserItem[]>('/api/v1/platform/admins'),
+  createPlatformAdmin: (data: { username: string; full_name: string; password: string; role?: string }) =>
+    api.post<PlatformAdminUserItem>('/api/v1/platform/admins', data),
+  setPlatformAdminActive: (userId: string, active: boolean) =>
+    api.patch<PlatformAdminUserItem>(`/api/v1/platform/admins/${userId}/status`, { active }),
+  listAuditLogs: (params?: { companyId?: string; eventType?: string; outcome?: string; limit?: number } | number) => {
+    const query = typeof params === 'number' ? { limit: params } : (params ?? { limit: 50 });
+    return api.get<PlatformAuditLogItem[]>('/api/v1/platform/audit-logs', { params: query });
+  },
+  exportAuditLogsCsv: (params?: { companyId?: string; eventType?: string; outcome?: string; limit?: number }) =>
+    api.get<string>('/api/v1/platform/audit-logs/export', {
+      params,
+      responseType: 'text',
+    }),
   listCrossCompanyGrants: () =>
-    api.get<Array<{ id: string; admin_username: string; target_tenant_id: string; reason: string; granted_at: string; expires_at: string; revoked_at?: string | null }>>('/api/v1/platform/cross-company-access'),
+    api.get<CrossCompanyGrantItem[]>('/api/v1/platform/cross-company-access'),
   grantCrossCompanyAccess: (data: { target_tenant_id: string; reason: string; duration_minutes?: number }) =>
-    api.post('/api/v1/platform/cross-company-access', data),
+    api.post<CrossCompanyGrantItem>('/api/v1/platform/cross-company-access', data),
   revokeCrossCompanyGrant: (grantId: string) =>
-    api.delete(`/api/v1/platform/cross-company-access/${grantId}`),
+    api.delete<void>(`/api/v1/platform/cross-company-access/${grantId}`),
+  inspectTenantDiagnostic: (tenantId: string, endpoint: string) =>
+    api.get<unknown>(endpoint, { headers: { 'X-Tenant-Id': tenantId } }),
+  getPlatformConfig: () => api.get<PlatformConfigItem[]>('/api/v1/platform/config'),
+  updatePlatformConfig: (configKey: string, data: { config_value: string; description?: string }) =>
+    api.put<PlatformConfigItem>(`/api/v1/platform/config/${encodeURIComponent(configKey)}`, data),
+  getSystemHealth: () => api.get<PlatformSystemHealthResponse>('/api/v1/platform/system-health'),
   listGlobalUsers: (params: {
     search?: string;
     companyId?: string;
@@ -688,544 +907,387 @@ export const companyAdminApi = {
   saveDepartment: (data: { code: string; name: string; branch?: string; manager_user_id?: string; active?: boolean }) =>
     api.post<DepartmentItem>('/api/v1/company/departments', data),
   listRoleHistory: () => api.get<RoleAssignmentHistoryItem[]>('/api/v1/company/role-history'),
-  listAuditLogs: (limit = 50) => api.get<any[]>('/api/v1/company/audit-logs', { params: { limit } }),
+  listAuditLogs: (limit = 50) => api.get<AuditLogRecord[]>('/api/v1/company/audit-logs', { params: { limit } }),
 };
 
 // 7.2 CRM
-export interface CrmCustomerCreatePayload {
-  name: string;
-  code?: string;
-  email?: string;
-  phone?: string;
-  city?: string;
-  country?: string;
-  address?: string;
-  tax_id?: string;
-  classification?: string;
-  credit_limit?: number;
-  payment_terms_days?: number;
-  notes?: string;
-}
-
-export interface CrmLeadConvertPayload {
-  create_opportunity?: boolean;
-  opportunity_title?: string;
-  expected_close_date?: string;
-}
-
 export const crmApi = {
-  listCustomers: (search?: string) => api.get<any[]>('/api/v1/crm/customers', { params: { search } }),
-  createCustomer: (data: CrmCustomerCreatePayload) => api.post<any>('/api/v1/crm/customers', data),
-  getCustomer: (id: string) => api.get<any>(`/api/v1/crm/customers/${id}`),
-  updateCustomer: (id: string, data: any) => api.put<any>(`/api/v1/crm/customers/${id}`, data),
-  deleteCustomer: (id: string) => api.delete<void>(`/api/v1/crm/customers/${id}`),
-  getCustomerHistory: (id: string) => api.get<any>(`/api/v1/crm/customers/${id}/history`),
-  addContact: (customerId: string, data: any) => api.post<any>(`/api/v1/crm/customers/${customerId}/contacts`, data),
+  listCustomers: (search?: string) => api.get<CrmCustomerRecord[]>('/api/v1/crm/customers', { params: { search } }),
+  updateCustomer: (id: string, data: ApiPayload) => api.put<CrmCustomerRecord>(`/api/v1/crm/customers/${id}`, data),
+  getCustomerHistory: (id: string) => api.get<CrmCustomerHistoryRecord>(`/api/v1/crm/customers/${id}/history`),
+  addContact: (customerId: string, data: ApiPayload) => api.post<Record<string, unknown>>(`/api/v1/crm/customers/${customerId}/contacts`, data),
   deleteContact: (contactId: string) => api.delete<void>(`/api/v1/crm/contacts/${contactId}`),
-  addDocument: (customerId: string, data: any) => api.post<any>(`/api/v1/crm/customers/${customerId}/documents`, data),
-  listLeads: (status?: string) => api.get<any[]>('/api/v1/crm/leads', { params: { status } }),
-  createLead: (data: any) => api.post<any>('/api/v1/crm/leads', data),
-  updateLeadStatus: (id: string, status: string) => api.patch<any>(`/api/v1/crm/leads/${id}/status`, { status }),
-  convertLead: (id: string, data?: CrmLeadConvertPayload) =>
-    api.post<any>(`/api/v1/crm/leads/${id}/convert`, data ?? {}),
-  listEnquiries: () => api.get<any[]>('/api/v1/crm/enquiries'),
-  createEnquiry: (data: any) => api.post<any>('/api/v1/crm/enquiries', data),
-  updateEnquiryStatus: (id: string, status: string) => api.patch<any>(`/api/v1/crm/enquiries/${id}/status`, { status }),
-  listFollowUps: () => api.get<any[]>('/api/v1/crm/follow-ups'),
-  createFollowUp: (data: any) => api.post<any>('/api/v1/crm/follow-ups', data),
-  completeFollowUp: (id: string, outcome?: string) => api.patch<any>(`/api/v1/crm/follow-ups/${id}/complete`, { outcome }),
-  listCommunications: (customerId?: string) => api.get<any[]>('/api/v1/crm/communications', { params: { customerId } }),
-  logCommunication: (data: any) => api.post<any>('/api/v1/crm/communications', data),
-};
-
-// Glass Engineering — Glass Configurations & Cutting Optimization (SNAKE_CASE matching Spring JacksonConfig)
-export interface GlassLayerPayload {
-  layer_sequence: number;
-  layer_type: 'GLASS_PANE' | 'SPACER_CAVITY' | 'PVB_INTERLAYER' | 'SGP_INTERLAYER' | 'COATING';
-  material_id?: string | null;
-  glass_type?: string | null;
-  thickness_mm: number;
-  tint?: string | null;
-  coating?: string | null;
-  spacer_material?: string | null;
-  gas_fill?: string | null;
-  interlayer_type?: string | null;
-  properties_json?: string | null;
-}
-
-export interface GlassLayerDto extends GlassLayerPayload {
-  id: string;
-}
-
-export interface GlassValidationIssue {
-  code: string;
-  severity: 'ERROR' | 'WARNING' | 'INFO';
-  field?: string | null;
-  message: string;
-}
-
-export interface GlassBomComponentDto {
-  line_no: number;
-  component_type: string;
-  material_code: string;
-  description: string;
-  quantity: number;
-  unit: string;
-  notes?: string | null;
-}
-
-export interface GlassRoutingStepDto {
-  sequence: number;
-  stage: string;
-  operation_code: string;
-  operation_name: string;
-  work_center_code?: string | null;
-  qty_type: string;
-  setup_minutes: number;
-  run_minutes_per_unit: number;
-  estimated_minutes: number;
-  rate_per_unit: number;
-}
-
-export interface GlassConfigurationRecord {
-  id: string;
-  tenant_id: string;
-  code: string;
-  name: string;
-  description?: string | null;
-  glazing_type: 'SINGLE' | 'DOUBLE' | 'TRIPLE' | 'LAMINATED' | 'CUSTOM';
-  shape: string;
-  width_mm: number;
-  height_mm: number;
-  total_thickness_mm: number;
-  u_value_wm2k?: number | null;
-  acoustic_db?: number | null;
-  light_transmission_pct?: number | null;
-  shgc?: number | null;
-  tempering_required: boolean;
-  heat_soak_required: boolean;
-  edge_process_type?: string | null;
-  drilling_count: number;
-  cutout_count: number;
-  custom_properties_json?: string | null;
-  validation_status: 'PENDING' | 'VALID' | 'WARNING' | 'INVALID';
-  validation_issues: GlassValidationIssue[];
-  bom: GlassBomComponentDto[];
-  routing: GlassRoutingStepDto[];
-  status: 'DRAFT' | 'VALIDATED' | 'APPROVED' | 'ARCHIVED';
-  approved_by?: string | null;
-  approved_at?: string | null;
-  version: number;
-  created_at: string;
-  updated_at: string;
-  layers: GlassLayerDto[];
-}
-
-export interface GlassConfigurationCreatePayload {
-  code: string;
-  name: string;
-  description?: string;
-  glazing_type: 'SINGLE' | 'DOUBLE' | 'TRIPLE' | 'LAMINATED' | 'CUSTOM';
-  shape?: string;
-  width_mm: number;
-  height_mm: number;
-  tempering_required?: boolean;
-  heat_soak_required?: boolean;
-  edge_process_type?: string;
-  drilling_count?: number;
-  cutout_count?: number;
-  layers: GlassLayerPayload[];
-}
-
-export interface GlassConfigurationUpdatePayload extends Partial<Omit<GlassConfigurationCreatePayload, 'code'>> {
-  expected_version?: number;
-}
-
-export interface GlassValidationResult {
-  valid: boolean;
-  validation_status: 'PENDING' | 'VALID' | 'WARNING' | 'INVALID';
-  total_thickness_mm: number;
-  estimated_u_value_wm2k: number;
-  estimated_acoustic_db: number;
-  light_transmission_pct: number;
-  shgc: number;
-  tempering_required: boolean;
-  heat_soak_required: boolean;
-  issues: GlassValidationIssue[];
-}
-
-export interface GlassBomAndRoutingResult {
-  configuration_id: string;
-  glazing_type: string;
-  bom: GlassBomComponentDto[];
-  routing: GlassRoutingStepDto[];
-}
-
-export const glassConfigurationApi = {
-  list: () => api.get<GlassConfigurationRecord[]>('/api/v1/glass-configurations'),
-  get: (id: string) => api.get<GlassConfigurationRecord>(`/api/v1/glass-configurations/${id}`),
-  create: (data: GlassConfigurationCreatePayload) =>
-    api.post<GlassConfigurationRecord>('/api/v1/glass-configurations', data),
-  update: (id: string, data: GlassConfigurationUpdatePayload) =>
-    api.put<GlassConfigurationRecord>(`/api/v1/glass-configurations/${id}`, data),
-  validate: (id: string) =>
-    api.post<GlassValidationResult>(`/api/v1/glass-configurations/${id}/validate`),
-  generateBomAndRouting: (id: string) =>
-    api.post<GlassBomAndRoutingResult>(`/api/v1/glass-configurations/${id}/generate-bom-routing`),
-  approve: (id: string, expected_version?: number) =>
-    api.post<GlassConfigurationRecord>(`/api/v1/glass-configurations/${id}/approve`, {
-      expected_version,
-    }),
-};
-
-export interface CuttingOrderPartDemand {
-  order_ref?: string | null;
-  production_order_id?: string | null;
-  part_name: string;
-  width_mm: number;
-  height_mm: number;
-  quantity: number;
-  allow_rotation?: boolean;
-}
-
-export interface CuttingOptimizationRunCreatePayload {
-  name: string;
-  description?: string;
-  glass_type?: string;
-  glass_spec: string;
-  sheet_width_mm: number;
-  sheet_height_mm: number;
-  sheet_thickness_mm: number;
-  kerf_mm?: number;
-  trim_margin_mm?: number;
-  allow_rotation?: boolean;
-  engine_code?: string;
-  use_remnants?: boolean;
-  apply_remnants?: boolean;
-  create_offcut_remnants?: boolean;
-  min_remnant_width_mm?: number;
-  min_remnant_height_mm?: number;
-  parts: CuttingOrderPartDemand[];
-}
-
-export interface CuttingPlacedPartDto {
-  part_id: string;
-  order_ref?: string | null;
-  production_order_id?: string | null;
-  part_name: string;
-  x_mm: number;
-  y_mm: number;
-  width_mm: number;
-  height_mm: number;
-  rotated: boolean;
-}
-
-export interface CuttingOffcutDto {
-  x_mm: number;
-  y_mm: number;
-  width_mm: number;
-  height_mm: number;
-  area_sqm: number;
-}
-
-export interface CuttingOptimizedSheetPlanDto {
-  sheet_index: number;
-  source_type: string;
-  remnant_id?: string | null;
-  remnant_code?: string | null;
-  sheet_width_mm: number;
-  sheet_height_mm: number;
-  used_area_sqm: number;
-  waste_area_sqm: number;
-  utilization_pct: number;
-  placements: CuttingPlacedPartDto[];
-  offcuts: CuttingOffcutDto[];
-}
-
-export interface CuttingOptimizationRunRecord {
-  id: string;
-  tenant_id: string;
-  name: string;
-  description?: string | null;
-  engine_code: string;
-  algorithm_version: string;
-  sheet_width_mm: number;
-  sheet_height_mm: number;
-  sheet_thickness_mm: number;
-  glass_spec: string;
-  pattern_count: number;
-  total_sheets_used: number;
-  total_waste_qty: number;
-  waste_percent: number;
-  optimization_score: number;
-  remnants_used_count: number;
-  remnants_created_count: number;
-  status: string;
-  generated_at: string;
-  completed_at?: string | null;
-  notes?: string | null;
-  sheets: CuttingOptimizedSheetPlanDto[];
-  unplaced_parts: CuttingOrderPartDemand[];
-  created_remnant_ids: string[];
-  version: number;
-  created_at: string;
-  updated_at: string;
-}
-
-export interface CuttingMatchedRemnantDto {
-  remnant_id: string;
-  remnant_code: string;
-  width_mm: number;
-  height_mm: number;
-  area_sqm: number;
-  status: string;
-  version: number;
-}
-
-export interface CuttingRemnantMatchResponse {
-  run_id: string;
-  applied: boolean;
-  matched_remnants: CuttingMatchedRemnantDto[];
-  total_matched_area_sqm: number;
-}
-
-export interface CuttingMachineExportResponse {
-  export_id: string;
-  run_id: string;
-  format: 'DXF' | 'CSV' | 'GCODE';
-  file_name: string;
-  content_type: string;
-  checksum_sha256: string;
-  payload: string;
-  exported_at: string;
-}
-
-export const cuttingOptimizationApi = {
-  listRuns: () => api.get<CuttingOptimizationRunRecord[]>('/api/v1/cutting-optimizations/runs'),
-  getRun: (id: string) =>
-    api.get<CuttingOptimizationRunRecord>(`/api/v1/cutting-optimizations/runs/${id}`),
-  createRun: (data: CuttingOptimizationRunCreatePayload) =>
-    api.post<CuttingOptimizationRunRecord>('/api/v1/cutting-optimizations/runs', data),
-  matchRemnants: (id: string, data?: { apply?: boolean; glass_type?: string }) =>
-    api.post<CuttingRemnantMatchResponse>(
-      `/api/v1/cutting-optimizations/runs/${id}/match-remnants`,
-      data ?? {}
-    ),
-  exportRun: (id: string, format: 'DXF' | 'CSV' | 'GCODE') =>
-    api.get<CuttingMachineExportResponse>(`/api/v1/cutting-optimizations/runs/${id}/export`, {
-      params: { format },
-    }),
+  addDocument: (customerId: string, data: ApiPayload) => api.post<Record<string, unknown>>(`/api/v1/crm/customers/${customerId}/documents`, data),
+  listLeads: (status?: string) => api.get<CrmLeadRecord[]>('/api/v1/crm/leads', { params: { status } }),
+  createLead: (data: ApiPayload) => api.post<CrmLeadRecord>('/api/v1/crm/leads', data),
+  updateLeadStatus: (id: string, status: string) => api.patch<CrmLeadRecord>(`/api/v1/crm/leads/${id}/status`, { status }),
+  convertLead: (id: string) => api.post<CrmCustomerRecord>(`/api/v1/crm/leads/${id}/convert`),
+  listEnquiries: () => api.get<CrmEnquiryRecord[]>('/api/v1/crm/enquiries'),
+  createEnquiry: (data: ApiPayload) => api.post<CrmEnquiryRecord>('/api/v1/crm/enquiries', data),
+  updateEnquiryStatus: (id: string, status: string) => api.patch<CrmEnquiryRecord>(`/api/v1/crm/enquiries/${id}/status`, { status }),
+  listFollowUps: () => api.get<CrmFollowUpRecord[]>('/api/v1/crm/follow-ups'),
+  createFollowUp: (data: ApiPayload) => api.post<CrmFollowUpRecord>('/api/v1/crm/follow-ups', data),
+  completeFollowUp: (id: string, outcome?: string) => api.patch<CrmFollowUpRecord>(`/api/v1/crm/follow-ups/${id}/complete`, { outcome }),
+  listCommunications: (customerId?: string) => api.get<CrmCommunicationRecord[]>('/api/v1/crm/communications', { params: { customerId } }),
+  logCommunication: (data: ApiPayload) => api.post<CrmCommunicationRecord>('/api/v1/crm/communications', data),
 };
 
 // 7.3 Sales Management
 export const salesApi = {
-  getPipeline: () => api.get<any>('/api/v1/sales/pipeline'),
-  listEnquiries: () => api.get<any[]>('/api/v1/sales/enquiries'),
-  createEnquiry: (data: any) => api.post<any>('/api/v1/sales/enquiries', data),
-  listQuotations: () => api.get<any[]>('/api/v1/sales/quotations'),
-  getQuotation: (id: string) => api.get<any>(`/api/v1/sales/quotations/${id}`),
-  createQuotation: (data: any) => api.post<any>('/api/v1/sales/quotations', data),
-  reviseQuotation: (id: string, data: any) => api.post<any>(`/api/v1/sales/quotations/${id}/revise`, data),
-  submitQuotation: (id: string) => api.post<any>(`/api/v1/sales/quotations/${id}/submit`),
-  approveQuotation: (id: string) => api.post<any>(`/api/v1/sales/quotations/${id}/approve`),
-  sendQuotation: (id: string) => api.post<any>(`/api/v1/sales/quotations/${id}/send`),
-  acceptQuotation: (id: string, data?: any) => api.post<any>(`/api/v1/sales/quotations/${id}/accept`, data || {}),
-  convertQuotationToOrder: (id: string) => api.post<any>(`/api/v1/sales/quotations/${id}/convert-to-order`),
-  listSalesOrders: () => api.get<any[]>('/api/v1/sales/sales-orders'),
-  getSalesOrder: (id: string) => api.get<any>(`/api/v1/sales/sales-orders/${id}`),
-  amendSalesOrder: (id: string, data: any) => api.post<any>(`/api/v1/sales/sales-orders/${id}/amend`, data),
-  releaseToProduction: (id: string) => api.post<any>(`/api/v1/sales/sales-orders/${id}/release-to-production`),
+  getPipeline: () => api.get<SalesPipelineRecord>('/api/v1/sales/pipeline'),
+  listEnquiries: () => api.get<SalesEnquiryRecord[]>('/api/v1/sales/enquiries'),
+  createEnquiry: (data: ApiPayload) => api.post<SalesEnquiryRecord>('/api/v1/sales/enquiries', data),
+  listQuotations: () => api.get<SalesQuotationRecord[]>('/api/v1/sales/quotations'),
+  getQuotation: (id: string) => api.get<SalesQuotationRecord>(`/api/v1/sales/quotations/${id}`),
+  createQuotation: (data: ApiPayload) => api.post<SalesQuotationRecord>('/api/v1/sales/quotations', data),
+  reviseQuotation: (id: string, data: ApiPayload) => api.post<SalesQuotationRecord>(`/api/v1/sales/quotations/${id}/revise`, data),
+  submitQuotation: (id: string) => api.post<SalesQuotationRecord>(`/api/v1/sales/quotations/${id}/submit`),
+  approveQuotation: (id: string) => api.post<SalesQuotationRecord>(`/api/v1/sales/quotations/${id}/approve`),
+  sendQuotation: (id: string) => api.post<SalesQuotationRecord>(`/api/v1/sales/quotations/${id}/send`),
+  acceptQuotation: (id: string, data?: ApiPayload) => api.post<SalesQuotationRecord>(`/api/v1/sales/quotations/${id}/accept`, data || {}),
+  convertQuotationToOrder: (id: string) => api.post<SalesOrderRecord>(`/api/v1/sales/quotations/${id}/convert-to-order`),
+  listSalesOrders: () => api.get<SalesOrderRecord[]>('/api/v1/sales/sales-orders'),
+  getSalesOrder: (id: string) => api.get<SalesOrderRecord>(`/api/v1/sales/sales-orders/${id}`),
+  amendSalesOrder: (id: string, data: ApiPayload) => api.post<SalesOrderRecord>(`/api/v1/sales/sales-orders/${id}/amend`, data),
+  releaseToProduction: (id: string) => api.post<SalesOrderRecord>(`/api/v1/sales/sales-orders/${id}/release-to-production`),
 };
 
 // 7.4 Site Survey & Measurement
 export const siteSurveyApi = {
-  list: () => api.get<any[]>('/api/v1/surveys'),
-  get: (id: string) => api.get<any>(`/api/v1/surveys/${id}`),
-  create: (data: any) => api.post<any>('/api/v1/surveys', data),
-  addOpening: (id: string, data: any) => api.post<any>(`/api/v1/surveys/${id}/openings`, data),
-  addAttachment: (id: string, data: any) => api.post<any>(`/api/v1/surveys/${id}/attachments`, data),
-  revise: (id: string) => api.post<any>(`/api/v1/surveys/${id}/revise`),
-  submit: (id: string) => api.post<any>(`/api/v1/surveys/${id}/submit`),
-  verify: (id: string) => api.post<any>(`/api/v1/surveys/${id}/verify`),
-  approve: (id: string) => api.post<any>(`/api/v1/surveys/${id}/approve`),
+  list: () => api.get<SiteSurveyRecord[]>('/api/v1/surveys'),
+  get: (id: string) => api.get<SiteSurveyDetailRecord>(`/api/v1/surveys/${id}`),
+  create: (data: ApiPayload) => api.post<SiteSurveyRecord>('/api/v1/surveys', data),
+  addOpening: (id: string, data: ApiPayload) => api.post<SiteSurveyRecord>(`/api/v1/surveys/${id}/openings`, data),
+  addAttachment: (id: string, data: ApiPayload) => api.post<SiteSurveyRecord>(`/api/v1/surveys/${id}/attachments`, data),
+  revise: (id: string) => api.post<SiteSurveyRecord>(`/api/v1/surveys/${id}/revise`),
+  submit: (id: string) => api.post<SiteSurveyRecord>(`/api/v1/surveys/${id}/submit`),
+  verify: (id: string) => api.post<SiteSurveyRecord>(`/api/v1/surveys/${id}/verify`),
+  approve: (id: string) => api.post<SiteSurveyRecord>(`/api/v1/surveys/${id}/approve`),
 };
 
 // 7.5 Estimation & Costing
 export const estimationApi = {
-  getRateCards: () => api.get<any>('/api/v1/estimations/rate-cards'),
-  listTaxConfigs: () => api.get<any[]>('/api/v1/estimations/tax-configs'),
-  upsertTaxConfig: (data: any) => api.post<any>('/api/v1/estimations/tax-configs', data),
-  list: () => api.get<any[]>('/api/v1/estimations'),
-  get: (id: string) => api.get<any>(`/api/v1/estimations/${id}`),
-  create: (data: any) => api.post<any>('/api/v1/estimations', data),
-  approve: (id: string) => api.post<any>(`/api/v1/estimations/${id}/approve`),
-  convertToQuotation: (id: string) => api.post<any>(`/api/v1/estimations/${id}/convert-to-quotation`),
+  getRateCards: () => api.get<Record<string, unknown>>('/api/v1/estimations/rate-cards'),
+  listTaxConfigs: () => api.get<TaxConfigRecord[]>('/api/v1/estimations/tax-configs'),
+  upsertTaxConfig: (data: ApiPayload) => api.post<TaxConfigRecord>('/api/v1/estimations/tax-configs', data),
+  list: () => api.get<EstimationRecord[]>('/api/v1/estimations'),
+  get: (id: string) => api.get<EstimationRecord>(`/api/v1/estimations/${id}`),
+  create: (data: ApiPayload) => api.post<EstimationRecord>('/api/v1/estimations', data),
+  createFromConfiguration: (
+    configurationId: string,
+    data?: { customerId?: string; projectId?: string; currencyCode?: string; quantity?: number }
+  ) => api.post<EstimationRecord>(`/api/v1/estimations/from-configuration/${configurationId}`, data ?? {}),
+  createFrom3dConfiguration: (
+    config3dId: string,
+    data?: { customerId?: string; projectId?: string; currencyCode?: string; quantity?: number }
+  ) => api.post<EstimationRecord>(`/api/v1/estimations/from-3d-configuration/${config3dId}`, data ?? {}),
+  approve: (id: string) => api.post<EstimationRecord>(`/api/v1/estimations/${id}/approve`),
+  convertToQuotation: (id: string) => api.post<SalesQuotationRecord>(`/api/v1/estimations/${id}/convert-to-quotation`),
 };
 
 // 7.6 Procurement Extensions
 export const procurementExtApi = {
-  listRequisitions: () => api.get<any[]>('/api/v1/procurement/requisitions'),
-  createRequisition: (data: any) => api.post<any>('/api/v1/procurement/requisitions', data),
-  approveRequisition: (id: string) => api.post<any>(`/api/v1/procurement/requisitions/${id}/approve`),
-  listQuotations: () => api.get<any[]>('/api/v1/procurement/quotations'),
-  compareQuotations: (requisitionId: string) => api.get<any>(`/api/v1/procurement/requisitions/${requisitionId}/comparison`),
-  awardQuotation: (id: string) => api.post<any>(`/api/v1/procurement/quotations/${id}/award`),
-  listGrns: () => api.get<any[]>('/api/v1/procurement/grns'),
-  createGrn: (data: any) => api.post<any>('/api/v1/procurement/grns', data),
-  listInspections: () => api.get<any[]>('/api/v1/procurement/inspections'),
-  createInspection: (data: any) => api.post<any>('/api/v1/procurement/inspections', data),
-  listInvoices: () => api.get<any[]>('/api/v1/procurement/invoices'),
-  createInvoice: (data: any) => api.post<any>('/api/v1/procurement/invoices', data),
-  approveInvoice: (id: string) => api.post<any>(`/api/v1/procurement/invoices/${id}/approve`),
-  listReturns: () => api.get<any[]>('/api/v1/procurement/returns'),
-  listWarehouses: () => api.get<any[]>('/api/v1/procurement/warehouses'),
-  createWarehouse: (data: any) => api.post<any>('/api/v1/procurement/warehouses', data),
+  listRequisitions: () => api.get<Record<string, unknown>[]>('/api/v1/procurement/requisitions'),
+  createRequisition: (data: Record<string, unknown>) => api.post<Record<string, unknown>>('/api/v1/procurement/requisitions', data),
+  approveRequisition: (id: string) => api.post<Record<string, unknown>>(`/api/v1/procurement/requisitions/${id}/approve`),
+  listQuotations: () => api.get<Record<string, unknown>[]>('/api/v1/procurement/quotations'),
+  compareQuotations: (requisitionId: string) => api.get<Record<string, unknown>>(`/api/v1/procurement/requisitions/${requisitionId}/comparison`),
+  awardQuotation: (id: string) => api.post<Record<string, unknown>>(`/api/v1/procurement/quotations/${id}/award`),
+  listGrns: () => api.get<Record<string, unknown>[]>('/api/v1/procurement/grns'),
+  createGrn: (data: Record<string, unknown>) => api.post<Record<string, unknown>>('/api/v1/procurement/grns', data),
+  listInspections: () => api.get<Record<string, unknown>[]>('/api/v1/procurement/inspections'),
+  createInspection: (data: Record<string, unknown>) => api.post<Record<string, unknown>>('/api/v1/procurement/inspections', data),
+  listInvoices: () => api.get<Record<string, unknown>[]>('/api/v1/procurement/invoices'),
+  createInvoice: (data: Record<string, unknown>) => api.post<Record<string, unknown>>('/api/v1/procurement/invoices', data),
+  approveInvoice: (id: string) => api.post<Record<string, unknown>>(`/api/v1/procurement/invoices/${id}/approve`),
+  listReturns: () => api.get<Record<string, unknown>[]>('/api/v1/procurement/returns'),
+  listWarehouses: () => api.get<Record<string, unknown>[]>('/api/v1/procurement/warehouses'),
+  createWarehouse: (data: Record<string, unknown>) => api.post<Record<string, unknown>>('/api/v1/procurement/warehouses', data),
 };
 
 // 7.7 Inventory Extensions, Ledger Reconciliation & Glass Remnants
 export const inventoryExtApi = {
-  listRacks: () => api.get<any[]>('/api/v1/inventory/racks'),
-  createRack: (data: any) => api.post<any>('/api/v1/inventory/racks', data),
-  getValuation: () => api.get<any>('/api/v1/inventory/valuation'),
-  getReconciliation: () => api.get<any>('/api/v1/inventory/reconciliation'),
+  listRacks: () => api.get<InventoryRackRecord[]>('/api/v1/inventory/racks'),
+  createRack: (data: ApiPayload) => api.post<Record<string, unknown>>('/api/v1/inventory/racks', data),
+  getValuation: () => api.get<Record<string, unknown>>('/api/v1/inventory/valuation'),
+  getReconciliation: () => api.get<InventoryReconciliationReportRecord>('/api/v1/inventory/reconciliation'),
   listAdjustmentRequests: (status?: string) =>
-    api.get<any[]>('/api/v1/inventory/adjustments/requests', status ? { params: { status } } : undefined),
-  createAdjustmentRequest: (data: any) => api.post<any>('/api/v1/inventory/adjustments/requests', data),
-  approveAdjustmentRequest: (id: string) => api.post<any>(`/api/v1/inventory/adjustments/requests/${id}/approve`),
+    api.get<StockAdjustmentRequestRecord[]>('/api/v1/inventory/adjustments/requests', status ? { params: { status } } : undefined),
+  createAdjustmentRequest: (data: ApiPayload) => api.post<StockAdjustmentRequestRecord>('/api/v1/inventory/adjustments/requests', data),
+  approveAdjustmentRequest: (id: string) => api.post<StockAdjustmentRequestRecord>(`/api/v1/inventory/adjustments/requests/${id}/approve`),
   rejectAdjustmentRequest: (id: string, reason: string) =>
-    api.post<any>(`/api/v1/inventory/adjustments/requests/${id}/reject`, { reason }),
+    api.post<StockAdjustmentRequestRecord>(`/api/v1/inventory/adjustments/requests/${id}/reject`, { reason }),
 };
 
 export const glassRemnantsApi = {
   list: (params?: { status?: string; glassType?: string; rackCode?: string }) =>
-    api.get<any[]>('/api/v1/inventory/remnants', params ? { params } : undefined),
-  get: (identifier: string) => api.get<any>(`/api/v1/inventory/remnants/${identifier}`),
-  getEvents: (id: string) => api.get<any[]>(`/api/v1/inventory/remnants/${id}/events`),
-  create: (data: any) => api.post<any>('/api/v1/inventory/remnants', data),
-  batchFromCutting: (data: any) => api.post<any[]>('/api/v1/inventory/remnants/from-cutting', data),
-  register: (id: string, data: any) => api.post<any>(`/api/v1/inventory/remnants/${id}/register`, data),
-  reserve: (id: string, data: any) => api.post<any>(`/api/v1/inventory/remnants/${id}/reserve`, data),
-  release: (id: string, notes?: string) => api.post<any>(`/api/v1/inventory/remnants/${id}/release`, { notes }),
-  reuse: (id: string, data: any) => api.post<any>(`/api/v1/inventory/remnants/${id}/reuse`, data),
-  scrap: (id: string, reason: string) => api.post<any>(`/api/v1/inventory/remnants/${id}/scrap`, { reason }),
-  match: (data: any) => api.post<any[]>('/api/v1/inventory/remnants/match', data),
-  getYieldReport: () => api.get<any>('/api/v1/inventory/remnants/yield-report'),
+    api.get<GlassRemnantRecord[]>('/api/v1/inventory/remnants', params ? { params } : undefined),
+  get: (identifier: string) => api.get<GlassRemnantRecord>(`/api/v1/inventory/remnants/${identifier}`),
+  getEvents: (id: string) => api.get<Record<string, unknown>[]>(`/api/v1/inventory/remnants/${id}/events`),
+  create: (data: ApiPayload) => api.post<GlassRemnantRecord>('/api/v1/inventory/remnants', data),
+  batchFromCutting: (data: ApiPayload) => api.post<GlassRemnantRecord[]>('/api/v1/inventory/remnants/from-cutting', data),
+  register: (id: string, data: ApiPayload) => api.post<GlassRemnantRecord>(`/api/v1/inventory/remnants/${id}/register`, data),
+  reserve: (id: string, data: ApiPayload) => api.post<GlassRemnantRecord>(`/api/v1/inventory/remnants/${id}/reserve`, data),
+  release: (id: string, notes?: string) => api.post<GlassRemnantRecord>(`/api/v1/inventory/remnants/${id}/release`, { notes }),
+  reuse: (id: string, data: ApiPayload) => api.post<GlassRemnantRecord>(`/api/v1/inventory/remnants/${id}/reuse`, data),
+  scrap: (id: string, reason: string) => api.post<GlassRemnantRecord>(`/api/v1/inventory/remnants/${id}/scrap`, { reason }),
+  match: (data: ApiPayload) => api.post<RemnantMatchRecord[]>('/api/v1/inventory/remnants/match', data),
+  getYieldReport: () => api.get<RemnantYieldReportRecord>('/api/v1/inventory/remnants/yield-report'),
 };
 
 // 7.8 & 7.10 Production Planning & Terminals
 export const planningApi = {
-  listMachines: () => api.get<any[]>('/api/v1/planning/machines'),
-  createMachine: (data: any) => api.post<any>('/api/v1/planning/machines', data),
-  listSchedules: () => api.get<any[]>('/api/v1/planning/schedules'),
-  createSchedule: (data: any) => api.post<any>('/api/v1/planning/schedules', data),
-  getCapacity: () => api.get<any>('/api/v1/planning/capacity'),
-  listTerminals: () => api.get<any[]>('/api/v1/planning/terminals'),
-  registerTerminal: (data: any) => api.post<any>('/api/v1/planning/terminals', data),
+  listMachines: () => api.get<PlanningMachineRecord[]>('/api/v1/planning/machines'),
+  createMachine: (data: ApiPayload) => api.post<PlanningMachineRecord>('/api/v1/planning/machines', data),
+  listSchedules: () => api.get<PlanningScheduleRecord[]>('/api/v1/planning/schedules'),
+  createSchedule: (data: ApiPayload) => api.post<PlanningScheduleRecord>('/api/v1/planning/schedules', data),
+  getCapacity: () => api.get<PlanningCapacityRecord>('/api/v1/planning/capacity'),
+  listTerminals: () => api.get<PlanningTerminalRecord[]>('/api/v1/planning/terminals'),
+  registerTerminal: (data: ApiPayload) => api.post<PlanningTerminalRecord>('/api/v1/planning/terminals', data),
 };
 
 // 7.11 Quality Extensions
 export const qcExtApi = {
-  listTemplates: () => api.get<any[]>('/api/v1/qc/extensions/templates'),
-  createTemplate: (data: any) => api.post<any>('/api/v1/qc/extensions/templates', data),
-  listDefects: () => api.get<any[]>('/api/v1/qc/extensions/defect-categories'),
-  createDefect: (data: any) => api.post<any>('/api/v1/qc/extensions/defect-categories', data),
-  getSummary: () => api.get<any>('/api/v1/qc/extensions/summary'),
+  listTemplates: () => api.get<Record<string, unknown>[]>('/api/v1/qc/extensions/templates'),
+  createTemplate: (data: Record<string, unknown>) => api.post<Record<string, unknown>>('/api/v1/qc/extensions/templates', data),
+  listDefects: () => api.get<Record<string, unknown>[]>('/api/v1/qc/extensions/defect-categories'),
+  createDefect: (data: Record<string, unknown>) => api.post<Record<string, unknown>>('/api/v1/qc/extensions/defect-categories', data),
+  getSummary: () => api.get<Record<string, unknown>>('/api/v1/qc/extensions/summary'),
 };
 
-// 7.1 Subscription Persistence
+// 7.1 Subscription Persistence & Lifecycle
+export interface SubscriptionPlanView {
+  id: string;
+  plan_code: string;
+  name: string;
+  description?: string | null;
+  billing_cycle: string;
+  currency: string;
+  price: number;
+  trial_eligible: boolean;
+  trial_days: number;
+  status: string;
+  version: number;
+}
+
+export interface TenantSubscriptionStatus {
+  tenant_id: string;
+  plan_code: string;
+  status: string;
+  max_users: number;
+  valid_until?: string | null;
+  billing_cycle?: string | null;
+  monthly_price: number;
+  currency?: string | null;
+  auto_renew: boolean;
+  notes?: string | null;
+  updated_at?: string | null;
+}
+
+export interface QuotaUsageItem {
+  quota_code: string;
+  limit?: number | null;
+  used: number;
+  remaining?: number | null;
+  unlimited: boolean;
+  configured: boolean;
+}
+
+export interface SubscriptionEntitlementSnapshot {
+  tenant_id: string;
+  plan_code: string;
+  plan_name?: string;
+  subscription_status: string;
+  trial_end?: string | null;
+  billing_period_end?: string | null;
+  entitled_features: string[];
+  quotas: QuotaUsageItem[];
+}
+
+export interface SubscriptionUsageSummary {
+  tenant_id: string;
+  plan_code: string;
+  quotas: QuotaUsageItem[];
+}
+
+export interface SubscriptionHistoryItem {
+  id: string;
+  tenant_id: string;
+  plan_id?: string | null;
+  from_status?: string | null;
+  to_status: string;
+  from_plan_code?: string | null;
+  to_plan_code?: string | null;
+  changed_by?: string | null;
+  changed_by_username?: string | null;
+  reason?: string | null;
+  created_at: string;
+}
+
+export type SubscriptionLifecycleAction =
+  | 'PROVISION'
+  | 'CHANGE_PLAN'
+  | 'RENEW'
+  | 'SUSPEND'
+  | 'REACTIVATE'
+  | 'MARK_PAST_DUE'
+  | 'EXPIRE'
+  | 'CANCEL';
+
+export interface ProrationPreview {
+  tenant_id: string;
+  current_plan_code: string;
+  target_plan_code: string;
+  currency: string;
+  current_plan_price: number;
+  target_plan_price: number;
+  total_period_days: number;
+  remaining_days: number;
+  unused_credit: number;
+  prorated_charge: number;
+  net_amount_due: number;
+}
+
+export interface BillingHistoryEntry {
+  id: string;
+  tenant_id: string;
+  event_type: string;
+  plan_code?: string | null;
+  status: string;
+  amount: number;
+  currency: string;
+  billing_cycle: string;
+  reason?: string | null;
+  recorded_at: string;
+}
+
 export const subscriptionsApi = {
-  getCurrent: () => api.get<any>('/api/v1/subscriptions/current'),
-  listAll: () => api.get<any[]>('/api/v1/subscriptions'),
-  getForTenant: (tenantId: string) => api.get<any>(`/api/v1/subscriptions/${tenantId}`),
-  upsertForTenant: (tenantId: string, data: any) => api.put<any>(`/api/v1/subscriptions/${tenantId}`, data),
+  getCurrent: () => api.get<TenantSubscriptionStatus>('/api/v1/subscriptions/current'),
+  getEntitlements: () => api.get<SubscriptionEntitlementSnapshot>('/api/v1/subscriptions/entitlements'),
+  getUsage: () => api.get<SubscriptionUsageSummary>('/api/v1/subscriptions/usage'),
+  getHistory: () => api.get<SubscriptionHistoryItem[]>('/api/v1/subscriptions/history'),
+  getBillingHistory: () => api.get<BillingHistoryEntry[]>('/api/v1/subscriptions/billing-history'),
+  previewProration: (planCode: string) =>
+    api.get<ProrationPreview>('/api/v1/subscriptions/proration', { params: { planCode } }),
+  listPlans: () => api.get<SubscriptionPlanView[]>('/api/v1/subscriptions/plans'),
+  listAll: () => api.get<TenantSubscriptionStatus[]>('/api/v1/subscriptions'),
+  getForTenant: (tenantId: string) => api.get<TenantSubscriptionStatus>(`/api/v1/subscriptions/${tenantId}`),
+  getEntitlementsForTenant: (tenantId: string) =>
+    api.get<SubscriptionEntitlementSnapshot>(`/api/v1/subscriptions/${tenantId}/entitlements`),
+  getUsageForTenant: (tenantId: string) =>
+    api.get<SubscriptionUsageSummary>(`/api/v1/subscriptions/${tenantId}/usage`),
+  getHistoryForTenant: (tenantId: string) =>
+    api.get<SubscriptionHistoryItem[]>(`/api/v1/subscriptions/${tenantId}/history`),
+  getBillingHistoryForTenant: (tenantId: string) =>
+    api.get<BillingHistoryEntry[]>(`/api/v1/subscriptions/${tenantId}/billing-history`),
+  previewProrationForTenant: (tenantId: string, planCode: string) =>
+    api.get<ProrationPreview>(`/api/v1/subscriptions/${tenantId}/proration`, { params: { planCode } }),
+  upsertForTenant: (
+    tenantId: string,
+    data: {
+      plan_code?: string;
+      status?: string;
+      max_users?: number;
+      valid_until?: string;
+      billing_cycle?: string;
+      monthly_price?: number;
+      currency?: string;
+      auto_renew?: boolean;
+      notes?: string;
+    }
+  ) => api.put<TenantSubscriptionStatus>(`/api/v1/subscriptions/${tenantId}`, data),
+  lifecycle: (
+    tenantId: string,
+    data: { action: SubscriptionLifecycleAction; plan_code?: string; reason?: string }
+  ) => api.post<Record<string, unknown>>(`/api/v1/subscriptions/${tenantId}/lifecycle`, data),
 };
 
 // 7.12 Packing & Dispatch Notes
 export const dispatchApi = {
-  list: (status?: string) => api.get<any[]>('/api/v1/dispatch-notes', status ? { params: { status } } : undefined),
-  get: (id: string) => api.get<any>(`/api/v1/dispatch-notes/${id}`),
-  create: (data: any) => api.post<any>('/api/v1/dispatch-notes', data),
-  updateStatus: (id: string, data: any) => api.patch<any>(`/api/v1/dispatch-notes/${id}/status`, data),
+  list: (status?: string) => api.get<DispatchNoteRecord[]>('/api/v1/dispatch-notes', status ? { params: { status } } : undefined),
+  get: (id: string) => api.get<DispatchNoteRecord>(`/api/v1/dispatch-notes/${id}`),
+  create: (data: ApiPayload) => api.post<DispatchNoteRecord>('/api/v1/dispatch-notes', data),
+  updateStatus: (id: string, data: ApiPayload) => api.patch<DispatchNoteRecord>(`/api/v1/dispatch-notes/${id}/status`, data),
 };
 
 // 7.13 Installation & Project Management
 export const installationApi = {
-  getDetails: (projectId: string) => api.get<any>(`/api/v1/projects/${projectId}/details`),
-  updateDetails: (projectId: string, data: any) => api.patch<any>(`/api/v1/projects/${projectId}/details`, data),
-  listTeams: () => api.get<any[]>('/api/v1/projects/teams'),
-  createTeam: (data: any) => api.post<any>('/api/v1/projects/teams', data),
-  listTasks: (projectId: string) => api.get<any[]>(`/api/v1/projects/${projectId}/tasks`),
-  createTask: (projectId: string, data: any) => api.post<any>(`/api/v1/projects/${projectId}/tasks`, data),
-  updateTask: (taskId: string, data: any) => api.patch<any>(`/api/v1/projects/tasks/${taskId}`, data),
-  listSnags: (projectId: string) => api.get<any[]>(`/api/v1/projects/${projectId}/snags`),
-  createSnag: (projectId: string, data: any) => api.post<any>(`/api/v1/projects/${projectId}/snags`, data),
-  getSnag: (snagId: string) => api.get<any>(`/api/v1/projects/snags/${snagId}`),
-  updateSnag: (snagId: string, data: any) => api.patch<any>(`/api/v1/projects/snags/${snagId}`, data),
+  getDetails: (projectId: string) => api.get<ProjectDetailsRecord>(`/api/v1/projects/${projectId}/details`),
+  updateDetails: (projectId: string, data: ApiPayload) => api.patch<ProjectDetailsRecord>(`/api/v1/projects/${projectId}/details`, data),
+  listTeams: () => api.get<InstallationTeamRecord[]>('/api/v1/projects/teams'),
+  createTeam: (data: ApiPayload) => api.post<InstallationTeamRecord>('/api/v1/projects/teams', data),
+  listTasks: (projectId: string) => api.get<InstallationTaskRecord[]>(`/api/v1/projects/${projectId}/tasks`),
+  createTask: (projectId: string, data: ApiPayload) => api.post<InstallationTaskRecord>(`/api/v1/projects/${projectId}/tasks`, data),
+  updateTask: (taskId: string, data: ApiPayload) => api.patch<InstallationTaskRecord>(`/api/v1/projects/tasks/${taskId}`, data),
+  listSnags: (projectId: string) => api.get<InstallationSnagRecord[]>(`/api/v1/projects/${projectId}/snags`),
+  createSnag: (projectId: string, data: ApiPayload) => api.post<InstallationSnagRecord>(`/api/v1/projects/${projectId}/snags`, data),
+  getSnag: (snagId: string) => api.get<InstallationSnagRecord>(`/api/v1/projects/snags/${snagId}`),
+  updateSnag: (snagId: string, data: ApiPayload) => api.patch<InstallationSnagRecord>(`/api/v1/projects/snags/${snagId}`, data),
   transitionSnag: (snagId: string, action: string, actor?: string) =>
-    api.post<any>(`/api/v1/projects/snags/${snagId}/transition`, null, { params: { action, actor } }),
-  addSnagPhoto: (snagId: string, data: any) => api.post<any>(`/api/v1/projects/snags/${snagId}/photos`, data),
-  snagSignoff: (snagId: string, data: any) => api.post<any>(`/api/v1/projects/snags/${snagId}/signoff`, data),
-  listTeamMembers: (teamId: string) => api.get<any[]>(`/api/v1/projects/teams/${teamId}/members`),
-  listAllTeamMembers: () => api.get<any[]>('/api/v1/projects/team-members'),
-  createTeamMember: (teamId: string, data: any) => api.post<any>(`/api/v1/projects/teams/${teamId}/members`, data),
-  updateTeamMember: (memberId: string, data: any) => api.patch<any>(`/api/v1/projects/team-members/${memberId}`, data),
-  listHandovers: (projectId: string) => api.get<any[]>(`/api/v1/projects/${projectId}/handovers`),
-  createHandover: (projectId: string, data: any) => api.post<any>(`/api/v1/projects/${projectId}/handovers`, data),
-  getHandover: (checklistId: string) => api.get<any>(`/api/v1/projects/handovers/${checklistId}`),
-  updateHandover: (checklistId: string, data: any) => api.patch<any>(`/api/v1/projects/handovers/${checklistId}`, data),
-  addHandoverItem: (checklistId: string, data: any) => api.post<any>(`/api/v1/projects/handovers/${checklistId}/items`, data),
-  updateHandoverItem: (itemId: string, data: any) => api.patch<any>(`/api/v1/projects/handover-items/${itemId}`, data),
-  handoverSignoff: (checklistId: string, data: any) => api.post<any>(`/api/v1/projects/handovers/${checklistId}/signoff`, data),
-  listMaterialConsumptions: (projectId: string) => api.get<any[]>(`/api/v1/projects/${projectId}/material-consumption`),
-  materialConsumptionSummary: (projectId: string) => api.get<any[]>(`/api/v1/projects/${projectId}/material-consumption/summary`),
-  createMaterialConsumption: (projectId: string, data: any) => api.post<any>(`/api/v1/projects/${projectId}/material-consumption`, data),
+    api.post<InstallationSnagRecord>(`/api/v1/projects/snags/${snagId}/transition`, null, { params: { action, actor } }),
+  addSnagPhoto: (snagId: string, data: ApiPayload) => api.post<InstallationSnagRecord>(`/api/v1/projects/snags/${snagId}/photos`, data),
+  snagSignoff: (snagId: string, data: ApiPayload) => api.post<InstallationSnagRecord>(`/api/v1/projects/snags/${snagId}/signoff`, data),
+  listTeamMembers: (teamId: string) => api.get<TeamMemberRecord[]>(`/api/v1/projects/teams/${teamId}/members`),
+  listAllTeamMembers: () => api.get<TeamMemberRecord[]>('/api/v1/projects/team-members'),
+  createTeamMember: (teamId: string, data: ApiPayload) => api.post<TeamMemberRecord>(`/api/v1/projects/teams/${teamId}/members`, data),
+  updateTeamMember: (memberId: string, data: ApiPayload) => api.patch<TeamMemberRecord>(`/api/v1/projects/team-members/${memberId}`, data),
+  listHandovers: (projectId: string) => api.get<HandoverChecklistRecord[]>(`/api/v1/projects/${projectId}/handovers`),
+  createHandover: (projectId: string, data: ApiPayload) => api.post<HandoverChecklistRecord>(`/api/v1/projects/${projectId}/handovers`, data),
+  getHandover: (checklistId: string) => api.get<HandoverDetailRecord>(`/api/v1/projects/handovers/${checklistId}`),
+  updateHandover: (checklistId: string, data: ApiPayload) => api.patch<HandoverChecklistRecord>(`/api/v1/projects/handovers/${checklistId}`, data),
+  addHandoverItem: (checklistId: string, data: ApiPayload) => api.post<HandoverDetailRecord>(`/api/v1/projects/handovers/${checklistId}/items`, data),
+  updateHandoverItem: (itemId: string, data: ApiPayload) => api.patch<HandoverDetailRecord>(`/api/v1/projects/handover-items/${itemId}`, data),
+  handoverSignoff: (checklistId: string, data: ApiPayload) => api.post<HandoverChecklistRecord>(`/api/v1/projects/handovers/${checklistId}/signoff`, data),
+  listMaterialConsumptions: (projectId: string) => api.get<MaterialConsumptionRecord[]>(`/api/v1/projects/${projectId}/material-consumption`),
+  materialConsumptionSummary: (projectId: string) => api.get<MaterialConsumptionSummaryRecord[]>(`/api/v1/projects/${projectId}/material-consumption/summary`),
+  createMaterialConsumption: (projectId: string, data: ApiPayload) => api.post<MaterialConsumptionRecord>(`/api/v1/projects/${projectId}/material-consumption`, data),
   deleteMaterialConsumption: (consumptionId: string) => api.delete<void>(`/api/v1/projects/material-consumption/${consumptionId}`),
 };
 
 // 7.14 Finance & Accounts
 export const financeApi = {
-  getSummary: () => api.get<any>('/api/v1/finance/summary'),
-  getSettings: () => api.get<any>('/api/v1/finance/settings'),
-  updateSettings: (data: any) => api.put<any>('/api/v1/finance/settings', data),
-  listInvoices: (status?: string) => api.get<any[]>('/api/v1/finance/invoices', status ? { params: { status } } : undefined),
-  getInvoice: (id: string) => api.get<any>(`/api/v1/finance/invoices/${id}`),
-  createInvoice: (data: any) => api.post<any>('/api/v1/finance/invoices', data),
-  createInvoiceFromSalesOrder: (salesOrderId: string) => api.post<any>(`/api/v1/finance/invoices/from-sales-order/${salesOrderId}`),
-  updateInvoiceStatus: (id: string, status: string) => api.patch<any>(`/api/v1/finance/invoices/${id}/status`, { status }),
-  listPayments: (invoiceId?: string) => api.get<any[]>('/api/v1/finance/payments', invoiceId ? { params: { invoiceId } } : undefined),
-  recordPayment: (invoiceId: string, data: any) => api.post<any>(`/api/v1/finance/invoices/${invoiceId}/payments`, data),
-  getArAging: () => api.get<any[]>('/api/v1/finance/ar/aging'),
-  listApInvoices: () => api.get<any[]>('/api/v1/finance/ap/invoices'),
-  recordApPayment: (supplierInvoiceId: string, data: any) => api.post<any>(`/api/v1/finance/ap/invoices/${supplierInvoiceId}/payments`, data),
-  listExpenses: () => api.get<any[]>('/api/v1/finance/expenses'),
-  createExpense: (data: any) => api.post<any>('/api/v1/finance/expenses', data),
+  getSummary: () => api.get<FinanceSummaryRecord>('/api/v1/finance/summary'),
+  getSettings: () => api.get<FinanceSettingsRecord>('/api/v1/finance/settings'),
+  updateSettings: (data: ApiPayload) => api.put<FinanceSettingsRecord>('/api/v1/finance/settings', data),
+  listInvoices: (status?: string) => api.get<FinanceInvoiceRecord[]>('/api/v1/finance/invoices', status ? { params: { status } } : undefined),
+  getInvoice: (id: string) => api.get<FinanceInvoiceRecord>(`/api/v1/finance/invoices/${id}`),
+  createInvoice: (data: ApiPayload) => api.post<FinanceInvoiceRecord>('/api/v1/finance/invoices', data),
+  createInvoiceFromSalesOrder: (salesOrderId: string) => api.post<FinanceInvoiceRecord>(`/api/v1/finance/invoices/from-sales-order/${salesOrderId}`),
+  updateInvoiceStatus: (id: string, status: string) => api.patch<FinanceInvoiceRecord>(`/api/v1/finance/invoices/${id}/status`, { status }),
+  listPayments: (invoiceId?: string) => api.get<Record<string, unknown>[]>('/api/v1/finance/payments', invoiceId ? { params: { invoiceId } } : undefined),
+  recordPayment: (invoiceId: string, data: ApiPayload) => api.post<Record<string, unknown>>(`/api/v1/finance/invoices/${invoiceId}/payments`, data),
+  getArAging: () => api.get<Record<string, unknown>[]>('/api/v1/finance/ar/aging'),
+  listApInvoices: () => api.get<ApInvoiceRecord[]>('/api/v1/finance/ap/invoices'),
+  recordApPayment: (supplierInvoiceId: string, data: ApiPayload) => api.post<Record<string, unknown>>(`/api/v1/finance/ap/invoices/${supplierInvoiceId}/payments`, data),
+  listExpenses: () => api.get<FinanceExpenseRecord[]>('/api/v1/finance/expenses'),
+  createExpense: (data: ApiPayload) => api.post<FinanceExpenseRecord>('/api/v1/finance/expenses', data),
   getVatReturn: (from?: string, to?: string) =>
-    api.get<any>('/api/v1/finance/vat-return', { params: { ...(from ? { from } : {}), ...(to ? { to } : {}) } }),
-  listVatReturns: () => api.get<any[]>('/api/v1/finance/vat-returns'),
+    api.get<VatReturnRecord>('/api/v1/finance/vat-return', { params: { ...(from ? { from } : {}), ...(to ? { to } : {}) } }),
+  listVatReturns: () => api.get<VatReturnRecord[]>('/api/v1/finance/vat-returns'),
   fileVatReturn: (from?: string, to?: string) =>
-    api.post<any>('/api/v1/finance/vat-returns/file', null, { params: { ...(from ? { from } : {}), ...(to ? { to } : {}) } }),
-  listCoa: () => api.get<any[]>('/api/v1/finance/coa'),
-  createCoa: (data: any) => api.post<any>('/api/v1/finance/coa', data),
-  listJournalEntries: () => api.get<any[]>('/api/v1/finance/journal-entries'),
-  createJournalEntry: (data: any) => api.post<any>('/api/v1/finance/journal-entries', data),
-  reverseJournalEntry: (id: string) => api.post<any>(`/api/v1/finance/journal-entries/${id}/reverse`),
+    api.post<VatReturnRecord>('/api/v1/finance/vat-returns/file', null, { params: { ...(from ? { from } : {}), ...(to ? { to } : {}) } }),
+  listCoa: () => api.get<CoaAccountRecord[]>('/api/v1/finance/coa'),
+  createCoa: (data: ApiPayload) => api.post<CoaAccountRecord>('/api/v1/finance/coa', data),
+  listJournalEntries: () => api.get<JournalEntryRecord[]>('/api/v1/finance/journal-entries'),
+  createJournalEntry: (data: ApiPayload) => api.post<JournalEntryRecord>('/api/v1/finance/journal-entries', data),
+  reverseJournalEntry: (id: string) => api.post<JournalEntryRecord>(`/api/v1/finance/journal-entries/${id}/reverse`),
   getGeneralLedger: (accountId?: string) =>
-    api.get<any[]>('/api/v1/finance/general-ledger', accountId ? { params: { accountId } } : undefined),
-  getTrialBalance: () => api.get<any>('/api/v1/finance/reports/trial-balance'),
-  getProfitAndLoss: () => api.get<any>('/api/v1/finance/reports/profit-and-loss'),
-  getBalanceSheet: () => api.get<any>('/api/v1/finance/reports/balance-sheet'),
-  getCashFlow: () => api.get<any>('/api/v1/finance/reports/cash-flow'),
-  listBankAccounts: () => api.get<any[]>('/api/v1/finance/bank-accounts'),
-  createBankAccount: (data: any) => api.post<any>('/api/v1/finance/bank-accounts', data),
-  listBankStatements: (bankAccountId: string) => api.get<any[]>(`/api/v1/finance/bank-accounts/${bankAccountId}/statements`),
-  addBankStatementLine: (bankAccountId: string, data: any) => api.post<any>(`/api/v1/finance/bank-accounts/${bankAccountId}/statements`, data),
+    api.get<Record<string, unknown>[]>('/api/v1/finance/general-ledger', accountId ? { params: { accountId } } : undefined),
+  getTrialBalance: () => api.get<TrialBalanceReportRecord>('/api/v1/finance/reports/trial-balance'),
+  getProfitAndLoss: () => api.get<ProfitAndLossReportRecord>('/api/v1/finance/reports/profit-and-loss'),
+  getBalanceSheet: () => api.get<BalanceSheetReportRecord>('/api/v1/finance/reports/balance-sheet'),
+  getCashFlow: () => api.get<CashFlowReportRecord>('/api/v1/finance/reports/cash-flow'),
+  listBankAccounts: () => api.get<BankAccountRecord[]>('/api/v1/finance/bank-accounts'),
+  createBankAccount: (data: ApiPayload) => api.post<BankAccountRecord>('/api/v1/finance/bank-accounts', data),
+  listBankStatements: (bankAccountId: string) => api.get<Record<string, unknown>[]>(`/api/v1/finance/bank-accounts/${bankAccountId}/statements`),
+  addBankStatementLine: (bankAccountId: string, data: ApiPayload) => api.post<Record<string, unknown>>(`/api/v1/finance/bank-accounts/${bankAccountId}/statements`, data),
   reconcileBankStatementLine: (lineId: string, journalLineId?: string) =>
-    api.post<any>(`/api/v1/finance/bank-statements/${lineId}/reconcile`, journalLineId ? { journalLineId } : {}),
-  listCreditDebitNotes: () => api.get<any[]>('/api/v1/finance/credit-debit-notes'),
-  createCreditDebitNote: (data: any) => api.post<any>('/api/v1/finance/credit-debit-notes', data),
+    api.post<Record<string, unknown>>(`/api/v1/finance/bank-statements/${lineId}/reconcile`, journalLineId ? { journalLineId } : {}),
+  listCreditDebitNotes: () => api.get<CreditDebitNoteRecord[]>('/api/v1/finance/credit-debit-notes'),
+  createCreditDebitNote: (data: ApiPayload) => api.post<CreditDebitNoteRecord>('/api/v1/finance/credit-debit-notes', data),
 };
 
 // 7.15 Executive Reporting & Analytics
 export const analyticsApi = {
-  getExecutiveAnalytics: () => api.get<any>('/api/v1/reports/executive-analytics'),
+  getExecutiveAnalytics: () => api.get<ExecutiveAnalyticsRecord>('/api/v1/reports/executive-analytics'),
 };

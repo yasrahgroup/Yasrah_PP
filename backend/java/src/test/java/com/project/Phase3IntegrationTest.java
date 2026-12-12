@@ -18,6 +18,8 @@ import com.project.modules.projects.domain.model.ProjectSnagEntity;
 import com.project.modules.projects.domain.model.SiteMaterialConsumptionEntity;
 import com.project.modules.projects.infrastructure.repository.ProjectRepository;
 import com.project.modules.reporting.application.service.AnalyticsService;
+import com.project.modules.subscriptionmanagement.application.service.SubscriptionLifecycleService;
+import com.project.modules.subscriptionmanagement.application.service.SubscriptionLifecycleService.CreateSubscriptionRequest;
 import com.project.modules.subscriptionmanagement.application.service.SubscriptionValidationService;
 import com.project.modules.subscriptionmanagement.application.service.SubscriptionValidationService.SubscriptionStatus;
 import com.project.modules.subscriptionmanagement.application.service.SubscriptionValidationService.UpsertSubscriptionRequest;
@@ -46,6 +48,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class Phase3IntegrationTest {
 
     @Autowired private SubscriptionValidationService subscriptionService;
+    @Autowired private SubscriptionLifecycleService lifecycleService;
     @Autowired private DispatchService dispatchService;
     @Autowired private ProjectManagementService projectManagementService;
     @Autowired private ProjectRepository projectRepository;
@@ -99,6 +102,11 @@ class Phase3IntegrationTest {
         UUID tenantId = UUID.randomUUID();
         TenantContext.setTenantId(tenantId);
 
+        // Provision a STARTER subscription so entitlements resolve
+        lifecycleService.createSubscription(tenantId,
+                new CreateSubscriptionRequest("STARTER", "ACTIVE", false, false, null, "test"),
+                null, "tester");
+
         DispatchNoteView created = dispatchService.create(
                 new CreateDispatchNoteRequest(
                         null, null, null, null,
@@ -114,8 +122,16 @@ class Phase3IntegrationTest {
         assertThat(created.totalQty()).isEqualTo(12);
         assertThat(created.items()).hasSize(1);
 
-        DispatchNoteView delivered = dispatchService.updateStatus(
+        // Proper workflow: DRAFT -> DISPATCHED -> DELIVERED
+        DispatchNoteView dispatched = dispatchService.updateStatus(
                 created.id(),
+                new UpdateDispatchStatusRequest("DISPATCHED", null, null, null, "Site Engineer Ali", "Dispatched to site")
+        );
+        assertThat(dispatched.status()).isEqualTo("DISPATCHED");
+        assertThat(dispatched.dispatchedAt()).isNotNull();
+
+        DispatchNoteView delivered = dispatchService.updateStatus(
+                dispatched.id(),
                 new UpdateDispatchStatusRequest("DELIVERED", null, null, null, "Site Engineer Ali", "All 12 units intact")
         );
         assertThat(delivered.status()).isEqualTo("DELIVERED");
@@ -305,6 +321,11 @@ class Phase3IntegrationTest {
     void financeUaeVat5_computesOutputInputVatAndPayments() {
         UUID tenantId = UUID.randomUUID();
         TenantContext.setTenantId(tenantId);
+
+        // Provision a STARTER subscription so entitlements resolve
+        lifecycleService.createSubscription(tenantId,
+                new CreateSubscriptionRequest("STARTER", "ACTIVE", false, false, null, "test"),
+                null, "tester");
 
         financeService.updateSettings(new UpdateSettingsRequest("100123456789012", "AED", new BigDecimal("5.00"), "TAX-INV-", 30));
 

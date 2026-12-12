@@ -157,7 +157,7 @@ CREATE TABLE IF NOT EXISTS integration_outbox_events (
 CREATE INDEX IF NOT EXISTS ix_integration_outbox_due ON integration_outbox_events (tenant_id, status, next_attempt_at);
 CREATE INDEX IF NOT EXISTS ix_integration_outbox_aggregate ON integration_outbox_events (tenant_id, aggregate_type, aggregate_id);
 
--- Tenant RLS for every new lifecycle table
+-- Tenant RLS for every new lifecycle table (STRICT: USING + WITH CHECK via rls_tenant_isolation_check)
 DO $$
 DECLARE
     tbl TEXT;
@@ -173,12 +173,21 @@ BEGIN
     ]
     LOOP
         EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', tbl);
+        EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', tbl);
+        EXECUTE format('ALTER TABLE %I ALTER COLUMN tenant_id DROP DEFAULT', tbl);
         EXECUTE format('DROP POLICY IF EXISTS tenant_isolation_policy ON %I', tbl);
         EXECUTE format(
-            'CREATE POLICY tenant_isolation_policy ON %I USING (
-                NULLIF(current_setting(''app.current_tenant_id'', true), '''') IS NULL
-                OR tenant_id = NULLIF(current_setting(''app.current_tenant_id'', true), '''')::uuid
-            )',
+            'CREATE POLICY tenant_isolation_policy ON %I
+             USING (rls_tenant_isolation_check(tenant_id))
+             WITH CHECK (rls_tenant_isolation_check(tenant_id))',
+            tbl
+        );
+        -- Automatic RLS audit trail
+        EXECUTE format('DROP TRIGGER IF EXISTS trg_rls_audit ON %I', tbl);
+        EXECUTE format(
+            'CREATE TRIGGER trg_rls_audit
+             AFTER INSERT OR UPDATE OR DELETE ON %I
+             FOR EACH ROW EXECUTE FUNCTION log_rls_access_auto()',
             tbl
         );
     END LOOP;

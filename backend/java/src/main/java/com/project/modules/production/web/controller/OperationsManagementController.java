@@ -63,4 +63,22 @@ public class OperationsManagementController {
     public DowntimeResponse endDowntime(@PathVariable UUID id, @Valid @RequestBody DowntimeEnd request) {
         return service.endDowntime(id, request);
     }
+
+    public record TelemetryIngestRequest(String status, java.math.BigDecimal temperatureC, Integer spindleRpm, java.math.BigDecimal powerKw) {}
+
+    @GetMapping("/machines/{machineId}/telemetry")
+    @PreAuthorize("@authz.allow(authentication, 'PRODUCTION.READ', 'PRODUCTION')")
+    public List<com.project.modules.production.domain.model.MachineTelemetryEntity> listTelemetry(@PathVariable UUID machineId) {
+        return service.listMachineTelemetry(machineId);
+    }
+
+    @PostMapping("/machines/{machineId}/telemetry")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("@authz.allow(authentication, 'PRODUCTION.EXECUTE', 'PRODUCTION')")
+    public com.project.modules.production.domain.model.MachineTelemetryEntity recordTelemetry(
+            @PathVariable UUID machineId,
+            @RequestBody TelemetryIngestRequest req
+    ) {
+        return service.recordMachineTelemetry(machineId, req.status(), req.temperatureC(), req.spindleRpm(), req.powerKw());
+    }
 }
