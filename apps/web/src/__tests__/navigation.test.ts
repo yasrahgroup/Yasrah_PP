@@ -138,7 +138,9 @@ describe('ERP Categorized Sidebar Navigation', () => {
       '/work-centers',
       '/work-centers/downtime',
       '/shift-handovers',
+      '/glass-configurations',
       '/cutting-optimization',
+      '/cutting-optimization/stock',
       '/planning',
       '/bom',
       '/routings',
@@ -185,6 +187,7 @@ describe('ERP Categorized Sidebar Navigation', () => {
     expect(cuttingSearch[0].id).toBe('manufacturing-operations');
     expect(cuttingSearch[0].subgroups?.flatMap((group) => group.items.map((item) => item.id))).toEqual([
       'cutting-optimization',
+      'cutting-optimization-stock',
       'glass-cutting',
     ]);
 

@@ -41,10 +41,10 @@ export interface PermissionContextValue {
   hasAllPermissions: (permissionCodes: readonly string[]) => boolean;
   /**
    * Checks a frontend module permission (e.g. 'sales:read') against the
-   * effective backend permission set. Returns null when the module permission
-   * has no backend equivalent so callers can fall back to the role map.
+   * effective backend permission set. Fails closed (returns false) when
+   * no backend mapping exists.
    */
-  checkModulePermission: (modulePermission: string) => boolean | null;
+  checkModulePermission: (modulePermission: string) => boolean;
   canApproveOperation: (operation: SegregationOperation, initiatorUserId?: string | null) => MakerCheckerResult;
   canAccessRecord: (
     scope: string,

@@ -5,13 +5,12 @@ import com.project.modules.crm.api.OpportunitySalesOrderPort;
 import com.project.modules.crm.api.OpportunitySalesOrderPort.CreatedSalesOrder;
 import com.project.modules.crm.application.dto.CrmDtos.*;
 import com.project.modules.crm.domain.model.*;
-import com.project.modules.subscriptionmanagement.api.EntitlementPort;
-import com.project.modules.subscriptionmanagement.domain.model.SubscriptionPlanFeatureEntity;
 import com.project.modules.crm.infrastructure.repository.*;
 import com.project.modules.platformsettings.domain.exception.BusinessRuleException;
 import com.project.modules.platformsettings.domain.exception.ConflictException;
 import com.project.modules.platformsettings.domain.exception.ResourceNotFoundException;
 import com.project.modules.reporting.api.OutboxPublisher;
+import com.project.modules.reporting.api.SyncChangePublisher;
 import com.project.modules.tenancy.api.TenantContext;
 import org.slf4j.MDC;
 import org.springframework.beans.factory.ObjectProvider;
@@ -43,7 +42,7 @@ public class CrmService {
     private final OutboxPublisher outboxPublisher;
     private final ObjectMapper objectMapper;
     private final com.project.modules.subscriptionmanagement.api.EntitlementPort entitlementPort;
-    private final CrmSupportTicketRepository ticketRepo;
+    private final SyncChangePublisher syncChangePublisher;
 
     public CrmService(
             CustomerRepository customerRepo,
@@ -56,7 +55,7 @@ public class CrmService {
             CrmOpportunityRepository opportunityRepo
     ) {
         this(customerRepo, contactRepo, leadRepo, enquiryRepo, followUpRepo, commRepo, docRepo, opportunityRepo,
-                null, null, new ObjectMapper(), null);
+                null, null, new ObjectMapper(), null, null);
     }
 
     @Autowired
@@ -73,7 +72,7 @@ public class CrmService {
             ObjectProvider<OutboxPublisher> outboxPublisherProvider,
             ObjectProvider<ObjectMapper> objectMapperProvider,
             ObjectProvider<com.project.modules.subscriptionmanagement.api.EntitlementPort> entitlementPortProvider,
-            ObjectProvider<CrmSupportTicketRepository> ticketRepoProvider
+            ObjectProvider<SyncChangePublisher> syncChangePublisherProvider
     ) {
         this(
                 customerRepo,
@@ -90,7 +89,7 @@ public class CrmService {
                         ? objectMapperProvider.getIfAvailable()
                         : new ObjectMapper(),
                 entitlementPortProvider != null ? entitlementPortProvider.getIfAvailable() : null,
-                ticketRepoProvider != null ? ticketRepoProvider.getIfAvailable() : null
+                syncChangePublisherProvider != null ? syncChangePublisherProvider.getIfAvailable() : null
         );
     }
 
@@ -108,7 +107,7 @@ public class CrmService {
             ObjectMapper objectMapper
     ) {
         this(customerRepo, contactRepo, leadRepo, enquiryRepo, followUpRepo, commRepo, docRepo, opportunityRepo,
-                salesOrderPort, outboxPublisher, objectMapper, null);
+                salesOrderPort, outboxPublisher, objectMapper, null, null);
     }
 
     public CrmService(
@@ -142,7 +141,7 @@ public class CrmService {
             OutboxPublisher outboxPublisher,
             ObjectMapper objectMapper,
             com.project.modules.subscriptionmanagement.api.EntitlementPort entitlementPort,
-            CrmSupportTicketRepository ticketRepo
+            SyncChangePublisher syncChangePublisher
     ) {
         this.customerRepo = customerRepo;
         this.contactRepo = contactRepo;
@@ -156,7 +155,7 @@ public class CrmService {
         this.outboxPublisher = outboxPublisher;
         this.objectMapper = objectMapper != null ? objectMapper : new ObjectMapper();
         this.entitlementPort = entitlementPort;
-        this.ticketRepo = ticketRepo;
+        this.syncChangePublisher = syncChangePublisher;
     }
 
     private void consumeQuota(UUID tenantId, String quotaCode, String idempotencyKey, String resourceType) {
@@ -172,6 +171,58 @@ public class CrmService {
 
     private String nextNo(String prefix) {
         return prefix + "-" + Long.toString(System.currentTimeMillis(), 36).toUpperCase();
+    }
+
+    @Transactional
+    public CustomerProfileResponse createCustomer(CustomerCreateRequest req) {
+        UUID tenantId = TenantContext.currentOrDefault();
+        if (req.code() != null && !req.code().isBlank()
+                && customerRepo.findByTenantIdAndCode(tenantId, req.code().trim()).isPresent()) {
+            throw new ConflictException("Customer code already exists");
+        }
+        String code = (req.code() != null && !req.code().isBlank()) ? req.code().trim() : null;
+        consumeQuota(tenantId, "CRM_CUSTOMERS",
+                "crm-customer:" + (code != null ? code : req.name()),
+                "CRM_CUSTOMER");
+        CustomerEntity c = new CustomerEntity();
+        c.setTenantId(tenantId);
+        c.setName(req.name().trim());
+        c.setCode(code);
+        if (req.classification() != null) c.setClassification(req.classification());
+        c.setIndustry(req.industry());
+        c.setTrnNumber(req.trnNumber());
+        c.setEmail(req.email());
+        c.setPhone(req.phone());
+        c.setAddress(req.address());
+        if (req.creditLimit() != null) c.setCreditLimit(req.creditLimit());
+        if (req.paymentTermsDays() != null) c.setPaymentTermsDays(req.paymentTermsDays());
+        c.setNotes(req.notes());
+        CustomerEntity saved = customerRepo.saveAndFlush(c);
+        if (syncChangePublisher != null) {
+            syncChangePublisher.publishUpsert("customer", saved.getId().toString(), saved.getVersion());
+        }
+        return toProfile(saved);
+    }
+
+    public CustomerProfileResponse getCustomerProfile(UUID customerId) {
+        UUID tenantId = TenantContext.currentOrDefault();
+        CustomerEntity c = customerRepo.findByIdAndTenantId(customerId, tenantId)
+                .filter(x -> x.getDeletedAt() == null)
+                .orElseThrow(() -> new ResourceNotFoundException("Customer not found"));
+        return toProfile(c);
+    }
+
+    @Transactional
+    public void deleteCustomer(UUID customerId) {
+        UUID tenantId = TenantContext.currentOrDefault();
+        CustomerEntity c = customerRepo.findByIdAndTenantId(customerId, tenantId)
+                .filter(x -> x.getDeletedAt() == null)
+                .orElseThrow(() -> new ResourceNotFoundException("Customer not found"));
+        c.setDeletedAt(Instant.now());
+        CustomerEntity saved = customerRepo.saveAndFlush(c);
+        if (syncChangePublisher != null) {
+            syncChangePublisher.publishDelete("customer", saved.getId().toString(), saved.getVersion());
+        }
     }
 
     @Transactional
@@ -192,6 +243,9 @@ public class CrmService {
         if (req.paymentTermsDays() != null) c.setPaymentTermsDays(req.paymentTermsDays());
         c.setNotes(req.notes());
         CustomerEntity saved = customerRepo.saveAndFlush(c);
+        if (syncChangePublisher != null) {
+            syncChangePublisher.publishUpsert("customer", saved.getId().toString(), saved.getVersion());
+        }
         return toProfile(saved);
     }
 
@@ -259,30 +313,9 @@ public class CrmService {
         return list.stream().map(this::toLeadResponse).toList();
     }
 
-    private static final Map<String, java.util.Set<String>> LEAD_TRANSITIONS = Map.of(
-            "NEW", java.util.Set.of("CONTACTED", "QUALIFIED", "DISQUALIFIED", "LOST"),
-            "CONTACTED", java.util.Set.of("QUALIFIED", "DISQUALIFIED", "LOST"),
-            "QUALIFIED", java.util.Set.of("CONVERTED", "WON", "DISQUALIFIED", "LOST"),
-            "DISQUALIFIED", java.util.Set.of("CONTACTED"),
-            "LOST", java.util.Set.of("CONTACTED"),
-            "CONVERTED", java.util.Set.of(),
-            "WON", java.util.Set.of()
-    );
-
     @Transactional
     public LeadResponse createLead(LeadCreateRequest req) {
         UUID tenantId = TenantContext.currentOrDefault();
-        String normEmail = req.email() != null ? req.email().trim().toLowerCase() : "";
-        String normPhone = req.phone() != null ? req.phone().trim() : "";
-        if (!normEmail.isEmpty() || !normPhone.isEmpty()) {
-            boolean duplicate = leadRepo.findByTenantIdOrderByCreatedAtDesc(tenantId).stream()
-                    .filter(l -> !"DISQUALIFIED".equals(l.getStatus()) && !"LOST".equals(l.getStatus()))
-                    .anyMatch(l -> (!normEmail.isEmpty() && l.getEmail() != null && l.getEmail().trim().equalsIgnoreCase(normEmail))
-                            || (!normPhone.isEmpty() && l.getPhone() != null && l.getPhone().trim().equals(normPhone)));
-            if (duplicate) {
-                throw new ConflictException("Duplicate active lead exists with matching email or phone");
-            }
-        }
         CrmLeadEntity lead = new CrmLeadEntity();
         lead.setTenantId(tenantId);
         lead.setLeadNo(nextNo("LD"));
@@ -299,103 +332,37 @@ public class CrmService {
         return toLeadResponse(leadRepo.save(lead));
     }
 
+    private static final java.util.Map<String, java.util.Set<String>> LEAD_STATUS_TRANSITIONS = java.util.Map.of(
+            "NEW", java.util.Set.of("CONTACTED", "QUALIFIED", "PROPOSAL", "WON", "LOST"),
+            "CONTACTED", java.util.Set.of("QUALIFIED", "PROPOSAL", "WON", "LOST"),
+            "QUALIFIED", java.util.Set.of("PROPOSAL", "WON", "LOST"),
+            "PROPOSAL", java.util.Set.of("QUALIFIED", "WON", "LOST"),
+            "LOST", java.util.Set.of("CONTACTED", "QUALIFIED"),
+            "WON", java.util.Set.of()
+    );
+
     @Transactional
     public LeadResponse updateLeadStatus(UUID id, String status) {
+        if (status == null || status.isBlank()) {
+            throw new IllegalArgumentException("Lead status is required");
+        }
+        String targetStatus = status.trim().toUpperCase();
+        if (!LEAD_STATUS_TRANSITIONS.containsKey(targetStatus)) {
+            throw new IllegalArgumentException("Invalid lead status: " + status);
+        }
         UUID tenantId = TenantContext.currentOrDefault();
         CrmLeadEntity lead = leadRepo.findByIdAndTenantId(id, tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Lead not found"));
-        String current = lead.getStatus() != null ? lead.getStatus().trim().toUpperCase() : "NEW";
-        String next = status != null ? status.trim().toUpperCase() : "";
-        if (!LEAD_TRANSITIONS.containsKey(next)) {
-            throw new IllegalArgumentException("Invalid lead status: " + status);
-        }
-        if (!current.equals(next)) {
-            java.util.Set<String> allowed = LEAD_TRANSITIONS.getOrDefault(current, java.util.Set.of());
-            if (!allowed.contains(next)) {
-                throw new ConflictException("Invalid lead status transition: " + current + " -> " + next);
+        String currentStatus = lead.getStatus() != null ? lead.getStatus().toUpperCase() : "NEW";
+        if (!currentStatus.equals(targetStatus)) {
+            java.util.Set<String> allowed = LEAD_STATUS_TRANSITIONS.getOrDefault(currentStatus, java.util.Set.of());
+            if (!allowed.contains(targetStatus)) {
+                throw new BusinessRuleException("INVALID_LEAD_TRANSITION",
+                        "Cannot transition lead from " + currentStatus + " to " + targetStatus);
             }
+            lead.setStatus(targetStatus);
         }
-        lead.setStatus(next);
         return toLeadResponse(leadRepo.save(lead));
-    }
-
-    /** CRM-007: Deterministic lead scoring (0-100) based on value, contact completeness, classification, and source. */
-    @Transactional(readOnly = true)
-    public Map<String, Object> scoreLead(UUID leadId) {
-        UUID tenantId = TenantContext.currentOrDefault();
-        CrmLeadEntity lead = leadRepo.findByIdAndTenantId(leadId, tenantId)
-                .orElseThrow(() -> new ResourceNotFoundException("Lead not found"));
-        int score = 20;
-        if (lead.getEmail() != null && !lead.getEmail().isBlank()) score += 15;
-        if (lead.getPhone() != null && !lead.getPhone().isBlank()) score += 15;
-        if (lead.getEstimatedValue() != null) {
-            if (lead.getEstimatedValue().compareTo(new BigDecimal("100000")) >= 0) score += 30;
-            else if (lead.getEstimatedValue().compareTo(new BigDecimal("25000")) >= 0) score += 20;
-            else if (lead.getEstimatedValue().signum() > 0) score += 10;
-        }
-        if ("ENTERPRISE".equalsIgnoreCase(lead.getClassification()) || "COMMERCIAL".equalsIgnoreCase(lead.getClassification())) {
-            score += 10;
-        }
-        if ("REFERRAL".equalsIgnoreCase(lead.getSource()) || "PARTNER".equalsIgnoreCase(lead.getSource())) {
-            score += 10;
-        }
-        score = Math.min(100, score);
-        String tier = score >= 75 ? "HOT" : (score >= 45 ? "WARM" : "COLD");
-        return Map.of("leadId", lead.getId(), "leadNo", lead.getLeadNo(), "score", score, "tier", tier);
-    }
-
-    /** CRM-009: Support Tickets */
-    @Transactional(readOnly = true)
-    public List<CrmSupportTicketEntity> listSupportTickets() {
-        if (ticketRepo == null) return List.of();
-        return ticketRepo.findByTenantIdOrderByCreatedAtDesc(TenantContext.currentOrDefault());
-    }
-
-    @Transactional
-    public CrmSupportTicketEntity createSupportTicket(UUID customerId, String subject, String description, String priority) {
-        if (ticketRepo == null) throw new IllegalStateException("CrmSupportTicketRepository is not available");
-        if (subject == null || subject.isBlank()) throw new IllegalArgumentException("Ticket subject is required");
-        UUID tenantId = TenantContext.currentOrDefault();
-        CrmSupportTicketEntity ticket = new CrmSupportTicketEntity();
-        ticket.setTenantId(tenantId);
-        ticket.setTicketNo(nextNo("TKT"));
-        ticket.setCustomerId(customerId);
-        ticket.setSubject(subject.trim());
-        ticket.setDescription(description);
-        ticket.setPriority(priority != null && !priority.isBlank() ? priority.trim().toUpperCase() : "MEDIUM");
-        ticket.setStatus("OPEN");
-        return ticketRepo.save(ticket);
-    }
-
-    @Transactional
-    public CrmSupportTicketEntity resolveSupportTicket(UUID ticketId, String resolutionNotes) {
-        if (ticketRepo == null) throw new IllegalStateException("CrmSupportTicketRepository is not available");
-        UUID tenantId = TenantContext.currentOrDefault();
-        CrmSupportTicketEntity ticket = ticketRepo.findByIdAndTenantId(ticketId, tenantId)
-                .orElseThrow(() -> new ResourceNotFoundException("Support ticket not found"));
-        ticket.setStatus("RESOLVED");
-        ticket.setResolutionNotes(resolutionNotes);
-        ticket.setResolvedAt(Instant.now());
-        return ticketRepo.save(ticket);
-    }
-
-    /** CRM-010 / INT-006: WhatsApp Communication logging & dispatch */
-    @Transactional
-    public CommunicationResponse sendWhatsAppMessage(UUID customerId, String recipientPhone, String message) {
-        if (recipientPhone == null || recipientPhone.isBlank()) {
-            throw new IllegalArgumentException("Recipient phone number is required for WhatsApp");
-        }
-        if (message == null || message.isBlank()) {
-            throw new IllegalArgumentException("WhatsApp message body is required");
-        }
-        return logCommunication(new CommunicationCreateRequest(
-                customerId,
-                null,
-                "WHATSAPP",
-                "OUTBOUND",
-                "WhatsApp to " + recipientPhone.trim(),
-                message.trim()
-        ));
     }
 
     private static final java.util.Set<String> OPPORTUNITY_STAGES = java.util.Set.of(
@@ -597,17 +564,22 @@ public class CrmService {
 
     @Transactional
     public CustomerProfileResponse convertLeadToCustomer(UUID leadId) {
+        return convertLeadToCustomer(leadId, null);
+    }
+
+    @Transactional
+    public CustomerProfileResponse convertLeadToCustomer(UUID leadId, LeadConvertRequest req) {
         UUID tenantId = TenantContext.currentOrDefault();
         CrmLeadEntity lead = leadRepo.findByIdAndTenantId(leadId, tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Lead not found"));
+        if ("LOST".equalsIgnoreCase(lead.getStatus())) {
+            throw new BusinessRuleException("INVALID_LEAD_STATUS",
+                    "Cannot convert a LOST lead; re-open the lead before converting");
+        }
         if (lead.getConvertedCustomerId() != null) {
             CustomerEntity existing = customerRepo.findByIdAndTenantId(lead.getConvertedCustomerId(), tenantId)
                     .orElseThrow(() -> new ResourceNotFoundException("Converted customer not found"));
             return toProfile(existing);
-        }
-        String status = lead.getStatus() != null ? lead.getStatus().trim().toUpperCase() : "NEW";
-        if (!"QUALIFIED".equals(status)) {
-            throw new ConflictException("Lead must be QUALIFIED before converting to customer (current: " + status + ")");
         }
         CustomerEntity customer = new CustomerEntity();
         customer.setTenantId(tenantId);
@@ -621,6 +593,9 @@ public class CrmService {
         customer.setPhone(lead.getPhone());
         customer.setNotes(lead.getNotes());
         CustomerEntity savedCustomer = customerRepo.saveAndFlush(customer);
+        if (syncChangePublisher != null) {
+            syncChangePublisher.publishUpsert("customer", savedCustomer.getId().toString(), savedCustomer.getVersion());
+        }
 
         CustomerContactEntity primary = new CustomerContactEntity();
         primary.setTenantId(tenantId);
@@ -634,6 +609,24 @@ public class CrmService {
         lead.setStatus("WON");
         lead.setConvertedCustomerId(savedCustomer.getId());
         leadRepo.save(lead);
+
+        if (req != null && Boolean.TRUE.equals(req.createOpportunity())) {
+            String oppName = (req.opportunityName() != null && !req.opportunityName().isBlank())
+                    ? req.opportunityName().trim()
+                    : lead.getCompanyName() + " — Initial Opportunity";
+            createOpportunity(new OpportunityCreateRequest(
+                    savedCustomer.getId(),
+                    lead.getId(),
+                    oppName,
+                    "QUALIFICATION",
+                    new BigDecimal("25.00"),
+                    lead.getEstimatedValue(),
+                    req.expectedCloseDate(),
+                    req.ownerName() != null ? req.ownerName() : lead.getAssignedTo(),
+                    null,
+                    lead.getNotes()
+            ));
+        }
         return toProfile(savedCustomer);
     }
 
@@ -703,8 +696,21 @@ public class CrmService {
 
     @Transactional
     public CommunicationResponse logCommunication(CommunicationCreateRequest req) {
+        UUID tenantId = TenantContext.currentOrDefault();
+        if (req.customerId() == null && req.leadId() == null) {
+            throw new IllegalArgumentException("Communication must reference a customer or lead");
+        }
+        if (req.customerId() != null) {
+            customerRepo.findByIdAndTenantId(req.customerId(), tenantId)
+                    .filter(customer -> customer.getDeletedAt() == null)
+                    .orElseThrow(() -> new ResourceNotFoundException("Customer not found"));
+        }
+        if (req.leadId() != null) {
+            leadRepo.findByIdAndTenantId(req.leadId(), tenantId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Lead not found"));
+        }
         CrmCommunicationEntity c = new CrmCommunicationEntity();
-        c.setTenantId(TenantContext.currentOrDefault());
+        c.setTenantId(tenantId);
         c.setCustomerId(req.customerId());
         c.setLeadId(req.leadId());
         c.setChannel(req.channel());
@@ -717,8 +723,12 @@ public class CrmService {
 
     @Transactional
     public CrmDocumentResponse addDocument(UUID customerId, DocumentCreateRequest req) {
+        UUID tenantId = TenantContext.currentOrDefault();
+        customerRepo.findByIdAndTenantId(customerId, tenantId)
+                .filter(customer -> customer.getDeletedAt() == null)
+                .orElseThrow(() -> new ResourceNotFoundException("Customer not found"));
         CrmDocumentEntity doc = new CrmDocumentEntity();
-        doc.setTenantId(TenantContext.currentOrDefault());
+        doc.setTenantId(tenantId);
         doc.setCustomerId(customerId);
         doc.setDocumentType(req.documentType());
         doc.setTitle(req.title());

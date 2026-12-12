@@ -14,6 +14,20 @@ import java.util.UUID;
 public final class CrmDtos {
     private CrmDtos() {}
 
+    public record CustomerCreateRequest(
+            @NotBlank String name,
+            String code,
+            String classification,
+            String industry,
+            @JsonProperty("trn_number") @JsonAlias("trnNumber") String trnNumber,
+            String email,
+            String phone,
+            String address,
+            @JsonProperty("credit_limit") @JsonAlias("creditLimit") BigDecimal creditLimit,
+            @JsonProperty("payment_terms_days") @JsonAlias("paymentTermsDays") Integer paymentTermsDays,
+            String notes
+    ) {}
+
     public record CustomerUpdateRequest(
             @NotBlank String name,
             String code,
@@ -87,6 +101,13 @@ public final class CrmDtos {
     ) {}
 
     public record LeadStatusRequest(@NotBlank String status) {}
+
+    public record LeadConvertRequest(
+            @JsonProperty("create_opportunity") @JsonAlias("createOpportunity") Boolean createOpportunity,
+            @JsonProperty("opportunity_name") @JsonAlias("opportunityName") String opportunityName,
+            @JsonProperty("expected_close_date") @JsonAlias("expectedCloseDate") LocalDate expectedCloseDate,
+            @JsonProperty("owner_name") @JsonAlias("ownerName") String ownerName
+    ) {}
 
     public record EnquiryCreateRequest(
             @JsonProperty("customer_id") @JsonAlias("customerId") UUID customerId,
