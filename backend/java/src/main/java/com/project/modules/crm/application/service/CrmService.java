@@ -5,6 +5,8 @@ import com.project.modules.crm.api.OpportunitySalesOrderPort;
 import com.project.modules.crm.api.OpportunitySalesOrderPort.CreatedSalesOrder;
 import com.project.modules.crm.application.dto.CrmDtos.*;
 import com.project.modules.crm.domain.model.*;
+import com.project.modules.subscriptionmanagement.api.EntitlementPort;
+import com.project.modules.subscriptionmanagement.domain.model.SubscriptionPlanFeatureEntity;
 import com.project.modules.crm.infrastructure.repository.*;
 import com.project.modules.platformsettings.domain.exception.BusinessRuleException;
 import com.project.modules.platformsettings.domain.exception.ConflictException;

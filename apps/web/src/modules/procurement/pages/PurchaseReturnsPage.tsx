@@ -77,7 +77,7 @@ export function PurchaseReturnsPage() {
   const handleCreate = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const formData = new FormData(e.currentTarget);
-    const items: any[] = [];
+    const items: Array<Record<string, unknown>> = [];
     let lineNumber = 1;
     while (formData.get(`material_code_${lineNumber}`)) {
       items.push({

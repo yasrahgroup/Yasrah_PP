@@ -6,9 +6,11 @@ import jakarta.persistence.PersistenceContext;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
-@Repository
+@Repository("subscriptionTenantFeatureRepository")
 public class TenantFeatureRepository {
 
     @PersistenceContext
@@ -28,7 +30,7 @@ public class TenantFeatureRepository {
     @Transactional(readOnly = true)
     public List<TenantFeatureEntity> findByTenantId(UUID tenantId) {
         return entityManager.createQuery(
-                        "select tf from TenantFeatureEntity tf where tf.tenantId = :tenantId",
+                        "select tf from SubscriptionTenantFeature tf where tf.tenantId = :tenantId",
                         TenantFeatureEntity.class)
                 .setParameter("tenantId", tenantId)
                 .getResultList();
@@ -36,18 +38,19 @@ public class TenantFeatureRepository {
 
     @Transactional(readOnly = true)
     public Optional<TenantFeatureEntity> findByTenantIdAndFeatureKey(UUID tenantId, String featureKey) {
-        return Optional.ofNullable(entityManager.createQuery(
-                        "select tf from TenantFeatureEntity tf where tf.tenantId = :tenantId and tf.featureKey = :featureKey",
+        return entityManager.createQuery(
+                        "select tf from SubscriptionTenantFeature tf where tf.tenantId = :tenantId and tf.featureKey = :featureKey",
                         TenantFeatureEntity.class)
                 .setParameter("tenantId", tenantId)
                 .setParameter("featureKey", featureKey)
-                .getSingleResult());
+                .getResultStream()
+                .findFirst();
     }
 
     @Transactional(readOnly = true)
     public boolean existsByTenantIdAndFeatureKey(UUID tenantId, String featureKey) {
         return entityManager.createQuery(
-                        "select count(tf) > 0 from TenantFeatureEntity tf where tf.tenantId = :tenantId and tf.featureKey = :featureKey",
+                        "select count(tf) > 0 from SubscriptionTenantFeature tf where tf.tenantId = :tenantId and tf.featureKey = :featureKey",
                         Boolean.class)
                 .setParameter("tenantId", tenantId)
                 .setParameter("featureKey", featureKey)
@@ -57,7 +60,7 @@ public class TenantFeatureRepository {
     @Transactional
     public void deleteByTenantIdAndFeatureKey(UUID tenantId, String featureKey) {
         entityManager.createQuery(
-                        "delete from TenantFeatureEntity tf where tf.tenantId = :tenantId and tf.featureKey = :featureKey")
+                        "delete from SubscriptionTenantFeature tf where tf.tenantId = :tenantId and tf.featureKey = :featureKey")
                 .setParameter("tenantId", tenantId)
                 .setParameter("featureKey", featureKey)
                 .executeUpdate();

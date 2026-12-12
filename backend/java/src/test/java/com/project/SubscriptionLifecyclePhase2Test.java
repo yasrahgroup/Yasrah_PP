@@ -5,10 +5,13 @@ import com.project.modules.subscriptionmanagement.application.service.Entitlemen
 import com.project.modules.subscriptionmanagement.application.service.SubscriptionExpiryScheduler;
 import com.project.modules.subscriptionmanagement.application.service.SubscriptionLifecycleService;
 import com.project.modules.subscriptionmanagement.domain.model.SubscriptionPlanEntity;
+import com.project.modules.subscriptionmanagement.domain.model.TenantFeatureEntity;
 import com.project.modules.subscriptionmanagement.domain.model.TenantSubscriptionEntity;
 import com.project.modules.subscriptionmanagement.domain.model.TenantSubscriptionHistoryEntity;
+import com.project.modules.subscriptionmanagement.infrastructure.repository.SubscriptionPlanFeatureRepository;
 import com.project.modules.subscriptionmanagement.infrastructure.repository.SubscriptionPlanQuotaRepository;
 import com.project.modules.subscriptionmanagement.infrastructure.repository.SubscriptionPlanRepository;
+import com.project.modules.subscriptionmanagement.infrastructure.repository.TenantFeatureRepository;
 import com.project.modules.subscriptionmanagement.infrastructure.repository.TenantSubscriptionHistoryRepository;
 import com.project.modules.subscriptionmanagement.infrastructure.repository.TenantSubscriptionRepository;
 import com.project.modules.tenancy.api.TenantContext;
@@ -167,5 +170,71 @@ class SubscriptionLifecyclePhase2Test {
                 any(String.class)
         );
         verify(lifecycleService, never()).transition(eq(activeTenant), any(), any(), any(), any());
+    }
+
+    @Test
+    void changePlanUpdatesTenantFeatureOverridesAndCancellationDisablesThem() {
+        TenantSubscriptionRepository subRepo = mock(TenantSubscriptionRepository.class);
+        SubscriptionPlanRepository planRepo = mock(SubscriptionPlanRepository.class);
+        SubscriptionPlanQuotaRepository quotaRepo = mock(SubscriptionPlanQuotaRepository.class);
+        TenantSubscriptionHistoryRepository historyRepo = mock(TenantSubscriptionHistoryRepository.class);
+        FeatureAccessService featureAccessService = mock(FeatureAccessService.class);
+        SubscriptionPlanFeatureRepository planFeatureRepo = mock(SubscriptionPlanFeatureRepository.class);
+        TenantFeatureRepository tenantFeatureRepo = mock(TenantFeatureRepository.class);
+
+        UUID tenantId = UUID.randomUUID();
+        UUID oldPlanId = UUID.randomUUID();
+        UUID newPlanId = UUID.randomUUID();
+
+        TenantSubscriptionEntity sub = new TenantSubscriptionEntity();
+        sub.setTenantId(tenantId);
+        sub.setPlanId(oldPlanId);
+        sub.setPlanCode("STARTER");
+        sub.setStatus("ACTIVE");
+
+        SubscriptionPlanEntity newPlan = new SubscriptionPlanEntity();
+        newPlan.setId(newPlanId);
+        newPlan.setPlanCode("PRO");
+        newPlan.setStatus("ACTIVE");
+        newPlan.setCurrency("AED");
+        newPlan.setPrice(new BigDecimal("250.00"));
+        newPlan.setBillingCycle("MONTHLY");
+
+        TenantFeatureEntity oldOnlyFeature = new TenantFeatureEntity();
+        oldOnlyFeature.setTenantId(tenantId);
+        oldOnlyFeature.setFeatureKey("legacy_feature");
+        oldOnlyFeature.setEnabled(true);
+
+        when(subRepo.findByIdForUpdate(tenantId)).thenReturn(Optional.of(sub));
+        when(planRepo.findByPlanCodeIgnoreCase("PRO")).thenReturn(Optional.of(newPlan));
+        when(planQuotaRepositoryOrEmpty(quotaRepo, newPlanId)).thenReturn(List.of());
+        when(planFeatureRepo.findFeatureKeysByPlanId(oldPlanId)).thenReturn(List.of("legacy_feature", "core_erp"));
+        when(planFeatureRepo.findFeatureKeysByPlanId(newPlanId)).thenReturn(List.of("core_erp", "advanced_mes"));
+        when(tenantFeatureRepo.findByTenantIdAndFeatureKey(tenantId, "legacy_feature"))
+                .thenReturn(Optional.of(oldOnlyFeature));
+        when(tenantFeatureRepo.findByTenantIdAndFeatureKey(tenantId, "core_erp"))
+                .thenReturn(Optional.empty());
+        when(tenantFeatureRepo.findByTenantIdAndFeatureKey(tenantId, "advanced_mes"))
+                .thenReturn(Optional.empty());
+        when(subRepo.saveAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(tenantFeatureRepo.findByTenantId(tenantId)).thenReturn(List.of(oldOnlyFeature));
+
+        SubscriptionLifecycleService service = new SubscriptionLifecycleService(
+                subRepo, planRepo, quotaRepo, historyRepo, featureAccessService, planFeatureRepo, tenantFeatureRepo
+        );
+
+        service.changePlan(tenantId, "PRO", UUID.randomUUID(), "admin", "Upgrade to PRO");
+        assertEquals("EXPIRED", oldOnlyFeature.getAvailabilityStatus());
+        assertEquals(false, oldOnlyFeature.isEnabled());
+
+        service.transition(tenantId, "CANCELLED", UUID.randomUUID(), "admin", "Customer churn");
+        assertEquals("CANCELLED", oldOnlyFeature.getAvailabilityStatus());
+        assertEquals(false, oldOnlyFeature.isEnabled());
+    }
+
+    private List<com.project.modules.subscriptionmanagement.domain.model.SubscriptionPlanQuotaEntity> planQuotaRepositoryOrEmpty(
+            SubscriptionPlanQuotaRepository repo, UUID planId
+    ) {
+        return repo.findByPlanId(planId);
     }
 }

@@ -563,7 +563,7 @@ export function PackingPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--color-border-subtle)]">
-              {dispatchNotes.map((dn: any) => (
+              {dispatchNotes.map((dn: { id: string; dispatchNo?: string; vehicleNo?: string; driverName?: string; deliveryAddress?: string; totalQty?: number; status: string }) => (
                 <tr key={dn.id}>
                   <td className="p-2.5 font-medium">{dn.dispatchNo}</td>
                   <td className="p-2.5">{dn.vehicleNo || '—'} {dn.driverName ? `(${dn.driverName})` : ''}</td>

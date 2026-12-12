@@ -500,6 +500,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/subscriptions/{tenantId}/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listPaymentsForTenant"];
+        put?: never;
+        post: operations["capturePaymentForTenant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/subscriptions/{tenantId}/payments/{paymentId}/refund": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["refundPaymentForTenant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/subscriptions/{tenantId}/lifecycle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["lifecycle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/shift-handovers": {
         parameters: {
             query?: never;
@@ -542,6 +590,38 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["submitScan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales/sales-orders/{id}/release-to-production": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["releaseToProduction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales/sales-orders/{id}/recurring": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["createRecurringOrder"];
         delete?: never;
         options?: never;
         head?: never;
@@ -708,6 +788,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sales/contracts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listContracts"];
+        put?: never;
+        post: operations["createContract"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales/contracts/{id}/sign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["signContract"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/records": {
         parameters: {
             query?: never;
@@ -836,6 +948,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/qc/ncrs/{ncrId}/capa": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listCapa"];
+        put?: never;
+        post: operations["createCapa"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/qc/ncrs/{id}/close": {
         parameters: {
             query?: never;
@@ -852,7 +980,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/qc/inspections": {
+    "/api/v1/qc/ncrs/capa/{capaId}/complete": {
         parameters: {
             query?: never;
             header?: never;
@@ -860,6 +988,22 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
+        put?: never;
+        post: operations["completeCapa"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/qc/inspections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listAllInspections"];
         put?: never;
         post: operations["createInspection"];
         delete?: never;
@@ -1772,6 +1916,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/machines/{machineId}/telemetry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listTelemetry"];
+        put?: never;
+        post: operations["recordTelemetry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/job-cards/{jobCardId}/qr/rotate": {
         parameters: {
             query?: never;
@@ -1820,6 +1980,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/inventory/remnants/{id}/scrap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["scrap"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/remnants/{id}/reuse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["reuse"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/inventory/remnants/{id}/reserve": {
         parameters: {
             query?: never;
@@ -1836,7 +2028,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/inventory/remnants/{id}/consume": {
+    "/api/v1/inventory/remnants/{id}/release": {
         parameters: {
             query?: never;
             header?: never;
@@ -1845,7 +2037,55 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["consume"];
+        post: operations["release"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/remnants/{id}/register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["register"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/remnants/match": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["match"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/remnants/from-cutting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["batchFromCutting"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1862,6 +2102,54 @@ export interface paths {
         get: operations["listRacks"];
         put?: never;
         post: operations["createRack"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/adjustments/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listAdjustmentRequests"];
+        put?: never;
+        post: operations["createAdjustmentRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/adjustments/requests/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["rejectAdjustmentRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/adjustments/requests/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["approveAdjustmentRequest"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2268,6 +2556,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/estimations/{id}/pricing-revision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["applyPricingRevision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/estimations/{id}/convert-to-quotation": {
         parameters: {
             query?: never;
@@ -2310,6 +2614,54 @@ export interface paths {
         get: operations["listTaxConfigs"];
         put?: never;
         post: operations["upsertTaxConfig"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/estimations/from-configuration/{configurationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["createFromConfiguration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/estimations/from-3d-configuration/{config3dId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["createFrom3dConfiguration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/estimations/advanced-cost": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["calculateAdvancedCost"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2460,6 +2812,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/crm/tickets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listTickets_1"];
+        put?: never;
+        post: operations["createTicket_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/crm/tickets/{ticketId}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["resolveTicket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/crm/opportunities": {
         parameters: {
             query?: never;
@@ -2598,6 +2982,22 @@ export interface paths {
         get: operations["listCommunications"];
         put?: never;
         post: operations["logCommunication"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/crm/communications/whatsapp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["sendWhatsApp"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2902,6 +3302,118 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["decideRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/quotation-assist": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["assistQuotation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/production-optimize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["optimizeProduction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/material-optimize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["optimizeMaterial"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/document-extract": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["extractDocument"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/demand-forecast": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["forecastDemand"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/audit-decisions/{id}/override": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["overrideDecision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/anomaly-detect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["detectAnomalies"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3628,6 +4140,166 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/subscriptions/{tenantId}/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getUsageForTenant"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/subscriptions/{tenantId}/proration": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["previewProrationForTenant"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/subscriptions/{tenantId}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getHistoryForTenant"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/subscriptions/{tenantId}/entitlements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getEntitlementsForTenant"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/subscriptions/{tenantId}/billing-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getBillingHistoryForTenant"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/subscriptions/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/subscriptions/proration": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["previewProration"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/subscriptions/plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listPlans"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/subscriptions/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/subscriptions/entitlements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getEntitlements"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/subscriptions/current": {
         parameters: {
             query?: never;
@@ -3636,6 +4308,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["getCurrent"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/subscriptions/billing-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getBillingHistory"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3732,6 +4420,38 @@ export interface paths {
             cookie?: never;
         };
         get: operations["pipeline"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales/forecast": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["forecast"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales/approval-thresholds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["approvalThresholds"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4541,14 +5261,62 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/inventory/remnants/{id}": {
+    "/api/v1/inventory/remnants/{id}/events": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["get_9"];
+        get: operations["events"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/remnants/{identifier}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getByCodeOrId"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/remnants/yield-report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["yieldReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/reconciliation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["reconcileLedger"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4717,6 +5485,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/finance/reconciliation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["reconciliation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/finance/payments": {
         parameters: {
             query?: never;
@@ -4868,7 +5652,23 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["get_10"];
+        get: operations["get_9"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/estimations/wastage-analytics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["wastageAnalytics"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4932,7 +5732,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["get_11"];
+        get: operations["get_10"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4996,10 +5796,26 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["get_12"];
+        get: operations["get_11"];
         put?: never;
         post?: never;
         delete: operations["delete_6"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/crm/leads/{leadId}/score": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["scoreLead"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -5028,7 +5844,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["getHistory"];
+        get: operations["getHistory_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5108,7 +5924,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["get_13"];
+        get: operations["get_12"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5205,6 +6021,54 @@ export interface paths {
             cookie?: never;
         };
         get: operations["getRequest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/recommendations/{moduleName}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["recommend"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/executive-insights": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["executiveInsights"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/audit-decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listAuditDecisions"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5333,6 +6197,54 @@ export interface paths {
             cookie?: never;
         };
         get: operations["exportConfigurationAsCsv"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/glass3d/configurations/{id}/render-scene": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["renderSceneSpec"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/glass3d/configurations/{id}/production-drawing.svg": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["productionDrawingSvg"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/glass3d/configurations/{id}/geometry-validation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["validateGeometry"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6332,6 +7244,74 @@ export interface components {
             /** Format: date-time */
             uploaded_at?: string;
         };
+        PaymentCaptureRequest: {
+            amount?: number;
+            currency?: string;
+            gateway?: string;
+        };
+        SubscriptionPaymentEntity: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            tenant_id?: string;
+            payment_ref?: string;
+            amount?: number;
+            currency?: string;
+            gateway?: string;
+            status?: string;
+            refunded_amount?: number;
+            failure_reason?: string;
+            /** Format: date-time */
+            created_at?: string;
+            /** Format: date-time */
+            updated_at?: string;
+        };
+        PaymentRefundRequest: {
+            refund_amount?: number;
+            reason?: string;
+        };
+        LifecycleRequest: {
+            action?: string;
+            plan_code?: string;
+            reason?: string;
+        };
+        TenantSubscriptionEntity: {
+            /** Format: uuid */
+            tenant_id?: string;
+            plan_code?: string;
+            status?: string;
+            /** Format: int32 */
+            max_users?: number;
+            /** Format: date-time */
+            valid_until?: string;
+            billing_cycle?: string;
+            monthly_price?: number;
+            currency?: string;
+            auto_renew?: boolean;
+            /** Format: uuid */
+            plan_id?: string;
+            /** Format: date-time */
+            start_date?: string;
+            /** Format: date-time */
+            trial_end?: string;
+            /** Format: date-time */
+            billing_period_start?: string;
+            /** Format: date-time */
+            billing_period_end?: string;
+            /** Format: date-time */
+            renewal_date?: string;
+            /** Format: date-time */
+            cancelled_at?: string;
+            price_amount?: number;
+            /** Format: uuid */
+            changed_by?: string;
+            change_reason?: string;
+            notes?: string;
+            /** Format: date-time */
+            created_at?: string;
+            /** Format: date-time */
+            updated_at?: string;
+        };
         ShiftHandoverCreate: {
             /** Format: date */
             shift_date: string;
@@ -6428,38 +7408,6 @@ export interface components {
             /** Format: uuid */
             routing_step_id?: string;
         };
-        SalesOrderImpactRequest: {
-            new_subtotal?: number;
-            discount_amount?: number;
-            tax_percent?: number;
-            estimated_cost?: number;
-            reason?: string;
-        };
-        SalesOrderImpactResponse: {
-            /** Format: uuid */
-            sales_order_id?: string;
-            sales_order_no?: string;
-            previous_total?: number;
-            new_subtotal?: number;
-            discount_amount?: number;
-            tax_amount?: number;
-            new_total?: number;
-            delta_amount?: number;
-            total_area_m2?: number;
-            estimated_cost?: number;
-            estimated_margin_amount?: number;
-            estimated_margin_percent?: number;
-            /** Format: int32 */
-            amendment_count?: number;
-            /** Format: date-time */
-            recalculated_at?: string;
-        };
-        SalesOrderAmendRequest: {
-            reason?: string;
-            new_total: number;
-            /** Format: date */
-            delivery_date?: string;
-        };
         SalesOrderResponse: {
             /** Format: uuid */
             id?: string;
@@ -6491,6 +7439,38 @@ export interface components {
             created_at?: string;
             /** Format: date-time */
             updated_at?: string;
+        };
+        SalesOrderImpactRequest: {
+            new_subtotal?: number;
+            discount_amount?: number;
+            tax_percent?: number;
+            estimated_cost?: number;
+            reason?: string;
+        };
+        SalesOrderImpactResponse: {
+            /** Format: uuid */
+            sales_order_id?: string;
+            sales_order_no?: string;
+            previous_total?: number;
+            new_subtotal?: number;
+            discount_amount?: number;
+            tax_amount?: number;
+            new_total?: number;
+            delta_amount?: number;
+            total_area_m2?: number;
+            estimated_cost?: number;
+            estimated_margin_amount?: number;
+            estimated_margin_percent?: number;
+            /** Format: int32 */
+            amendment_count?: number;
+            /** Format: date-time */
+            recalculated_at?: string;
+        };
+        SalesOrderAmendRequest: {
+            reason?: string;
+            new_total: number;
+            /** Format: date */
+            delivery_date?: string;
         };
         QuotationCreateRequest: {
             /** Format: uuid */
@@ -6629,6 +7609,54 @@ export interface components {
             created_at?: string;
             /** Format: date-time */
             updated_at?: string;
+        };
+        ContractCreateRequest: {
+            /** Format: uuid */
+            customer_id?: string;
+            /** Format: uuid */
+            quotation_id?: string;
+            /** Format: uuid */
+            sales_order_id?: string;
+            title?: string;
+            total_value?: number;
+            currency_code?: string;
+            /** Format: date */
+            start_date?: string;
+            /** Format: date */
+            end_date?: string;
+        };
+        SalesContractEntity: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            tenant_id?: string;
+            contract_no?: string;
+            /** Format: uuid */
+            customer_id?: string;
+            /** Format: uuid */
+            quotation_id?: string;
+            /** Format: uuid */
+            sales_order_id?: string;
+            title?: string;
+            total_value?: number;
+            currency_code?: string;
+            /** Format: date */
+            start_date?: string;
+            /** Format: date */
+            end_date?: string;
+            status?: string;
+            signed_by?: string;
+            signature_hash?: string;
+            /** Format: date-time */
+            signed_at?: string;
+            /** Format: date-time */
+            created_at?: string;
+            /** Format: date-time */
+            updated_at?: string;
+        };
+        ContractSignRequest: {
+            signer_name?: string;
+            signature_payload?: string;
         };
         ProductionOrderCreate: {
             /** Format: uuid */
@@ -6885,11 +7913,42 @@ export interface components {
             /** Format: date-time */
             updated_at?: string;
         };
+        CapaCreateRequest: {
+            action_type?: string;
+            owner_username?: string;
+            /** Format: date */
+            due_date?: string;
+            description?: string;
+        };
+        CapaActionEntity: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            tenant_id?: string;
+            /** Format: uuid */
+            ncr_id?: string;
+            action_type?: string;
+            owner_username?: string;
+            description?: string;
+            /** Format: date */
+            due_date?: string;
+            status?: string;
+            verification_notes?: string;
+            /** Format: date-time */
+            completed_at?: string;
+            /** Format: date-time */
+            created_at?: string;
+            /** Format: date-time */
+            updated_at?: string;
+        };
         NcrCloseRequest: {
             root_cause?: string;
             containment_action?: string;
             /** Format: int64 */
             expected_version?: number;
+        };
+        CapaCompleteRequest: {
+            verification_notes?: string;
         };
         HoldItemCreate: {
             reference_no?: string;
@@ -7868,6 +8927,7 @@ export interface components {
             slug?: string;
             name?: string;
             subscription_tier?: string;
+            plan_code?: string;
             is_demo?: boolean;
             contact_email?: string;
             custom_domain?: string;
@@ -8298,6 +9358,28 @@ export interface components {
             /** Format: date-time */
             created_at?: string;
         };
+        TelemetryIngestRequest: {
+            status?: string;
+            temperature_c?: number;
+            /** Format: int32 */
+            spindle_rpm?: number;
+            power_kw?: number;
+        };
+        MachineTelemetryEntity: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            tenant_id?: string;
+            /** Format: uuid */
+            machine_id?: string;
+            status?: string;
+            temperature_c?: number;
+            /** Format: int32 */
+            spindle_rpm?: number;
+            power_kw?: number;
+            /** Format: date-time */
+            recorded_at?: string;
+        };
         QrResponse: {
             qr_url?: string;
             /** Format: uuid */
@@ -8312,57 +9394,135 @@ export interface components {
             job_card_no?: string;
             incomplete_steps?: string[];
         };
-        GlassRemnantCreateRequest: {
+        CreateRemnantRequest: {
             /** Format: uuid */
-            source_material_id?: string;
-            /** Format: uuid */
-            source_run_id?: string;
-            remnant_code?: string;
+            parent_material_id?: string;
             glass_type?: string;
             thickness_mm: number;
             width_mm: number;
             height_mm: number;
             /** Format: uuid */
-            rack_id?: string;
+            source_pattern_id?: string;
+            /** Format: uuid */
+            source_job_card_id?: string;
+            /** Format: int32 */
+            source_sheet_index?: number;
+            /** Format: uuid */
+            warehouse_id?: string;
+            rack_code?: string;
             location?: string;
+            batch_no?: string;
+            unit_cost_per_m2?: number;
             notes?: string;
+            auto_register?: boolean;
         };
-        GlassRemnantResponse: {
+        RemnantResponse: {
             /** Format: uuid */
             id?: string;
-            /** Format: uuid */
-            tenant_id?: string;
-            /** Format: uuid */
-            source_material_id?: string;
-            /** Format: uuid */
-            source_run_id?: string;
             remnant_code?: string;
+            qr_payload?: string;
+            /** Format: uuid */
+            parent_material_id?: string;
             glass_type?: string;
             thickness_mm?: number;
             width_mm?: number;
             height_mm?: number;
-            area_sqm?: number;
-            /** Format: uuid */
-            rack_id?: string;
-            location?: string;
+            area_m2?: number;
             status?: string;
             /** Format: uuid */
-            reserved_for_run_id?: string;
+            source_pattern_id?: string;
+            /** Format: uuid */
+            source_job_card_id?: string;
+            /** Format: int32 */
+            source_sheet_index?: number;
+            /** Format: uuid */
+            warehouse_id?: string;
+            rack_code?: string;
+            location?: string;
+            batch_no?: string;
+            /** Format: uuid */
+            reserved_for_order_id?: string;
+            /** Format: uuid */
+            reserved_for_job_id?: string;
+            reserved_by?: string;
             /** Format: date-time */
-            consumed_at?: string;
+            reserved_at?: string;
+            /** Format: uuid */
+            reused_in_order_id?: string;
+            /** Format: uuid */
+            reused_in_job_id?: string;
+            reused_area_m2?: number;
+            /** Format: date-time */
+            reused_at?: string;
+            scrapped_reason?: string;
+            unit_cost_per_m2?: number;
+            estimated_value?: number;
             notes?: string;
-            /** Format: int64 */
-            version?: number;
+            created_by?: string;
             /** Format: date-time */
             created_at?: string;
             /** Format: date-time */
             updated_at?: string;
         };
-        GlassRemnantActionRequest: {
+        ScrapRemnantRequest: {
+            reason?: string;
+        };
+        ReuseRemnantRequest: {
             /** Format: uuid */
-            run_id?: string;
-            /** Format: int64 */
-            expected_version?: number;
+            order_id?: string;
+            /** Format: uuid */
+            job_card_id?: string;
+            used_area_m2?: number;
+            notes?: string;
+        };
+        ReserveRemnantRequest: {
+            /** Format: uuid */
+            order_id?: string;
+            /** Format: uuid */
+            job_card_id?: string;
+            notes?: string;
+        };
+        RegisterRemnantRequest: {
+            /** Format: uuid */
+            warehouse_id?: string;
+            rack_code?: string;
+            location?: string;
+            batch_no?: string;
+            notes?: string;
+        };
+        MatchRemnantRequest: {
+            glass_type?: string;
+            thickness_mm?: number;
+            required_width_mm: number;
+            required_height_mm: number;
+            allow_rotation?: boolean;
+        };
+        RemnantMatchResult: {
+            remnant?: components["schemas"]["RemnantResponse"];
+            rotated?: boolean;
+            waste_area_m2?: number;
+            fit_utilization_pct?: number;
+        };
+        BatchCreateRemnantsRequest: {
+            /** Format: uuid */
+            source_pattern_id?: string;
+            /** Format: uuid */
+            source_job_card_id?: string;
+            /** Format: uuid */
+            parent_material_id?: string;
+            glass_type?: string;
+            thickness_mm: number;
+            unit_cost_per_m2?: number;
+            rack_code?: string;
+            location?: string;
+            auto_register?: boolean;
+            offcuts: components["schemas"]["RemnantDimensionInput"][];
+        };
+        RemnantDimensionInput: {
+            width_mm: number;
+            height_mm: number;
+            /** Format: int32 */
+            source_sheet_index?: number;
             notes?: string;
         };
         RackCreateRequest: {
@@ -8385,6 +9545,37 @@ export interface components {
             capacity_qty?: number;
             current_qty?: number;
             notes?: string;
+            /** Format: date-time */
+            created_at?: string;
+        };
+        AdjustmentRequestCreate: {
+            /** Format: uuid */
+            material_id?: string;
+            location?: string;
+            batch_no?: string;
+            target_qty?: number;
+            reason?: string;
+        };
+        StockAdjustmentRequestEntity: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            tenant_id?: string;
+            request_no?: string;
+            /** Format: uuid */
+            material_id?: string;
+            location?: string;
+            batch_no?: string;
+            current_qty?: number;
+            target_qty?: number;
+            delta_qty?: number;
+            reason?: string;
+            status?: string;
+            requested_by?: string;
+            approved_by?: string;
+            /** Format: date-time */
+            approved_at?: string;
+            rejection_reason?: string;
             /** Format: date-time */
             created_at?: string;
         };
@@ -9102,6 +10293,10 @@ export interface components {
             /** Format: date-time */
             updated_at?: string;
         };
+        PricingRevisionRequest: {
+            margin_percent?: number;
+            discount_percent?: number;
+        };
         TaxUpsertRequest: {
             tax_code?: string;
             tax_name?: string;
@@ -9122,6 +10317,22 @@ export interface components {
             active?: boolean;
             /** Format: date-time */
             created_at?: string;
+        };
+        FromConfigurationRequest: {
+            /** Format: uuid */
+            customer_id?: string;
+            /** Format: uuid */
+            project_id?: string;
+            currency_code?: string;
+            /** Format: int32 */
+            quantity?: number;
+        };
+        AdvancedCostRequest: {
+            material_cost?: number;
+            hardware_cost?: number;
+            accessories_cost?: number;
+            labor_cost?: number;
+            currency_code?: string;
         };
         CreateRevisionRequest: {
             /** Format: uuid */
@@ -9421,6 +10632,37 @@ export interface components {
             /** Format: int32 */
             version?: number;
         };
+        SupportTicketRequest: {
+            /** Format: uuid */
+            customer_id?: string;
+            subject?: string;
+            description?: string;
+            priority?: string;
+        };
+        CrmSupportTicketEntity: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            tenant_id?: string;
+            ticket_no?: string;
+            /** Format: uuid */
+            customer_id?: string;
+            subject?: string;
+            description?: string;
+            priority?: string;
+            status?: string;
+            assigned_to?: string;
+            resolution_notes?: string;
+            /** Format: date-time */
+            resolved_at?: string;
+            /** Format: date-time */
+            created_at?: string;
+            /** Format: date-time */
+            updated_at?: string;
+        };
+        TicketResolveRequest: {
+            resolution_notes?: string;
+        };
         OpportunityCreateRequest: {
             /** Format: uuid */
             customer_id?: string;
@@ -9632,6 +10874,12 @@ export interface components {
             logged_by?: string;
             /** Format: date-time */
             logged_at?: string;
+        };
+        WhatsAppSendRequest: {
+            /** Format: uuid */
+            customer_id?: string;
+            phone?: string;
+            message?: string;
         };
         CreateCompanyUserRequest: {
             username?: string;
@@ -9906,6 +11154,132 @@ export interface components {
         DecideApprovalRequest: {
             decision?: string;
             comment?: string;
+        };
+        QuotationAssistRequest: {
+            glass_type?: string;
+            thickness_mm?: number;
+            total_area_m2?: number;
+            current_unit_price?: number;
+            target_margin_percent?: number;
+        };
+        QuotationAssistResponse: {
+            /** Format: uuid */
+            decision_id?: string;
+            recommended_unit_price?: number;
+            recommended_discount_cap_percent?: number;
+            suggested_add_ons?: string[];
+            rationale?: string;
+            confidence_score?: number;
+            fallback_used?: boolean;
+        };
+        ProductionOptimizeRequest: {
+            /** Format: int32 */
+            pending_job_cards?: number;
+            /** Format: int32 */
+            available_machines?: number;
+            average_setup_minutes?: number;
+            bottleneck_stages?: string[];
+        };
+        ProductionOptimizeResponse: {
+            /** Format: uuid */
+            decision_id?: string;
+            /** Format: int32 */
+            recommended_batch_size?: number;
+            estimated_throughput_gain_percent?: number;
+            scheduling_actions?: string[];
+            confidence_score?: number;
+            fallback_used?: boolean;
+        };
+        MaterialOptimizeRequest: {
+            total_required_area_m2?: number;
+            standard_sheet_area_m2?: number;
+            available_remnant_area_m2?: number;
+        };
+        MaterialOptimizeResponse: {
+            /** Format: uuid */
+            decision_id?: string;
+            /** Format: int32 */
+            recommended_full_sheets?: number;
+            remnant_utilization_area_m2?: number;
+            projected_waste_percent?: number;
+            recommendations?: string[];
+            confidence_score?: number;
+            fallback_used?: boolean;
+        };
+        DocumentExtractRequest: {
+            document_type?: string;
+            raw_text?: string;
+        };
+        DocumentExtractResponse: {
+            /** Format: uuid */
+            decision_id?: string;
+            document_type?: string;
+            extracted_reference_no?: string;
+            extracted_date?: string;
+            extracted_currency?: string;
+            extracted_total_amount?: number;
+            extracted_line_hints?: string[];
+            confidence_score?: number;
+            fallback_used?: boolean;
+        };
+        DemandForecastRequest: {
+            historical_monthly_volumes?: number[];
+            /** Format: int32 */
+            horizon_months?: number;
+        };
+        DemandForecastResponse: {
+            /** Format: uuid */
+            decision_id?: string;
+            forecasted_volumes?: number[];
+            average_monthly_demand?: number;
+            trend_direction?: string;
+            confidence_score?: number;
+            fallback_used?: boolean;
+        };
+        HumanOverrideRequest: {
+            reason?: string;
+        };
+        AiDecisionAuditResponse: {
+            /** Format: uuid */
+            id?: string;
+            feature_code?: string;
+            module_name?: string;
+            actor_username?: string;
+            input_summary?: string;
+            output_summary?: string;
+            confidence_score?: number;
+            fallback_used?: boolean;
+            human_override?: boolean;
+            override_reason?: string;
+            override_by?: string;
+            /** Format: date-time */
+            override_at?: string;
+            /** Format: date-time */
+            created_at?: string;
+        };
+        AnomalyDetectRequest: {
+            metric_name?: string;
+            observations?: number[];
+        };
+        AnomalyDetectResponse: {
+            /** Format: uuid */
+            decision_id?: string;
+            metric_name?: string;
+            /** Format: double */
+            mean?: number;
+            /** Format: double */
+            std_dev?: number;
+            anomalies?: components["schemas"]["AnomalyPoint"][];
+            confidence_score?: number;
+            fallback_used?: boolean;
+        };
+        AnomalyPoint: {
+            /** Format: int32 */
+            index?: number;
+            /** Format: double */
+            value?: number;
+            /** Format: double */
+            z_score?: number;
         };
         DowntimeEnd: {
             /** Format: date-time */
@@ -10262,6 +11636,101 @@ export interface components {
             survey?: components["schemas"]["SiteSurveyEntity"];
             openings?: components["schemas"]["SiteSurveyOpeningEntity"][];
             attachments?: components["schemas"]["SiteSurveyAttachmentEntity"][];
+        };
+        QuotaUsage: {
+            quota_code?: string;
+            /** Format: int64 */
+            limit?: number;
+            /** Format: int64 */
+            used?: number;
+            /** Format: int64 */
+            remaining?: number;
+            unlimited?: boolean;
+            configured?: boolean;
+        };
+        UsageSummary: {
+            /** Format: uuid */
+            tenant_id?: string;
+            plan_code?: string;
+            quotas?: components["schemas"]["QuotaUsage"][];
+        };
+        ProrationPreview: {
+            /** Format: uuid */
+            tenant_id?: string;
+            current_plan_code?: string;
+            target_plan_code?: string;
+            currency?: string;
+            current_plan_price?: number;
+            target_plan_price?: number;
+            /** Format: int64 */
+            total_period_days?: number;
+            /** Format: int64 */
+            remaining_days?: number;
+            unused_credit?: number;
+            prorated_charge?: number;
+            net_amount_due?: number;
+        };
+        TenantSubscriptionHistoryEntity: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            tenant_id?: string;
+            /** Format: uuid */
+            plan_id?: string;
+            from_status?: string;
+            to_status?: string;
+            from_plan_code?: string;
+            to_plan_code?: string;
+            /** Format: uuid */
+            changed_by?: string;
+            changed_by_username?: string;
+            reason?: string;
+            /** Format: date-time */
+            created_at?: string;
+        };
+        EntitlementSnapshot: {
+            /** Format: uuid */
+            tenant_id?: string;
+            plan_code?: string;
+            plan_name?: string;
+            subscription_status?: string;
+            /** Format: date-time */
+            trial_end?: string;
+            /** Format: date-time */
+            billing_period_end?: string;
+            entitled_features?: string[];
+            quotas?: components["schemas"]["QuotaUsage"][];
+        };
+        BillingHistoryEntry: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            tenant_id?: string;
+            event_type?: string;
+            plan_code?: string;
+            status?: string;
+            amount?: number;
+            currency?: string;
+            billing_cycle?: string;
+            reason?: string;
+            /** Format: date-time */
+            recorded_at?: string;
+        };
+        PlanView: {
+            /** Format: uuid */
+            id?: string;
+            plan_code?: string;
+            name?: string;
+            description?: string;
+            billing_cycle?: string;
+            currency?: string;
+            price?: number;
+            trial_eligible?: boolean;
+            /** Format: int32 */
+            trial_days?: number;
+            status?: string;
+            /** Format: int32 */
+            version?: number;
         };
         LookupStepInfo: {
             /** Format: uuid */
@@ -10689,6 +12158,85 @@ export interface components {
             total_qty_reserved?: number;
             total_valuation?: number;
         };
+        GlassRemnantEventEntity: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            tenant_id?: string;
+            /** Format: uuid */
+            remnant_id?: string;
+            event_type?: string;
+            from_status?: string;
+            to_status?: string;
+            actor_username?: string;
+            reference_no?: string;
+            notes?: string;
+            /** Format: date-time */
+            created_at?: string;
+        };
+        RemnantYieldReport: {
+            /** Format: int64 */
+            total_remnants?: number;
+            /** Format: int64 */
+            identified_count?: number;
+            /** Format: int64 */
+            registered_count?: number;
+            /** Format: int64 */
+            reserved_count?: number;
+            /** Format: int64 */
+            reused_count?: number;
+            /** Format: int64 */
+            scrapped_count?: number;
+            total_captured_area_m2?: number;
+            available_area_m2?: number;
+            reserved_area_m2?: number;
+            reused_area_m2?: number;
+            scrapped_area_m2?: number;
+            reuse_yield_pct?: number;
+            available_stock_value?: number;
+            recovered_value?: number;
+            by_glass_spec?: components["schemas"]["SpecYieldBreakdown"][];
+        };
+        SpecYieldBreakdown: {
+            glass_type?: string;
+            thickness_mm?: number;
+            /** Format: int64 */
+            total_count?: number;
+            /** Format: int64 */
+            available_count?: number;
+            /** Format: int64 */
+            reserved_count?: number;
+            /** Format: int64 */
+            reused_count?: number;
+            /** Format: int64 */
+            scrapped_count?: number;
+            total_area_m2?: number;
+            reused_area_m2?: number;
+            available_area_m2?: number;
+            reuse_rate_pct?: number;
+            recovered_value?: number;
+        };
+        LedgerReconciliationLine: {
+            /** Format: uuid */
+            material_id?: string;
+            material_code?: string;
+            material_name?: string;
+            stock_on_hand?: number;
+            ledger_net_qty?: number;
+            variance_qty?: number;
+            reconciled?: boolean;
+        };
+        LedgerReconciliationSummary: {
+            reconciled_at?: string;
+            /** Format: int32 */
+            total_skus?: number;
+            /** Format: int32 */
+            matched_skus?: number;
+            /** Format: int32 */
+            variance_skus?: number;
+            total_absolute_variance?: number;
+            lines?: components["schemas"]["LedgerReconciliationLine"][];
+        };
         DeliveryResponse: {
             /** Format: uuid */
             webhook_id?: string;
@@ -10794,6 +12342,21 @@ export interface components {
             follow_ups?: components["schemas"]["FollowUpResponse"][];
             communications?: components["schemas"]["CommunicationResponse"][];
             documents?: components["schemas"]["CrmDocumentResponse"][];
+        };
+        CrossModuleRecommendationResponse: {
+            /** Format: uuid */
+            decision_id?: string;
+            module?: string;
+            recommendations?: string[];
+            confidence_score?: number;
+        };
+        ExecutiveInsightsResponse: {
+            /** Format: uuid */
+            decision_id?: string;
+            projected_revenue_growth_pct?: number;
+            projected_yield_pct?: number;
+            executive_alerts?: string[];
+            top_recommendations?: string[];
         };
         Glass3dModelVersionDto: {
             /** Format: uuid */
@@ -11992,6 +13555,107 @@ export interface operations {
             };
         };
     };
+    listPaymentsForTenant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenantId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SubscriptionPaymentEntity"][];
+                };
+            };
+        };
+    };
+    capturePaymentForTenant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenantId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaymentCaptureRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SubscriptionPaymentEntity"];
+                };
+            };
+        };
+    };
+    refundPaymentForTenant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenantId: string;
+                paymentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PaymentRefundRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SubscriptionPaymentEntity"];
+                };
+            };
+        };
+    };
+    lifecycle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenantId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LifecycleRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TenantSubscriptionEntity"];
+                };
+            };
+        };
+    };
     listHandovers: {
         parameters: {
             query?: never;
@@ -12102,6 +13766,52 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ScanResponse"];
+                };
+            };
+        };
+    };
+    releaseToProduction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        [key: string]: Record<string, never>;
+                    };
+                };
+            };
+        };
+    };
+    createRecurringOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SalesOrderResponse"];
                 };
             };
         };
@@ -12382,6 +14092,76 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["SalesEnquiryResponse"];
+                };
+            };
+        };
+    };
+    listContracts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SalesContractEntity"][];
+                };
+            };
+        };
+    };
+    createContract: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContractCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SalesContractEntity"];
+                };
+            };
+        };
+    };
+    signContract: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContractSignRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SalesContractEntity"];
                 };
             };
         };
@@ -12701,6 +14481,54 @@ export interface operations {
             };
         };
     };
+    listCapa: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ncrId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CapaActionEntity"][];
+                };
+            };
+        };
+    };
+    createCapa: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ncrId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CapaCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CapaActionEntity"];
+                };
+            };
+        };
+    };
     closeNcr: {
         parameters: {
             query?: never;
@@ -12723,6 +14551,52 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["NcrResponse"];
+                };
+            };
+        };
+    };
+    completeCapa: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                capaId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CapaCompleteRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CapaActionEntity"];
+                };
+            };
+        };
+    };
+    listAllInspections: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["QcInspectionResponse"][];
                 };
             };
         };
@@ -14773,6 +16647,54 @@ export interface operations {
             };
         };
     };
+    listTelemetry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                machineId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MachineTelemetryEntity"][];
+                };
+            };
+        };
+    };
+    recordTelemetry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                machineId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TelemetryIngestRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MachineTelemetryEntity"];
+                };
+            };
+        };
+    };
     rotateQr: {
         parameters: {
             query?: never;
@@ -14821,8 +16743,8 @@ export interface operations {
         parameters: {
             query?: {
                 status?: string;
-                thicknessMm?: number;
                 glassType?: string;
+                rackCode?: string;
             };
             header?: never;
             path?: never;
@@ -14836,7 +16758,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["GlassRemnantResponse"][];
+                    "*/*": components["schemas"]["RemnantResponse"][];
                 };
             };
         };
@@ -14850,7 +16772,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["GlassRemnantCreateRequest"];
+                "application/json": components["schemas"]["CreateRemnantRequest"];
             };
         };
         responses: {
@@ -14860,7 +16782,59 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["GlassRemnantResponse"];
+                    "*/*": components["schemas"]["RemnantResponse"];
+                };
+            };
+        };
+    };
+    scrap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScrapRemnantRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RemnantResponse"];
+                };
+            };
+        };
+    };
+    reuse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReuseRemnantRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RemnantResponse"];
                 };
             };
         };
@@ -14874,9 +16848,9 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": components["schemas"]["GlassRemnantActionRequest"];
+                "application/json": components["schemas"]["ReserveRemnantRequest"];
             };
         };
         responses: {
@@ -14886,12 +16860,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["GlassRemnantResponse"];
+                    "*/*": components["schemas"]["RemnantResponse"];
                 };
             };
         };
     };
-    consume: {
+    release: {
         parameters: {
             query?: never;
             header?: never;
@@ -14902,7 +16876,9 @@ export interface operations {
         };
         requestBody?: {
             content: {
-                "application/json": components["schemas"]["GlassRemnantActionRequest"];
+                "application/json": {
+                    [key: string]: string;
+                };
             };
         };
         responses: {
@@ -14912,7 +16888,81 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["GlassRemnantResponse"];
+                    "*/*": components["schemas"]["RemnantResponse"];
+                };
+            };
+        };
+    };
+    register: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegisterRemnantRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RemnantResponse"];
+                };
+            };
+        };
+    };
+    match: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MatchRemnantRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RemnantMatchResult"][];
+                };
+            };
+        };
+    };
+    batchFromCutting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BatchCreateRemnantsRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RemnantResponse"][];
                 };
             };
         };
@@ -14957,6 +17007,102 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["WarehouseRackResponse"];
+                };
+            };
+        };
+    };
+    listAdjustmentRequests: {
+        parameters: {
+            query?: {
+                status?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["StockAdjustmentRequestEntity"][];
+                };
+            };
+        };
+    };
+    createAdjustmentRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdjustmentRequestCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["StockAdjustmentRequestEntity"];
+                };
+            };
+        };
+    };
+    rejectAdjustmentRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["StockAdjustmentRequestEntity"];
+                };
+            };
+        };
+    };
+    approveAdjustmentRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["StockAdjustmentRequestEntity"];
                 };
             };
         };
@@ -15830,6 +17976,32 @@ export interface operations {
             };
         };
     };
+    applyPricingRevision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PricingRevisionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EstimationRecordResponse"];
+                };
+            };
+        };
+    };
     convertToQuotation: {
         parameters: {
             query?: never;
@@ -15914,6 +18086,84 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["TaxConfigurationResponse"];
+                };
+            };
+        };
+    };
+    createFromConfiguration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                configurationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["FromConfigurationRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EstimationDetailResponse"];
+                };
+            };
+        };
+    };
+    createFrom3dConfiguration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                config3dId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["FromConfigurationRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EstimationDetailResponse"];
+                };
+            };
+        };
+    };
+    calculateAdvancedCost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdvancedCostRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        [key: string]: Record<string, never>;
+                    };
                 };
             };
         };
@@ -16256,6 +18506,76 @@ export interface operations {
             };
         };
     };
+    listTickets_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CrmSupportTicketEntity"][];
+                };
+            };
+        };
+    };
+    createTicket_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupportTicketRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CrmSupportTicketEntity"];
+                };
+            };
+        };
+    };
+    resolveTicket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticketId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["TicketResolveRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CrmSupportTicketEntity"];
+                };
+            };
+        };
+    };
     listOpportunities: {
         parameters: {
             query?: {
@@ -16568,6 +18888,30 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["CommunicationCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CommunicationResponse"];
+                };
+            };
+        };
+    };
+    sendWhatsApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WhatsAppSendRequest"];
             };
         };
         responses: {
@@ -17186,6 +19530,176 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApprovalRequestDto"];
+                };
+            };
+        };
+    };
+    assistQuotation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["QuotationAssistRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["QuotationAssistResponse"];
+                };
+            };
+        };
+    };
+    optimizeProduction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ProductionOptimizeRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ProductionOptimizeResponse"];
+                };
+            };
+        };
+    };
+    optimizeMaterial: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["MaterialOptimizeRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MaterialOptimizeResponse"];
+                };
+            };
+        };
+    };
+    extractDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DocumentExtractRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DocumentExtractResponse"];
+                };
+            };
+        };
+    };
+    forecastDemand: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DemandForecastRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DemandForecastResponse"];
+                };
+            };
+        };
+    };
+    overrideDecision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["HumanOverrideRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AiDecisionAuditResponse"];
+                };
+            };
+        };
+    };
+    detectAnomalies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AnomalyDetectRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AnomalyDetectResponse"];
                 };
             };
         };
@@ -18558,6 +21072,220 @@ export interface operations {
             };
         };
     };
+    getUsageForTenant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenantId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["UsageSummary"];
+                };
+            };
+        };
+    };
+    previewProrationForTenant: {
+        parameters: {
+            query: {
+                planCode: string;
+            };
+            header?: never;
+            path: {
+                tenantId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ProrationPreview"];
+                };
+            };
+        };
+    };
+    getHistoryForTenant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenantId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TenantSubscriptionHistoryEntity"][];
+                };
+            };
+        };
+    };
+    getEntitlementsForTenant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenantId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EntitlementSnapshot"];
+                };
+            };
+        };
+    };
+    getBillingHistoryForTenant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenantId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["BillingHistoryEntry"][];
+                };
+            };
+        };
+    };
+    getUsage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["UsageSummary"];
+                };
+            };
+        };
+    };
+    previewProration: {
+        parameters: {
+            query: {
+                planCode: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ProrationPreview"];
+                };
+            };
+        };
+    };
+    listPlans: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PlanView"][];
+                };
+            };
+        };
+    };
+    getHistory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TenantSubscriptionHistoryEntity"][];
+                };
+            };
+        };
+    };
+    getEntitlements: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EntitlementSnapshot"];
+                };
+            };
+        };
+    };
     getCurrent: {
         parameters: {
             query?: never;
@@ -18574,6 +21302,26 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["SubscriptionStatus"];
+                };
+            };
+        };
+    };
+    getBillingHistory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["BillingHistoryEntry"][];
                 };
             };
         };
@@ -18708,6 +21456,50 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["PipelineSummaryResponse"];
+                };
+            };
+        };
+    };
+    forecast: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        [key: string]: Record<string, never>;
+                    };
+                };
+            };
+        };
+    };
+    approvalThresholds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        [key: string]: Record<string, never>;
+                    }[];
                 };
             };
         };
@@ -19866,7 +22658,7 @@ export interface operations {
             };
         };
     };
-    get_9: {
+    events: {
         parameters: {
             query?: never;
             header?: never;
@@ -19883,7 +22675,69 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["GlassRemnantResponse"];
+                    "*/*": components["schemas"]["GlassRemnantEventEntity"][];
+                };
+            };
+        };
+    };
+    getByCodeOrId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identifier: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RemnantResponse"];
+                };
+            };
+        };
+    };
+    yieldReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RemnantYieldReport"];
+                };
+            };
+        };
+    };
+    reconcileLedger: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["LedgerReconciliationSummary"];
                 };
             };
         };
@@ -20105,6 +22959,28 @@ export interface operations {
             };
         };
     };
+    reconciliation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        [key: string]: Record<string, never>;
+                    };
+                };
+            };
+        };
+    };
     listPayments: {
         parameters: {
             query?: {
@@ -20303,7 +23179,7 @@ export interface operations {
             };
         };
     };
-    get_10: {
+    get_9: {
         parameters: {
             query?: never;
             header?: never;
@@ -20321,6 +23197,28 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["EstimationDetailResponse"];
+                };
+            };
+        };
+    };
+    wastageAnalytics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        [key: string]: Record<string, never>;
+                    };
                 };
             };
         };
@@ -20409,7 +23307,7 @@ export interface operations {
             };
         };
     };
-    get_11: {
+    get_10: {
         parameters: {
             query?: never;
             header?: never;
@@ -20497,7 +23395,7 @@ export interface operations {
             };
         };
     };
-    get_12: {
+    get_11: {
         parameters: {
             query?: never;
             header?: never;
@@ -20539,6 +23437,30 @@ export interface operations {
             };
         };
     };
+    scoreLead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                leadId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        [key: string]: Record<string, never>;
+                    };
+                };
+            };
+        };
+    };
     listCustomers: {
         parameters: {
             query?: {
@@ -20561,7 +23483,7 @@ export interface operations {
             };
         };
     };
-    getHistory: {
+    getHistory_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -20667,7 +23589,7 @@ export interface operations {
             };
         };
     };
-    get_13: {
+    get_12: {
         parameters: {
             query?: never;
             header?: never;
@@ -20820,6 +23742,68 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApprovalRequestDto"];
+                };
+            };
+        };
+    };
+    recommend: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                moduleName: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CrossModuleRecommendationResponse"];
+                };
+            };
+        };
+    };
+    executiveInsights: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ExecutiveInsightsResponse"];
+                };
+            };
+        };
+    };
+    listAuditDecisions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AiDecisionAuditResponse"][];
                 };
             };
         };
@@ -20996,6 +23980,76 @@ export interface operations {
                 };
                 content: {
                     "*/*": string;
+                };
+            };
+        };
+    };
+    renderSceneSpec: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        [key: string]: Record<string, never>;
+                    };
+                };
+            };
+        };
+    };
+    productionDrawingSvg: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/svg+xml": string;
+                };
+            };
+        };
+    };
+    validateGeometry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        [key: string]: Record<string, never>;
+                    };
                 };
             };
         };

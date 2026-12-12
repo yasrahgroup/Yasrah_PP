@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Controller, ControllerProps, FieldPath, FieldValues, FieldError, UseFormRegisterReturn } from 'react-hook-form';
 import { useId, useState } from 'react';
 
-interface RenderField<TValue = any> {
+interface RenderField<TValue = string | number | readonly string[] | undefined> {
   onChange: (value: TValue) => void;
   onBlur: () => void;
   value: TValue;

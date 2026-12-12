@@ -19,6 +19,7 @@ import com.project.modules.sales.domain.model.QuotationEntity;
 import com.project.modules.sales.infrastructure.repository.*;
 import com.project.modules.subscriptionmanagement.api.EntitlementPort;
 import com.project.modules.tenancy.api.TenantContext;
+import org.mockito.Mockito;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
@@ -64,7 +65,7 @@ class CrmSalesCommercialPhase3Test {
                 mock(OpportunitySalesOrderPort.class),
                 mock(OutboxPublisher.class),
                 new ObjectMapper(),
-                (EntitlementPort) null
+                Mockito.mock(com.project.modules.subscriptionmanagement.api.EntitlementPort.class)
         );
     }
 

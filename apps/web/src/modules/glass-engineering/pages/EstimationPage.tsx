@@ -160,7 +160,7 @@ export function EstimationPage() {
       }),
     onSuccess: (res) => {
       void queryClient.invalidateQueries({ queryKey: ['estimations'] });
-      setSelectedId(res.estimation.id);
+      setSelectedId(res.estimation?.id ?? res.id);
       toast.success('Estimation calculated and saved');
     },
   });
@@ -197,14 +197,14 @@ export function EstimationPage() {
             <label className="label">Customer</label>
             <select className="input" value={form.customerId} onChange={(e) => setForm({ ...form, customerId: e.target.value })}>
               <option value="">-- Select Customer --</option>
-              {customers.map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              {customers.map((c: { id: string; name?: string }) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
           </div>
           <div>
             <label className="label">Import from Site Survey (Optional)</label>
             <select className="input" value={form.surveyId} onChange={(e) => setForm({ ...form, surveyId: e.target.value })}>
               <option value="">-- Manual Glass Specification --</option>
-              {surveys.map((s: any) => <option key={s.id} value={s.id}>{s.surveyNo} — {s.siteName}</option>)}
+              {surveys.map((s: { id: string; surveyNo?: string; siteName?: string }) => <option key={s.id} value={s.id}>{s.surveyNo} — {s.siteName}</option>)}
             </select>
           </div>
 
@@ -305,7 +305,7 @@ export function EstimationPage() {
             <div>
               <label className="label">Tax Config</label>
               <select className="input" value={form.taxCode} onChange={(e) => setForm({ ...form, taxCode: e.target.value })}>
-                {taxConfigs.map((t: any) => <option key={t.taxCode} value={t.taxCode}>{t.taxName}</option>)}
+                {taxConfigs.map((t: { taxCode: string; taxName?: string }) => <option key={t.taxCode} value={t.taxCode}>{t.taxName}</option>)}
                 {taxConfigs.length === 0 && <option value="VAT_5">Standard VAT (5%)</option>}
               </select>
             </div>
@@ -346,7 +346,7 @@ export function EstimationPage() {
               <table className="table">
                 <thead><tr><th>Est #</th><th>Area (m² / sq.ft)</th><th>Yield</th><th>Final Amount</th><th>Status</th><th>Actions</th></tr></thead>
                 <tbody>
-                  {estimations.map((e: any) => (
+                  {estimations.map((e: { id: string; estimationNo?: string; totalAreaM2?: number; totalAreaSqft?: number; yieldPercent?: number; finalAmount?: number; currencyCode?: string; status?: string }) => (
                     <tr key={e.id} className="cursor-pointer" onClick={() => setSelectedId(e.id)}>
                       <td className="font-mono text-xs font-semibold">{e.estimationNo}</td>
                       <td className="text-xs">{Number(e.totalAreaM2).toFixed(2)} m² / {Number(e.totalAreaSqft).toFixed(1)} ft²</td>
@@ -416,7 +416,7 @@ export function EstimationPage() {
                         </tr>
                       </thead>
                       <tbody>
-                        {detail.items.map((it: any) => (
+                        {detail.items.map((it: { id?: string; lineNo?: number; description?: string; widthMm?: number; heightMm?: number; quantity?: number; areaM2?: number; processingCost?: number; lineTotal?: number }) => (
                           <tr key={it.id || it.lineNo}>
                             <td>{it.lineNo}</td>
                             <td>{it.description}</td>

@@ -173,7 +173,7 @@ export function CrmPage() {
                   <tr><th>Lead #</th><th>Company</th><th>Contact</th><th>Class</th><th>Value</th><th>Status</th><th>Action</th></tr>
                 </thead>
                 <tbody>
-                  {leads.map((l: any) => {
+                  {leads.map((l: { id: string; leadNo?: string; lead_no?: string; companyName?: string; company_name?: string; contactName?: string; contact_name?: string; classification?: string; estimatedValue?: number; estimated_value?: number; status: string; convertedCustomerId?: string; converted_customer_id?: string }) => {
                     const convertedCustomerId = l.convertedCustomerId ?? l.converted_customer_id;
                     return (
                     <tr key={l.id}>
@@ -237,7 +237,7 @@ export function CrmPage() {
           <div className="card">
             <h2 className="text-base font-semibold mb-3">Customers ({customers.length})</h2>
             <div className="space-y-2 max-h-[520px] overflow-y-auto">
-              {customers.map((c: any) => (
+              {customers.map((c: { id: string; code?: string; name?: string; email?: string; phone?: string; classification?: string }) => (
                 <button
                   key={c.id}
                   type="button"
@@ -263,19 +263,19 @@ export function CrmPage() {
               <>
                 <div className="flex items-center justify-between border-b border-[var(--color-border-subtle)] pb-3">
                   <div>
-                    <h2 className="text-lg font-bold">{customerHistory.customer.name}</h2>
+                    <h2 className="text-lg font-bold">{customerHistory.customer?.name}</h2>
                     <p className="text-xs text-[var(--color-text-muted)]">
-                      Code: {customerHistory.customer.code || '—'} · TRN: {customerHistory.customer.trnNumber || '—'} · Payment Terms: {customerHistory.customer.paymentTermsDays} days
+                      Code: {customerHistory.customer?.code || '—'} · TRN: {customerHistory.customer?.trnNumber || '—'} · Payment Terms: {customerHistory.customer?.paymentTermsDays} days
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
-                    <Link to={`/sales?tab=quotations&customerId=${customerHistory.customer.id}`} className="btn-primary text-xs py-1.5 px-2.5">
+                    <Link to={`/sales?tab=quotations&customerId=${customerHistory.customer?.id ?? ''}`} className="btn-primary text-xs py-1.5 px-2.5">
                       New Quotation <ArrowRight className="w-3 h-3" />
                     </Link>
                     <Link to="/estimation" className="btn-secondary text-xs py-1.5 px-2.5">
                       Estimate
                     </Link>
-                    <span className="badge-info">{customerHistory.customer.classification}</span>
+                    <span className="badge-info">{customerHistory.customer?.classification}</span>
                   </div>
                 </div>
 
@@ -289,7 +289,7 @@ export function CrmPage() {
                     <button type="button" className="btn-primary" disabled={!contactForm.fullName} onClick={() => addContactMutation.mutate()}>Add</button>
                   </div>
                   <div className="space-y-1">
-                    {(customerHistory.contacts || []).map((ct: any) => (
+                    {(customerHistory.contacts || []).map((ct: { id: string; fullName?: string; designation?: string; email?: string; phone?: string }) => (
                       <div key={ct.id} className="text-xs p-2 rounded bg-[var(--color-bg-primary)] flex justify-between">
                         <span><strong>{ct.fullName}</strong> {ct.designation ? `(${ct.designation})` : ''}</span>
                         <span className="text-[var(--color-text-muted)]">{ct.email} · {ct.phone}</span>
@@ -301,13 +301,13 @@ export function CrmPage() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
                   <div>
                     <h3 className="text-sm font-semibold mb-2">Recent Enquiries ({customerHistory.enquiries?.length || 0})</h3>
-                    {(customerHistory.enquiries || []).map((e: any) => (
+                    {(customerHistory.enquiries || []).map((e: { id: string; enquiryNo?: string; subject?: string; status?: string }) => (
                       <div key={e.id} className="text-xs p-2 border-b border-[var(--color-border-subtle)]">{e.enquiryNo} — {e.subject} ({e.status})</div>
                     ))}
                   </div>
                   <div>
                     <h3 className="text-sm font-semibold mb-2">Communications ({customerHistory.communications?.length || 0})</h3>
-                    {(customerHistory.communications || []).map((cm: any) => (
+                    {(customerHistory.communications || []).map((cm: { id: string; channel?: string; subject?: string }) => (
                       <div key={cm.id} className="text-xs p-2 border-b border-[var(--color-border-subtle)]">[{cm.channel}] {cm.subject}</div>
                     ))}
                   </div>
@@ -328,7 +328,7 @@ export function CrmPage() {
               <label className="label">Customer</label>
               <select className="input" value={enquiryForm.customerId} onChange={(e) => setEnquiryForm({ ...enquiryForm, customerId: e.target.value })}>
                 <option value="">-- Select Customer --</option>
-                {customers.map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                {customers.map((c: { id: string; name?: string }) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
             </div>
             <div><label className="label">Subject</label><input className="input" value={enquiryForm.subject} onChange={(e) => setEnquiryForm({ ...enquiryForm, subject: e.target.value })} /></div>
@@ -341,7 +341,7 @@ export function CrmPage() {
               <table className="table">
                 <thead><tr><th>Enquiry #</th><th>Subject</th><th>Priority</th><th>Status</th><th>Next Step</th></tr></thead>
                 <tbody>
-                  {enquiries.map((e: any) => (
+                  {enquiries.map((e: { id: string; enquiryNo?: string; subject?: string; priority?: string; status?: string; customerId?: string }) => (
                     <tr key={e.id}>
                       <td className="font-mono text-xs">{e.enquiryNo}</td>
                       <td>{e.subject}</td>
@@ -373,7 +373,7 @@ export function CrmPage() {
               <label className="label">Customer</label>
               <select className="input" value={followUpForm.customerId} onChange={(e) => setFollowUpForm({ ...followUpForm, customerId: e.target.value })}>
                 <option value="">-- Optional --</option>
-                {customers.map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                {customers.map((c: { id: string; name?: string }) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
             </div>
             <div>
@@ -392,7 +392,7 @@ export function CrmPage() {
               <table className="table">
                 <thead><tr><th>Type</th><th>Scheduled</th><th>Notes</th><th>Status</th><th>Action</th></tr></thead>
                 <tbody>
-                  {followUps.map((f: any) => (
+                  {followUps.map((f: { id: string; followUpType?: string; scheduledAt: string; notes?: string; status?: string }) => (
                     <tr key={f.id}>
                       <td>{f.followUpType}</td>
                       <td className="text-xs">{new Date(f.scheduledAt).toLocaleString()}</td>
@@ -423,7 +423,7 @@ export function CrmPage() {
               <label className="label">Customer</label>
               <select className="input" value={commForm.customerId} onChange={(e) => setCommForm({ ...commForm, customerId: e.target.value })}>
                 <option value="">-- Optional --</option>
-                {customers.map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                {customers.map((c: { id: string; name?: string }) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
             </div>
             <div className="grid grid-cols-2 gap-2">
@@ -450,7 +450,7 @@ export function CrmPage() {
               <table className="table">
                 <thead><tr><th>Channel</th><th>Direction</th><th>Subject</th><th>Logged At</th></tr></thead>
                 <tbody>
-                  {communications.map((c: any) => (
+                  {communications.map((c: { id: string; channel?: string; direction?: string; subject?: string; loggedAt: string }) => (
                     <tr key={c.id}><td><span className="badge-neutral">{c.channel}</span></td><td>{c.direction}</td><td>{c.subject}</td><td className="text-xs">{new Date(c.loggedAt).toLocaleString()}</td></tr>
                   ))}
                   {communications.length === 0 && <tr><td colSpan={4} className="text-center text-[var(--color-text-muted)] py-6">No communications logged.</td></tr>}

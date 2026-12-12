@@ -1,8 +1,6 @@
 package com.project.modules.subscriptionmanagement.application.service;
 
 import com.project.modules.featuremanagement.application.service.FeatureAccessService;
-import com.project.modules.featuremanagement.infrastructure.repository.PlanFeatureRepository;
-import com.project.modules.featuremanagement.infrastructure.repository.TenantFeatureRepository;
 import com.project.modules.platformsettings.domain.exception.BusinessRuleException;
 import com.project.modules.subscriptionmanagement.api.EntitlementPort;
 import com.project.modules.subscriptionmanagement.domain.model.*;
@@ -46,7 +44,7 @@ public class SubscriptionLifecycleService {
     private final SubscriptionPlanQuotaRepository planQuotaRepository;
     private final TenantSubscriptionHistoryRepository historyRepository;
     private final FeatureAccessService featureAccessService;
-    private final PlanFeatureRepository planFeatureRepository;
+    private final SubscriptionPlanFeatureRepository planFeatureRepository;
     private final TenantFeatureRepository tenantFeatureRepository;
     private final SubscriptionPaymentRepository paymentRepository;
 
@@ -55,8 +53,31 @@ public class SubscriptionLifecycleService {
             SubscriptionPlanRepository planRepository,
             SubscriptionPlanQuotaRepository planQuotaRepository,
             TenantSubscriptionHistoryRepository historyRepository,
+            FeatureAccessService featureAccessService
+    ) {
+        this(subscriptionRepository, planRepository, planQuotaRepository, historyRepository, featureAccessService,
+                (SubscriptionPlanFeatureRepository) null, (TenantFeatureRepository) null, (SubscriptionPaymentRepository) null);
+    }
+
+    public SubscriptionLifecycleService(
+            TenantSubscriptionRepository subscriptionRepository,
+            SubscriptionPlanRepository planRepository,
+            SubscriptionPlanQuotaRepository planQuotaRepository,
+            TenantSubscriptionHistoryRepository historyRepository,
             FeatureAccessService featureAccessService,
-            PlanFeatureRepository planFeatureRepository,
+            SubscriptionPaymentRepository paymentRepository
+    ) {
+        this(subscriptionRepository, planRepository, planQuotaRepository, historyRepository, featureAccessService,
+                (SubscriptionPlanFeatureRepository) null, (TenantFeatureRepository) null, paymentRepository);
+    }
+
+    public SubscriptionLifecycleService(
+            TenantSubscriptionRepository subscriptionRepository,
+            SubscriptionPlanRepository planRepository,
+            SubscriptionPlanQuotaRepository planQuotaRepository,
+            TenantSubscriptionHistoryRepository historyRepository,
+            FeatureAccessService featureAccessService,
+            SubscriptionPlanFeatureRepository planFeatureRepository,
             TenantFeatureRepository tenantFeatureRepository
     ) {
         this(subscriptionRepository, planRepository, planQuotaRepository, historyRepository, featureAccessService,
@@ -70,7 +91,7 @@ public class SubscriptionLifecycleService {
             SubscriptionPlanQuotaRepository planQuotaRepository,
             TenantSubscriptionHistoryRepository historyRepository,
             FeatureAccessService featureAccessService,
-            org.springframework.beans.factory.ObjectProvider<PlanFeatureRepository> planFeatureProvider,
+            org.springframework.beans.factory.ObjectProvider<SubscriptionPlanFeatureRepository> planFeatureProvider,
             org.springframework.beans.factory.ObjectProvider<TenantFeatureRepository> tenantFeatureProvider,
             org.springframework.beans.factory.ObjectProvider<SubscriptionPaymentRepository> paymentRepositoryProvider
     ) {
@@ -86,7 +107,7 @@ public class SubscriptionLifecycleService {
             SubscriptionPlanQuotaRepository planQuotaRepository,
             TenantSubscriptionHistoryRepository historyRepository,
             FeatureAccessService featureAccessService,
-            PlanFeatureRepository planFeatureRepository,
+            SubscriptionPlanFeatureRepository planFeatureRepository,
             TenantFeatureRepository tenantFeatureRepository,
             SubscriptionPaymentRepository paymentRepository
     ) {
@@ -161,15 +182,19 @@ public class SubscriptionLifecycleService {
      * while features not in the plan mapping are restricted.
      */
     private void initializeTenantFeatureOverrides(TenantSubscriptionEntity sub) {
+        if (planFeatureRepository == null || tenantFeatureRepository == null) return;
         List<String> featureKeys = planFeatureRepository.findFeatureKeysByPlanId(sub.getPlanId());
+        Instant now = Instant.now();
         for (String key : featureKeys) {
-            TenantFeatureEntity override = new TenantFeatureEntity();
+            TenantFeatureEntity override = tenantFeatureRepository.findByTenantIdAndFeatureKey(sub.getTenantId(), key)
+                    .orElseGet(TenantFeatureEntity::new);
             override.setTenantId(sub.getTenantId());
             override.setFeatureKey(key);
             override.setEnabled(true);
             override.setAvailabilityStatus("ACTIVE");
-            override.setEffectiveFrom(Instant.now());
-            override.setUpdatedBy(sub.getChangedBy() != null ? sub.getChangedBy() : UUID.randomUUID());
+            override.setEffectiveFrom(now);
+            override.setEffectiveUntil(null);
+            override.setUpdatedBy(sub.getChangedBy());
             tenantFeatureRepository.save(override);
         }
     }
@@ -346,6 +371,7 @@ public class SubscriptionLifecycleService {
         }
         String prevStatus = sub.getStatus();
         String prevPlan = sub.getPlanCode();
+        UUID prevPlanId = sub.getPlanId();
 
         // Update core subscription fields
         sub.setPlanId(plan.getId());
@@ -358,11 +384,8 @@ public class SubscriptionLifecycleService {
         sub.setChangedBy(actorId);
         sub.setChangeReason(reason);
 
-        // Apply proration for the current billing period
-        previewPlanChange(tenantId, newPlanCode);
-
         // Update feature mappings: remove features from old plan, add features from new plan
-        updatePlanFeatures(sub, prevPlan, plan.getPlanCode());
+        updatePlanFeatures(sub, prevPlanId, plan.getId());
 
         TenantSubscriptionEntity saved = subscriptionRepository.saveAndFlush(sub);
         recordHistory(saved, prevStatus, prevPlan, actorId, actorUsername,
@@ -375,33 +398,38 @@ public class SubscriptionLifecycleService {
      * Updates tenant feature overrides when plan changes.
      * Removes features from the old plan and adds features from the new plan.
      */
-    private void updatePlanFeatures(TenantSubscriptionEntity sub, String fromPlanCode, String toPlanCode) {
+    private void updatePlanFeatures(TenantSubscriptionEntity sub, UUID oldPlanId, UUID newPlanId) {
+        if (planFeatureRepository == null || tenantFeatureRepository == null) return;
+        List<String> newFeatures = planFeatureRepository.findFeatureKeysByPlanId(newPlanId);
+        Set<String> newFeatureSet = Set.copyOf(newFeatures);
+        Instant now = Instant.now();
+
         // Disable features that were on the old plan but not on the new plan
-        List<String> oldFeatures = planFeatureRepository.findFeatureKeysByPlanIdOrderByPlanIdNotGiven(sub.getPlanId());
+        List<String> oldFeatures = oldPlanId != null ? planFeatureRepository.findFeatureKeysByPlanId(oldPlanId) : List.of();
         for (String key : oldFeatures) {
-            tenantFeatureRepository.findByTenantIdAndFeatureKey(sub.getTenantId(), key).ifPresent(override -> {
-                if (!planFeatureRepository.existsByPlanIdAndFeatureKey(sub.getPlanId(), key)) {
+            if (!newFeatureSet.contains(key)) {
+                tenantFeatureRepository.findByTenantIdAndFeatureKey(sub.getTenantId(), key).ifPresent(override -> {
                     override.setEnabled(false);
                     override.setAvailabilityStatus("EXPIRED");
-                    override.setEffectiveUntil(Instant.now());
+                    override.setEffectiveUntil(now);
+                    override.setUpdatedBy(sub.getChangedBy());
                     tenantFeatureRepository.save(override);
-                }
-            });
+                });
+            }
         }
 
-        // Enable features that are on the new plan but not yet on this tenant
-        List<String> newFeatures = planFeatureRepository.findFeatureKeysByPlanId(toPlanCode);
+        // Enable features that are on the new plan
         for (String key : newFeatures) {
-            tenantFeatureRepository.findByTenantIdAndFeatureKey(sub.getTenantId(), key).orElseGet(() -> {
-                TenantFeatureEntity override = new TenantFeatureEntity();
-                override.setTenantId(sub.getTenantId());
-                override.setFeatureKey(key);
-                override.setEnabled(true);
-                override.setAvailabilityStatus("ACTIVE");
-                override.setEffectiveFrom(Instant.now());
-                override.setUpdatedBy(sub.getChangedBy());
-                return tenantFeatureRepository.save(override);
-            });
+            TenantFeatureEntity override = tenantFeatureRepository.findByTenantIdAndFeatureKey(sub.getTenantId(), key)
+                    .orElseGet(TenantFeatureEntity::new);
+            override.setTenantId(sub.getTenantId());
+            override.setFeatureKey(key);
+            override.setEnabled(true);
+            override.setAvailabilityStatus("ACTIVE");
+            override.setEffectiveFrom(now);
+            override.setEffectiveUntil(null);
+            override.setUpdatedBy(sub.getChangedBy());
+            tenantFeatureRepository.save(override);
         }
     }
 
@@ -528,6 +556,7 @@ public class SubscriptionLifecycleService {
     }
 
     private void disableAllTenantFeatures(UUID tenantId) {
+        if (tenantFeatureRepository == null) return;
         tenantFeatureRepository.findByTenantId(tenantId).forEach(f -> {
             f.setEnabled(false);
             f.setAvailabilityStatus("CANCELLED");

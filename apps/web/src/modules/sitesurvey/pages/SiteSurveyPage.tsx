@@ -229,7 +229,7 @@ export function SiteSurveyPage() {
     onError: (err) => toast.error('Error', getApiErrorMessage(err, 'Failed to add attachment')),
   });
 
-  const handleSurveyAction = (survey: any, action: SurveyAction) => {
+  const handleSurveyAction = (survey: { id: string }, action: SurveyAction) => {
     transitionSurveyMutation.mutate({ surveyId: survey.id, action });
   };
 
@@ -542,7 +542,7 @@ export function SiteSurveyPage() {
                   </div>
 
                   <div className="space-y-2">
-                    {surveyDetail.openings?.map((o: any) => {
+                    {surveyDetail.openings?.map((o: { id: string; openingCode?: string; floorLocation?: string; width?: number; height?: number; unit?: string; quantity?: number; glassType?: string; areaM2?: number; areaSqft?: number; glassSpec?: string; thicknessMm?: number; drawingUrl?: string; notes?: string }) => {
                       const isExpanded = expandedOpeningId === o.id;
                       return (
                         <div key={o.id} className="border border-slate-200 rounded-lg">
@@ -629,7 +629,7 @@ export function SiteSurveyPage() {
                   </div>
 
                   <div className="space-y-2">
-                    {surveyDetail.attachments?.map((a: any) => (
+                    {surveyDetail.attachments?.map((a: { id: string; title?: string; fileType: string; uploadedBy?: string; createdAt: string; fileUrl?: string }) => (
                       <div key={a.id} className="flex items-center justify-between p-3 border border-slate-200 rounded-lg">
                         <div className="flex items-center gap-3">
                           <Camera className="w-5 h-5 text-emerald-600" />

@@ -6,7 +6,7 @@ import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
 
-@Entity
+@Entity(name = "SubscriptionTenantFeature")
 @Table(name = "tenant_features")
 @IdClass(TenantFeatureEntity.TenantFeatureId.class)
 public class TenantFeatureEntity {

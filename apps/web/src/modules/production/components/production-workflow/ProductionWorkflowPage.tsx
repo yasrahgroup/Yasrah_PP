@@ -331,7 +331,7 @@ export function ProductionWorkflowPage({ initialStep: propInitialStep }: Product
               className="text-xs border border-[var(--color-border-default)] rounded-md px-2.5 py-1.5 bg-[var(--color-bg-surface)] font-medium text-[var(--color-text-primary)] focus:ring-[var(--color-brand-primary)]"
               aria-label="Select Active Job Card Traveler"
             >
-              {jobCards.map((jc: any) => (
+              {jobCards.map((jc: { id: string; job_card_no: string; status: string }) => (
                 <option key={jc.id} value={jc.job_card_no}>
                   {jc.job_card_no} · {jc.status}
                 </option>

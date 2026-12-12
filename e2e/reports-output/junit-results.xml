@@ -1,14 +1,100 @@
-<testsuites id="" name="" tests="19" failures="12" skipped="0" errors="0" time="96.354542">
-<testsuite name="crm\crm.api.spec.ts" timestamp="2026-12-01T09:36:59.562Z" hostname="api" tests="1" failures="0" skipped="0" time="2.668" errors="0">
-<testcase name="CRM &amp; Lead-to-Customer Workflow (API) › creates lead, updates status, converts to customer, and creates enquiry" classname="crm\crm.api.spec.ts" time="2.668">
+<testsuites id="" name="" tests="44" failures="1" skipped="0" errors="43" time="226.928083">
+<testsuite name="crm\crm.api.spec.ts" timestamp="2026-12-12T06:18:11.026Z" hostname="api" tests="1" failures="0" skipped="0" time="0.241" errors="1">
+<testcase name="CRM &amp; Lead-to-Customer Workflow (API) › creates lead, updates status, converts to customer, and creates enquiry" classname="crm\crm.api.spec.ts" time="0.241">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|..\..\test-results\crm-crm.api-CRM-Lead-to-Cu-8dd25-ustomer-and-creates-enquiry-api\error-context.md]]
+
+[[ATTACHMENT|..\..\test-results\crm-crm.api-CRM-Lead-to-Cu-8dd25-ustomer-and-creates-enquiry-api\trace.zip]]
+]]>
+</system-out>
+<error message="apiRequestContext.post: connect ECONNREFUSED 127.0.0.1:8001" type="Error">
+<![CDATA[  [api] › crm\crm.api.spec.ts:6:3 › CRM & Lead-to-Customer Workflow (API) › creates lead, updates status, converts to customer, and creates enquiry 
+
+    Error: apiRequestContext.post: connect ECONNREFUSED 127.0.0.1:8001
+    Call log:
+      - → POST http://127.0.0.1:8001/api/v1/auth/login
+        - user-agent: Playwright/1.65.1 (x64; windows 10.0) node/24.13
+        - accept: */*
+        - accept-encoding: gzip,deflate,br
+        - content-type: application/json
+        - content-length: 70
+
+
+       at helpers\api-client.ts:21
+
+      19 |     deviceId = 'e2e-runner'
+      20 |   ): Promise<AuthSession> {
+    > 21 |     const res = await this.request.post(`${E2E_ENV.apiUrl}/api/v1/auth/login`, {
+         |                                    ^
+      22 |       data: { username, password, device_id: deviceId },
+      23 |     });
+      24 |     expect(res.status(), `Expected login to succeed for ${username}`).toBe(200);
+        at ApiHelper.login (D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\helpers\api-client.ts:21:36)
+        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\crm\crm.api.spec.ts:7:29
+
+    Error Context: ..\test-results\crm-crm.api-CRM-Lead-to-Cu-8dd25-ustomer-and-creates-enquiry-api\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    ..\test-results\crm-crm.api-CRM-Lead-to-Cu-8dd25-ustomer-and-creates-enquiry-api\trace.zip
+    Usage:
+
+        npx playwright show-trace ..\test-results\crm-crm.api-CRM-Lead-to-Cu-8dd25-ustomer-and-creates-enquiry-api\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+]]>
+</error>
 </testcase>
 </testsuite>
-<testsuite name="dispatch\dispatch.api.spec.ts" timestamp="2026-12-01T09:36:59.562Z" hostname="api" tests="1" failures="0" skipped="0" time="1.848" errors="0">
-<testcase name="Dispatch &amp; Logistics (API) › lists dispatch notes and enforces dispatch manager / admin permissions" classname="dispatch\dispatch.api.spec.ts" time="1.848">
+<testsuite name="dispatch\dispatch.api.spec.ts" timestamp="2026-12-12T06:18:11.026Z" hostname="api" tests="1" failures="0" skipped="0" time="0.218" errors="1">
+<testcase name="Dispatch &amp; Logistics (API) › lists dispatch notes and enforces dispatch manager / admin permissions" classname="dispatch\dispatch.api.spec.ts" time="0.218">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|..\..\test-results\dispatch-dispatch.api-Disp-fa3cf-h-manager-admin-permissions-api\error-context.md]]
+
+[[ATTACHMENT|..\..\test-results\dispatch-dispatch.api-Disp-fa3cf-h-manager-admin-permissions-api\trace.zip]]
+]]>
+</system-out>
+<error message="apiRequestContext.post: connect ECONNREFUSED 127.0.0.1:8001" type="Error">
+<![CDATA[  [api] › dispatch\dispatch.api.spec.ts:5:3 › Dispatch & Logistics (API) › lists dispatch notes and enforces dispatch manager / admin permissions 
+
+    Error: apiRequestContext.post: connect ECONNREFUSED 127.0.0.1:8001
+    Call log:
+      - → POST http://127.0.0.1:8001/api/v1/auth/login
+        - user-agent: Playwright/1.65.1 (x64; windows 10.0) node/24.13
+        - accept: */*
+        - accept-encoding: gzip,deflate,br
+        - content-type: application/json
+        - content-length: 77
+
+
+       at helpers\api-client.ts:21
+
+      19 |     deviceId = 'e2e-runner'
+      20 |   ): Promise<AuthSession> {
+    > 21 |     const res = await this.request.post(`${E2E_ENV.apiUrl}/api/v1/auth/login`, {
+         |                                    ^
+      22 |       data: { username, password, device_id: deviceId },
+      23 |     });
+      24 |     expect(res.status(), `Expected login to succeed for ${username}`).toBe(200);
+        at ApiHelper.login (D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\helpers\api-client.ts:21:36)
+        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\dispatch\dispatch.api.spec.ts:6:32
+
+    Error Context: ..\test-results\dispatch-dispatch.api-Disp-fa3cf-h-manager-admin-permissions-api\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    ..\test-results\dispatch-dispatch.api-Disp-fa3cf-h-manager-admin-permissions-api\trace.zip
+    Usage:
+
+        npx playwright show-trace ..\test-results\dispatch-dispatch.api-Disp-fa3cf-h-manager-admin-permissions-api\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+]]>
+</error>
 </testcase>
 </testsuite>
-<testsuite name="estimation\estimation.api.spec.ts" timestamp="2026-12-01T09:36:59.562Z" hostname="api" tests="1" failures="1" skipped="0" time="1.48" errors="0">
-<testcase name="Estimation &amp; Glass Calculation Oracle (API) › validates area m2, sq ft, minimum chargeable area, and rate card endpoints" classname="estimation\estimation.api.spec.ts" time="1.48">
+<testsuite name="estimation\estimation.api.spec.ts" timestamp="2026-12-12T06:18:11.026Z" hostname="api" tests="1" failures="0" skipped="0" time="0.201" errors="1">
+<testcase name="Estimation &amp; Glass Calculation Oracle (API) › validates area m2, sq ft, minimum chargeable area, and rate card endpoints" classname="estimation\estimation.api.spec.ts" time="0.201">
 <system-out>
 <![CDATA[
 [[ATTACHMENT|..\..\test-results\estimation-estimation.api--d77dd-rea-and-rate-card-endpoints-api\error-context.md]]
@@ -16,22 +102,30 @@
 [[ATTACHMENT|..\..\test-results\estimation-estimation.api--d77dd-rea-and-rate-card-endpoints-api\trace.zip]]
 ]]>
 </system-out>
-<failure message="expect(received).toBe(expected) // Object.is equality" type="expect.toBe">
+<error message="apiRequestContext.post: connect ECONNREFUSED 127.0.0.1:8001" type="Error">
 <![CDATA[  [api] › estimation\estimation.api.spec.ts:7:3 › Estimation & Glass Calculation Oracle (API) › validates area m2, sq ft, minimum chargeable area, and rate card endpoints 
 
-    Error: expect(received).toBe(expected) // Object.is equality
+    Error: apiRequestContext.post: connect ECONNREFUSED 127.0.0.1:8001
+    Call log:
+      - → POST http://127.0.0.1:8001/api/v1/auth/login
+        - user-agent: Playwright/1.65.1 (x64; windows 10.0) node/24.13
+        - accept: */*
+        - accept-encoding: gzip,deflate,br
+        - content-type: application/json
+        - content-length: 74
 
-    Expected: 200
-    Received: 403
 
-       9 |
-      10 |     const rateCardsRes = await api.get('/api/v1/estimations/rate-cards', estimator.accessToken);
-    > 11 |     expect(rateCardsRes.status()).toBe(200);
-         |                                   ^
-      12 |
-      13 |     const taxRes = await api.get('/api/v1/estimations/tax-configs', estimator.accessToken);
-      14 |     expect(taxRes.status()).toBe(200);
-        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\estimation\estimation.api.spec.ts:11:35
+       at helpers\api-client.ts:21
+
+      19 |     deviceId = 'e2e-runner'
+      20 |   ): Promise<AuthSession> {
+    > 21 |     const res = await this.request.post(`${E2E_ENV.apiUrl}/api/v1/auth/login`, {
+         |                                    ^
+      22 |       data: { username, password, device_id: deviceId },
+      23 |     });
+      24 |     expect(res.status(), `Expected login to succeed for ${username}`).toBe(200);
+        at ApiHelper.login (D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\helpers\api-client.ts:21:36)
+        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\estimation\estimation.api.spec.ts:8:33
 
     Error Context: ..\test-results\estimation-estimation.api--d77dd-rea-and-rate-card-endpoints-api\error-context.md
 
@@ -43,11 +137,11 @@
 
     ────────────────────────────────────────────────────────────────────────────────────────────────
 ]]>
-</failure>
+</error>
 </testcase>
 </testsuite>
-<testsuite name="finance\finance.api.spec.ts" timestamp="2026-12-01T09:36:59.562Z" hostname="api" tests="1" failures="1" skipped="0" time="1.945" errors="0">
-<testcase name="Finance &amp; Double-Entry Accounting (API) › creates invoice, records payment, and verifies balanced general ledger entries" classname="finance\finance.api.spec.ts" time="1.945">
+<testsuite name="finance\finance.api.spec.ts" timestamp="2026-12-12T06:18:11.026Z" hostname="api" tests="1" failures="0" skipped="0" time="0.216" errors="1">
+<testcase name="Finance &amp; Double-Entry Accounting (API) › creates invoice, records payment, and verifies balanced general ledger entries" classname="finance\finance.api.spec.ts" time="0.216">
 <system-out>
 <![CDATA[
 [[ATTACHMENT|..\..\test-results\finance-finance.api-Financ-a1f91-nced-general-ledger-entries-api\error-context.md]]
@@ -55,22 +149,30 @@
 [[ATTACHMENT|..\..\test-results\finance-finance.api-Financ-a1f91-nced-general-ledger-entries-api\trace.zip]]
 ]]>
 </system-out>
-<failure message="expect(received).toContain(expected) // indexOf" type="expect.toContain">
+<error message="apiRequestContext.post: connect ECONNREFUSED 127.0.0.1:8001" type="Error">
 <![CDATA[  [api] › finance\finance.api.spec.ts:7:3 › Finance & Double-Entry Accounting (API) › creates invoice, records payment, and verifies balanced general ledger entries 
 
-    Error: expect(received).toContain(expected) // indexOf
+    Error: apiRequestContext.post: connect ECONNREFUSED 127.0.0.1:8001
+    Call log:
+      - → POST http://127.0.0.1:8001/api/v1/auth/login
+        - user-agent: Playwright/1.65.1 (x64; windows 10.0) node/24.13
+        - accept: */*
+        - accept-encoding: gzip,deflate,br
+        - content-type: application/json
+        - content-length: 77
 
-    Expected value: 403
-    Received array: [200, 201]
 
-      25 |       ],
-      26 |     });
-    > 27 |     expect([200, 201]).toContain(invRes.status());
-         |                        ^
-      28 |     const invoice = await invRes.json();
-      29 |     const invoiceId = invoice.id;
-      30 |     expect(invoiceId).toBeTruthy();
-        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\finance\finance.api.spec.ts:27:24
+       at helpers\api-client.ts:21
+
+      19 |     deviceId = 'e2e-runner'
+      20 |   ): Promise<AuthSession> {
+    > 21 |     const res = await this.request.post(`${E2E_ENV.apiUrl}/api/v1/auth/login`, {
+         |                                    ^
+      22 |       data: { username, password, device_id: deviceId },
+      23 |     });
+      24 |     expect(res.status(), `Expected login to succeed for ${username}`).toBe(200);
+        at ApiHelper.login (D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\helpers\api-client.ts:21:36)
+        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\finance\finance.api.spec.ts:8:36
 
     Error Context: ..\test-results\finance-finance.api-Financ-a1f91-nced-general-ledger-entries-api\error-context.md
 
@@ -82,11 +184,11 @@
 
     ────────────────────────────────────────────────────────────────────────────────────────────────
 ]]>
-</failure>
+</error>
 </testcase>
 </testsuite>
-<testsuite name="glass3d\glass3d-studio.api.spec.ts" timestamp="2026-12-01T09:36:59.562Z" hostname="api" tests="2" failures="2" skipped="0" time="6.087" errors="0">
-<testcase name="Glass 3D Studio - Full Lifecycle, GLB Export, Tenant Isolation &amp; RBAC (API) › executes Design -&gt; Configure -&gt; Model Upload -&gt; Version -&gt; Publish -&gt; Approve -&gt; Export -&gt; Clone lifecycle" classname="glass3d\glass3d-studio.api.spec.ts" time="1.919">
+<testsuite name="glass3d\glass3d-studio.api.spec.ts" timestamp="2026-12-12T06:18:11.026Z" hostname="api" tests="2" failures="0" skipped="0" time="0.417" errors="2">
+<testcase name="Glass 3D Studio - Full Lifecycle, GLB Export, Tenant Isolation &amp; RBAC (API) › executes Design -&gt; Configure -&gt; Model Upload -&gt; Version -&gt; Publish -&gt; Approve -&gt; Export -&gt; Clone lifecycle" classname="glass3d\glass3d-studio.api.spec.ts" time="0.241">
 <system-out>
 <![CDATA[
 [[ATTACHMENT|..\..\test-results\glass3d-glass3d-studio.api-47f8e----Export---Clone-lifecycle-api\error-context.md]]
@@ -94,22 +196,30 @@
 [[ATTACHMENT|..\..\test-results\glass3d-glass3d-studio.api-47f8e----Export---Clone-lifecycle-api\trace.zip]]
 ]]>
 </system-out>
-<failure message="expect(received).toBe(expected) // Object.is equality" type="expect.toBe">
+<error message="apiRequestContext.post: connect ECONNREFUSED 127.0.0.1:8001" type="Error">
 <![CDATA[  [api] › glass3d\glass3d-studio.api.spec.ts:19:3 › Glass 3D Studio - Full Lifecycle, GLB Export, Tenant Isolation & RBAC (API) › executes Design -> Configure -> Model Upload -> Version -> Publish -> Approve -> Export -> Clone lifecycle 
 
-    Error: expect(received).toBe(expected) // Object.is equality
+    Error: apiRequestContext.post: connect ECONNREFUSED 127.0.0.1:8001
+    Call log:
+      - → POST http://127.0.0.1:8001/api/v1/auth/login
+        - user-agent: Playwright/1.65.1 (x64; windows 10.0) node/24.13
+        - accept: */*
+        - accept-encoding: gzip,deflate,br
+        - content-type: application/json
+        - content-length: 76
 
-    Expected: 201
-    Received: 200
 
-      30 |       description: 'Architectural facade systems',
-      31 |     });
-    > 32 |     expect(catRes.status()).toBe(201);
-         |                             ^
-      33 |     const category = await catRes.json();
-      34 |
-      35 |     // 2. Create 3D Model metadata
-        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\glass3d\glass3d-studio.api.spec.ts:32:29
+       at helpers\api-client.ts:21
+
+      19 |     deviceId = 'e2e-runner'
+      20 |   ): Promise<AuthSession> {
+    > 21 |     const res = await this.request.post(`${E2E_ENV.apiUrl}/api/v1/auth/login`, {
+         |                                    ^
+      22 |       data: { username, password, device_id: deviceId },
+      23 |     });
+      24 |     expect(res.status(), `Expected login to succeed for ${username}`).toBe(200);
+        at ApiHelper.login (D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\helpers\api-client.ts:21:36)
+        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\glass3d\glass3d-studio.api.spec.ts:23:29
 
     Error Context: ..\test-results\glass3d-glass3d-studio.api-47f8e----Export---Clone-lifecycle-api\error-context.md
 
@@ -121,9 +231,9 @@
 
     ────────────────────────────────────────────────────────────────────────────────────────────────
 ]]>
-</failure>
+</error>
 </testcase>
-<testcase name="Glass 3D Studio - Full Lifecycle, GLB Export, Tenant Isolation &amp; RBAC (API) › enforces strict multi-tenant isolation and backend RBAC on all Glass 3D endpoints" classname="glass3d\glass3d-studio.api.spec.ts" time="4.168">
+<testcase name="Glass 3D Studio - Full Lifecycle, GLB Export, Tenant Isolation &amp; RBAC (API) › enforces strict multi-tenant isolation and backend RBAC on all Glass 3D endpoints" classname="glass3d\glass3d-studio.api.spec.ts" time="0.176">
 <system-out>
 <![CDATA[
 [[ATTACHMENT|..\..\test-results\glass3d-glass3d-studio.api-beec8-C-on-all-Glass-3D-endpoints-api\error-context.md]]
@@ -131,22 +241,30 @@
 [[ATTACHMENT|..\..\test-results\glass3d-glass3d-studio.api-beec8-C-on-all-Glass-3D-endpoints-api\trace.zip]]
 ]]>
 </system-out>
-<failure message="expect(received).toBe(expected) // Object.is equality" type="expect.toBe">
+<error message="apiRequestContext.post: connect ECONNREFUSED 127.0.0.1:8001" type="Error">
 <![CDATA[  [api] › glass3d\glass3d-studio.api.spec.ts:153:3 › Glass 3D Studio - Full Lifecycle, GLB Export, Tenant Isolation & RBAC (API) › enforces strict multi-tenant isolation and backend RBAC on all Glass 3D endpoints 
 
-    Error: expect(received).toBe(expected) // Object.is equality
+    Error: apiRequestContext.post: connect ECONNREFUSED 127.0.0.1:8001
+    Call log:
+      - → POST http://127.0.0.1:8001/api/v1/auth/login
+        - user-agent: Playwright/1.65.1 (x64; windows 10.0) node/24.13
+        - accept: */*
+        - accept-encoding: gzip,deflate,br
+        - content-type: application/json
+        - content-length: 76
 
-    Expected: 201
-    Received: 200
 
-      170 |       thicknessMm: 10,
-      171 |     });
-    > 172 |     expect(createRes.status()).toBe(201);
-          |                                ^
-      173 |     const tenantAConfig = await createRes.json();
-      174 |
-      175 |     // Tenant B cannot read, update, delete, or export Tenant A's configuration
-        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\glass3d\glass3d-studio.api.spec.ts:172:32
+       at helpers\api-client.ts:21
+
+      19 |     deviceId = 'e2e-runner'
+      20 |   ): Promise<AuthSession> {
+    > 21 |     const res = await this.request.post(`${E2E_ENV.apiUrl}/api/v1/auth/login`, {
+         |                                    ^
+      22 |       data: { username, password, device_id: deviceId },
+      23 |     });
+      24 |     expect(res.status(), `Expected login to succeed for ${username}`).toBe(200);
+        at ApiHelper.login (D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\helpers\api-client.ts:21:36)
+        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\glass3d\glass3d-studio.api.spec.ts:157:29
 
     Error Context: ..\test-results\glass3d-glass3d-studio.api-beec8-C-on-all-Glass-3D-endpoints-api\error-context.md
 
@@ -158,11 +276,11 @@
 
     ────────────────────────────────────────────────────────────────────────────────────────────────
 ]]>
-</failure>
+</error>
 </testcase>
 </testsuite>
-<testsuite name="installation\installation.api.spec.ts" timestamp="2026-12-01T09:36:59.562Z" hostname="api" tests="1" failures="1" skipped="0" time="1.422" errors="0">
-<testcase name="Projects &amp; Installation (API) › lists projects and installation records for authorized roles" classname="installation\installation.api.spec.ts" time="1.422">
+<testsuite name="installation\installation.api.spec.ts" timestamp="2026-12-12T06:18:11.026Z" hostname="api" tests="1" failures="0" skipped="0" time="0.183" errors="1">
+<testcase name="Projects &amp; Installation (API) › lists projects and installation records for authorized roles" classname="installation\installation.api.spec.ts" time="0.183">
 <system-out>
 <![CDATA[
 [[ATTACHMENT|..\..\test-results\installation-installation.-817df-ecords-for-authorized-roles-api\error-context.md]]
@@ -170,22 +288,30 @@
 [[ATTACHMENT|..\..\test-results\installation-installation.-817df-ecords-for-authorized-roles-api\trace.zip]]
 ]]>
 </system-out>
-<failure message="expect(received).toBe(expected) // Object.is equality" type="expect.toBe">
+<error message="apiRequestContext.post: connect ECONNREFUSED 127.0.0.1:8001" type="Error">
 <![CDATA[  [api] › installation\installation.api.spec.ts:5:3 › Projects & Installation (API) › lists projects and installation records for authorized roles 
 
-    Error: expect(received).toBe(expected) // Object.is equality
+    Error: apiRequestContext.post: connect ECONNREFUSED 127.0.0.1:8001
+    Call log:
+      - → POST http://127.0.0.1:8001/api/v1/auth/login
+        - user-agent: Playwright/1.65.1 (x64; windows 10.0) node/24.13
+        - accept: */*
+        - accept-encoding: gzip,deflate,br
+        - content-type: application/json
+        - content-length: 77
 
-    Expected: 200
-    Received: 403
 
-       6 |     const admin = await api.login(E2E_ENV.users.companyadmin);
-       7 |     const projRes = await api.get('/api/v1/projects', admin.accessToken);
-    >  8 |     expect(projRes.status()).toBe(200);
-         |                              ^
-       9 |
-      10 |     const instRes = await api.get('/api/v1/installations', admin.accessToken);
-      11 |     expect([200, 404]).toContain(instRes.status());
-        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\installation\installation.api.spec.ts:8:30
+       at helpers\api-client.ts:21
+
+      19 |     deviceId = 'e2e-runner'
+      20 |   ): Promise<AuthSession> {
+    > 21 |     const res = await this.request.post(`${E2E_ENV.apiUrl}/api/v1/auth/login`, {
+         |                                    ^
+      22 |       data: { username, password, device_id: deviceId },
+      23 |     });
+      24 |     expect(res.status(), `Expected login to succeed for ${username}`).toBe(200);
+        at ApiHelper.login (D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\helpers\api-client.ts:21:36)
+        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\installation\installation.api.spec.ts:6:29
 
     Error Context: ..\test-results\installation-installation.-817df-ecords-for-authorized-roles-api\error-context.md
 
@@ -197,11 +323,11 @@
 
     ────────────────────────────────────────────────────────────────────────────────────────────────
 ]]>
-</failure>
+</error>
 </testcase>
 </testsuite>
-<testsuite name="inventory\inventory.api.spec.ts" timestamp="2026-12-01T09:36:59.562Z" hostname="api" tests="1" failures="1" skipped="0" time="1.648" errors="0">
-<testcase name="Inventory &amp; Warehouse Control (API) › lists raw materials, warehouse racks, and prevents negative stock" classname="inventory\inventory.api.spec.ts" time="1.648">
+<testsuite name="inventory\inventory.api.spec.ts" timestamp="2026-12-12T06:18:11.026Z" hostname="api" tests="1" failures="0" skipped="0" time="0.177" errors="1">
+<testcase name="Inventory &amp; Warehouse Control (API) › lists raw materials, warehouse racks, and prevents negative stock" classname="inventory\inventory.api.spec.ts" time="0.177">
 <system-out>
 <![CDATA[
 [[ATTACHMENT|..\..\test-results\inventory-inventory.api-In-019da-and-prevents-negative-stock-api\error-context.md]]
@@ -209,22 +335,30 @@
 [[ATTACHMENT|..\..\test-results\inventory-inventory.api-In-019da-and-prevents-negative-stock-api\trace.zip]]
 ]]>
 </system-out>
-<failure message="expect(received).toBe(expected) // Object.is equality" type="expect.toBe">
+<error message="apiRequestContext.post: connect ECONNREFUSED 127.0.0.1:8001" type="Error">
 <![CDATA[  [api] › inventory\inventory.api.spec.ts:6:3 › Inventory & Warehouse Control (API) › lists raw materials, warehouse racks, and prevents negative stock 
 
-    Error: expect(received).toBe(expected) // Object.is equality
+    Error: apiRequestContext.post: connect ECONNREFUSED 127.0.0.1:8001
+    Call log:
+      - → POST http://127.0.0.1:8001/api/v1/auth/login
+        - user-agent: Playwright/1.65.1 (x64; windows 10.0) node/24.13
+        - accept: */*
+        - accept-encoding: gzip,deflate,br
+        - content-type: application/json
+        - content-length: 77
 
-    Expected: 200
-    Received: 403
 
-       8 |
-       9 |     const materialsRes = await api.get('/api/v1/raw-materials', companyAdmin.accessToken);
-    > 10 |     expect(materialsRes.status()).toBe(200);
-         |                                   ^
-      11 |
-      12 |     const racksRes = await api.get('/api/v1/inventory/racks', companyAdmin.accessToken);
-      13 |     expect([200, 404]).toContain(racksRes.status());
-        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\inventory\inventory.api.spec.ts:10:35
+       at helpers\api-client.ts:21
+
+      19 |     deviceId = 'e2e-runner'
+      20 |   ): Promise<AuthSession> {
+    > 21 |     const res = await this.request.post(`${E2E_ENV.apiUrl}/api/v1/auth/login`, {
+         |                                    ^
+      22 |       data: { username, password, device_id: deviceId },
+      23 |     });
+      24 |     expect(res.status(), `Expected login to succeed for ${username}`).toBe(200);
+        at ApiHelper.login (D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\helpers\api-client.ts:21:36)
+        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\inventory\inventory.api.spec.ts:7:36
 
     Error Context: ..\test-results\inventory-inventory.api-In-019da-and-prevents-negative-stock-api\error-context.md
 
@@ -236,11 +370,11 @@
 
     ────────────────────────────────────────────────────────────────────────────────────────────────
 ]]>
-</failure>
+</error>
 </testcase>
 </testsuite>
-<testsuite name="mes\mes.api.spec.ts" timestamp="2026-12-01T09:36:59.562Z" hostname="api" tests="1" failures="1" skipped="0" time="1.886" errors="0">
-<testcase name="MES Work Centers &amp; Operations (API) › lists seeded work centers and validates operation constraints" classname="mes\mes.api.spec.ts" time="1.886">
+<testsuite name="mes\mes.api.spec.ts" timestamp="2026-12-12T06:18:11.026Z" hostname="api" tests="1" failures="0" skipped="0" time="0.222" errors="1">
+<testcase name="MES Work Centers &amp; Operations (API) › lists seeded work centers and validates operation constraints" classname="mes\mes.api.spec.ts" time="0.222">
 <system-out>
 <![CDATA[
 [[ATTACHMENT|..\..\test-results\mes-mes.api-MES-Work-Cente-203f1-dates-operation-constraints-api\error-context.md]]
@@ -248,22 +382,30 @@
 [[ATTACHMENT|..\..\test-results\mes-mes.api-MES-Work-Cente-203f1-dates-operation-constraints-api\trace.zip]]
 ]]>
 </system-out>
-<failure message="expect(received).toBe(expected) // Object.is equality" type="expect.toBe">
+<error message="apiRequestContext.post: connect ECONNREFUSED 127.0.0.1:8001" type="Error">
 <![CDATA[  [api] › mes\mes.api.spec.ts:5:3 › MES Work Centers & Operations (API) › lists seeded work centers and validates operation constraints 
 
-    Error: expect(received).toBe(expected) // Object.is equality
+    Error: apiRequestContext.post: connect ECONNREFUSED 127.0.0.1:8001
+    Call log:
+      - → POST http://127.0.0.1:8001/api/v1/auth/login
+        - user-agent: Playwright/1.65.1 (x64; windows 10.0) node/24.13
+        - accept: */*
+        - accept-encoding: gzip,deflate,br
+        - content-type: application/json
+        - content-length: 77
 
-    Expected: 200
-    Received: 403
 
-       6 |     const prodMgr = await api.login(E2E_ENV.users.companyadmin);
-       7 |     const wcRes = await api.get('/api/v1/work-centers', prodMgr.accessToken);
-    >  8 |     expect(wcRes.status()).toBe(200);
-         |                            ^
-       9 |     const wcs = await wcRes.json();
-      10 |     const list = Array.isArray(wcs) ? wcs : wcs.items ?? [];
-      11 |     expect(list.length).toBeGreaterThanOrEqual(6);
-        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\mes\mes.api.spec.ts:8:28
+       at helpers\api-client.ts:21
+
+      19 |     deviceId = 'e2e-runner'
+      20 |   ): Promise<AuthSession> {
+    > 21 |     const res = await this.request.post(`${E2E_ENV.apiUrl}/api/v1/auth/login`, {
+         |                                    ^
+      22 |       data: { username, password, device_id: deviceId },
+      23 |     });
+      24 |     expect(res.status(), `Expected login to succeed for ${username}`).toBe(200);
+        at ApiHelper.login (D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\helpers\api-client.ts:21:36)
+        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\mes\mes.api.spec.ts:6:31
 
     Error Context: ..\test-results\mes-mes.api-MES-Work-Cente-203f1-dates-operation-constraints-api\error-context.md
 
@@ -275,21 +417,147 @@
 
     ────────────────────────────────────────────────────────────────────────────────────────────────
 ]]>
-</failure>
+</error>
 </testcase>
 </testsuite>
-<testsuite name="mobile\offline-sync.api.spec.ts" timestamp="2026-12-01T09:36:59.562Z" hostname="api" tests="1" failures="0" skipped="0" time="1.832" errors="0">
-<testcase name="Mobile Offline Synchronization (API) › syncs batch offline operations idempotently and rejects unauthenticated sync" classname="mobile\offline-sync.api.spec.ts" time="1.832">
+<testsuite name="mobile\offline-sync.api.spec.ts" timestamp="2026-12-12T06:18:11.026Z" hostname="api" tests="1" failures="0" skipped="0" time="0.148" errors="1">
+<testcase name="Mobile Offline Synchronization (API) › syncs batch offline operations idempotently and rejects unauthenticated sync" classname="mobile\offline-sync.api.spec.ts" time="0.148">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|..\..\test-results\mobile-offline-sync.api-Mo-bd8f9-ejects-unauthenticated-sync-api\error-context.md]]
+
+[[ATTACHMENT|..\..\test-results\mobile-offline-sync.api-Mo-bd8f9-ejects-unauthenticated-sync-api\trace.zip]]
+]]>
+</system-out>
+<error message="apiRequestContext.post: connect ECONNREFUSED 127.0.0.1:8001" type="Error">
+<![CDATA[  [api] › mobile\offline-sync.api.spec.ts:5:3 › Mobile Offline Synchronization (API) › syncs batch offline operations idempotently and rejects unauthenticated sync 
+
+    Error: apiRequestContext.post: connect ECONNREFUSED 127.0.0.1:8001
+    Call log:
+      - → POST http://127.0.0.1:8001/api/v1/sync/batch
+        - user-agent: Playwright/1.65.1 (x64; windows 10.0) node/24.13
+        - accept: */*
+        - accept-encoding: gzip,deflate,br
+        - content-type: application/json
+        - content-length: 17
+
+
+      4 | test.describe('Mobile Offline Synchronization (API)', () => {
+      5 |   test('syncs batch offline operations idempotently and rejects unauthenticated sync', async ({ request, api }) => {
+    > 6 |     const unauth = await request.post(`${E2E_ENV.apiUrl}/api/v1/sync/batch`, { data: { operations: [] } });
+        |                                  ^
+      7 |     expect([401, 403]).toContain(unauth.status());
+      8 |
+      9 |     const operator = await api.login(E2E_ENV.users.companyadmin, E2E_ENV.defaultPassword, 'mobile-e2e-01');
+        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\mobile\offline-sync.api.spec.ts:6:34
+
+    Error Context: ..\test-results\mobile-offline-sync.api-Mo-bd8f9-ejects-unauthenticated-sync-api\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    ..\test-results\mobile-offline-sync.api-Mo-bd8f9-ejects-unauthenticated-sync-api\trace.zip
+    Usage:
+
+        npx playwright show-trace ..\test-results\mobile-offline-sync.api-Mo-bd8f9-ejects-unauthenticated-sync-api\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+]]>
+</error>
 </testcase>
 </testsuite>
-<testsuite name="platform-admin\platform-admin.api.spec.ts" timestamp="2026-12-01T09:36:59.562Z" hostname="api" tests="2" failures="0" skipped="0" time="6.7" errors="0">
-<testcase name="Platform Admin &amp; Feature Enablement (API) › platform super admin manages companies, features, dependencies, and audit logs" classname="platform-admin\platform-admin.api.spec.ts" time="3.414">
+<testsuite name="platform-admin\platform-admin.api.spec.ts" timestamp="2026-12-12T06:18:11.026Z" hostname="api" tests="2" failures="0" skipped="0" time="0.326" errors="2">
+<testcase name="Platform Admin &amp; Feature Enablement (API) › platform super admin manages companies, features, dependencies, and audit logs" classname="platform-admin\platform-admin.api.spec.ts" time="0.178">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|..\..\test-results\platform-admin-platform-ad-159fb-dependencies-and-audit-logs-api\error-context.md]]
+
+[[ATTACHMENT|..\..\test-results\platform-admin-platform-ad-159fb-dependencies-and-audit-logs-api\trace.zip]]
+]]>
+</system-out>
+<error message="apiRequestContext.post: connect ECONNREFUSED 127.0.0.1:8001" type="Error">
+<![CDATA[  [api] › platform-admin\platform-admin.api.spec.ts:6:3 › Platform Admin & Feature Enablement (API) › platform super admin manages companies, features, dependencies, and audit logs 
+
+    Error: apiRequestContext.post: connect ECONNREFUSED 127.0.0.1:8001
+    Call log:
+      - → POST http://127.0.0.1:8001/api/v1/auth/login
+        - user-agent: Playwright/1.65.1 (x64; windows 10.0) node/24.13
+        - accept: */*
+        - accept-encoding: gzip,deflate,br
+        - content-type: application/json
+        - content-length: 75
+
+
+       at helpers\api-client.ts:21
+
+      19 |     deviceId = 'e2e-runner'
+      20 |   ): Promise<AuthSession> {
+    > 21 |     const res = await this.request.post(`${E2E_ENV.apiUrl}/api/v1/auth/login`, {
+         |                                    ^
+      22 |       data: { username, password, device_id: deviceId },
+      23 |     });
+      24 |     expect(res.status(), `Expected login to succeed for ${username}`).toBe(200);
+        at ApiHelper.login (D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\helpers\api-client.ts:21:36)
+        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\platform-admin\platform-admin.api.spec.ts:7:36
+
+    Error Context: ..\test-results\platform-admin-platform-ad-159fb-dependencies-and-audit-logs-api\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    ..\test-results\platform-admin-platform-ad-159fb-dependencies-and-audit-logs-api\trace.zip
+    Usage:
+
+        npx playwright show-trace ..\test-results\platform-admin-platform-ad-159fb-dependencies-and-audit-logs-api\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+]]>
+</error>
 </testcase>
-<testcase name="Platform Admin &amp; Feature Enablement (API) › company users are blocked from platform endpoints and PLATFORM_ADMIN is blocked from SUPER_ADMIN-only endpoints" classname="platform-admin\platform-admin.api.spec.ts" time="3.286">
+<testcase name="Platform Admin &amp; Feature Enablement (API) › company users are blocked from platform endpoints and PLATFORM_ADMIN is blocked from SUPER_ADMIN-only endpoints" classname="platform-admin\platform-admin.api.spec.ts" time="0.148">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|..\..\test-results\platform-admin-platform-ad-8714a--SUPER-ADMIN-only-endpoints-api\error-context.md]]
+
+[[ATTACHMENT|..\..\test-results\platform-admin-platform-ad-8714a--SUPER-ADMIN-only-endpoints-api\trace.zip]]
+]]>
+</system-out>
+<error message="apiRequestContext.post: connect ECONNREFUSED 127.0.0.1:8001" type="Error">
+<![CDATA[  [api] › platform-admin\platform-admin.api.spec.ts:56:3 › Platform Admin & Feature Enablement (API) › company users are blocked from platform endpoints and PLATFORM_ADMIN is blocked from SUPER_ADMIN-only endpoints 
+
+    Error: apiRequestContext.post: connect ECONNREFUSED 127.0.0.1:8001
+    Call log:
+      - → POST http://127.0.0.1:8001/api/v1/auth/login
+        - user-agent: Playwright/1.65.1 (x64; windows 10.0) node/24.13
+        - accept: */*
+        - accept-encoding: gzip,deflate,br
+        - content-type: application/json
+        - content-length: 77
+
+
+       at helpers\api-client.ts:21
+
+      19 |     deviceId = 'e2e-runner'
+      20 |   ): Promise<AuthSession> {
+    > 21 |     const res = await this.request.post(`${E2E_ENV.apiUrl}/api/v1/auth/login`, {
+         |                                    ^
+      22 |       data: { username, password, device_id: deviceId },
+      23 |     });
+      24 |     expect(res.status(), `Expected login to succeed for ${username}`).toBe(200);
+        at ApiHelper.login (D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\helpers\api-client.ts:21:36)
+        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\platform-admin\platform-admin.api.spec.ts:59:36
+
+    Error Context: ..\test-results\platform-admin-platform-ad-8714a--SUPER-ADMIN-only-endpoints-api\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    ..\test-results\platform-admin-platform-ad-8714a--SUPER-ADMIN-only-endpoints-api\trace.zip
+    Usage:
+
+        npx playwright show-trace ..\test-results\platform-admin-platform-ad-8714a--SUPER-ADMIN-only-endpoints-api\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+]]>
+</error>
 </testcase>
 </testsuite>
-<testsuite name="procurement\procurement.api.spec.ts" timestamp="2026-12-01T09:36:59.562Z" hostname="api" tests="1" failures="1" skipped="0" time="2.206" errors="0">
-<testcase name="Procurement &amp; Inventory Workflow (API) › creates supplier, purchase order, submits, approves, and inspects inventory" classname="procurement\procurement.api.spec.ts" time="2.206">
+<testsuite name="procurement\procurement.api.spec.ts" timestamp="2026-12-12T06:18:11.026Z" hostname="api" tests="1" failures="0" skipped="0" time="0.158" errors="1">
+<testcase name="Procurement &amp; Inventory Workflow (API) › creates supplier, purchase order, submits, approves, and inspects inventory" classname="procurement\procurement.api.spec.ts" time="0.158">
 <system-out>
 <![CDATA[
 [[ATTACHMENT|..\..\test-results\procurement-procurement.ap-21f80-oves-and-inspects-inventory-api\error-context.md]]
@@ -297,22 +565,30 @@
 [[ATTACHMENT|..\..\test-results\procurement-procurement.ap-21f80-oves-and-inspects-inventory-api\trace.zip]]
 ]]>
 </system-out>
-<failure message="expect(received).toContain(expected) // indexOf" type="expect.toContain">
+<error message="apiRequestContext.post: connect ECONNREFUSED 127.0.0.1:8001" type="Error">
 <![CDATA[  [api] › procurement\procurement.api.spec.ts:6:3 › Procurement & Inventory Workflow (API) › creates supplier, purchase order, submits, approves, and inspects inventory 
 
-    Error: expect(received).toContain(expected) // indexOf
+    Error: apiRequestContext.post: connect ECONNREFUSED 127.0.0.1:8001
+    Call log:
+      - → POST http://127.0.0.1:8001/api/v1/auth/login
+        - user-agent: Playwright/1.65.1 (x64; windows 10.0) node/24.13
+        - accept: */*
+        - accept-encoding: gzip,deflate,br
+        - content-type: application/json
+        - content-length: 77
 
-    Expected value: 403
-    Received array: [200, 201]
 
-      16 |       lead_time_days: 7,
-      17 |     });
-    > 18 |     expect([200, 201]).toContain(supRes.status());
-         |                        ^
-      19 |     const supplier = await supRes.json();
-      20 |     expect(supplier.id).toBeTruthy();
-      21 |
-        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\procurement\procurement.api.spec.ts:18:24
+       at helpers\api-client.ts:21
+
+      19 |     deviceId = 'e2e-runner'
+      20 |   ): Promise<AuthSession> {
+    > 21 |     const res = await this.request.post(`${E2E_ENV.apiUrl}/api/v1/auth/login`, {
+         |                                    ^
+      22 |       data: { username, password, device_id: deviceId },
+      23 |     });
+      24 |     expect(res.status(), `Expected login to succeed for ${username}`).toBe(200);
+        at ApiHelper.login (D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\helpers\api-client.ts:21:36)
+        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\procurement\procurement.api.spec.ts:7:36
 
     Error Context: ..\test-results\procurement-procurement.ap-21f80-oves-and-inspects-inventory-api\error-context.md
 
@@ -324,11 +600,11 @@
 
     ────────────────────────────────────────────────────────────────────────────────────────────────
 ]]>
-</failure>
+</error>
 </testcase>
 </testsuite>
-<testsuite name="production\production.api.spec.ts" timestamp="2026-12-01T09:36:59.562Z" hostname="api" tests="1" failures="1" skipped="0" time="2.338" errors="0">
-<testcase name="Production, MES, QR Tracking &amp; Packing (API) › creates production order, inspects job card, QR token, and audit events" classname="production\production.api.spec.ts" time="2.338">
+<testsuite name="production\production.api.spec.ts" timestamp="2026-12-12T06:18:11.026Z" hostname="api" tests="1" failures="0" skipped="0" time="0.214" errors="1">
+<testcase name="Production, MES, QR Tracking &amp; Packing (API) › creates production order, inspects job card, QR token, and audit events" classname="production\production.api.spec.ts" time="0.214">
 <system-out>
 <![CDATA[
 [[ATTACHMENT|..\..\test-results\production-production.api--d5c4c-d-QR-token-and-audit-events-api\error-context.md]]
@@ -336,22 +612,30 @@
 [[ATTACHMENT|..\..\test-results\production-production.api--d5c4c-d-QR-token-and-audit-events-api\trace.zip]]
 ]]>
 </system-out>
-<failure message="expect(received).toBe(expected) // Object.is equality" type="expect.toBe">
+<error message="apiRequestContext.post: connect ECONNREFUSED 127.0.0.1:8001" type="Error">
 <![CDATA[  [api] › production\production.api.spec.ts:6:3 › Production, MES, QR Tracking & Packing (API) › creates production order, inspects job card, QR token, and audit events 
 
-    Error: expect(received).toBe(expected) // Object.is equality
+    Error: apiRequestContext.post: connect ECONNREFUSED 127.0.0.1:8001
+    Call log:
+      - → POST http://127.0.0.1:8001/api/v1/auth/login
+        - user-agent: Playwright/1.65.1 (x64; windows 10.0) node/24.13
+        - accept: */*
+        - accept-encoding: gzip,deflate,br
+        - content-type: application/json
+        - content-length: 77
 
-    Expected: 200
-    Received: 403
 
-      13 |     // List products to get DGU product id
-      14 |     const prodRes = await api.get('/api/v1/products', companyAdmin.accessToken);
-    > 15 |     expect(prodRes.status()).toBe(200);
-         |                              ^
-      16 |     const products = await prodRes.json();
-      17 |     const dgu = (Array.isArray(products) ? products : products.items ?? []).find((p: { code: string }) => p.code === 'DGU');
-      18 |     expect(dgu, 'Seeded DGU product must exist').toBeTruthy();
-        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\production\production.api.spec.ts:15:30
+       at helpers\api-client.ts:21
+
+      19 |     deviceId = 'e2e-runner'
+      20 |   ): Promise<AuthSession> {
+    > 21 |     const res = await this.request.post(`${E2E_ENV.apiUrl}/api/v1/auth/login`, {
+         |                                    ^
+      22 |       data: { username, password, device_id: deviceId },
+      23 |     });
+      24 |     expect(res.status(), `Expected login to succeed for ${username}`).toBe(200);
+        at ApiHelper.login (D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\helpers\api-client.ts:21:36)
+        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\production\production.api.spec.ts:7:36
 
     Error Context: ..\test-results\production-production.api--d5c4c-d-QR-token-and-audit-events-api\error-context.md
 
@@ -363,11 +647,11 @@
 
     ────────────────────────────────────────────────────────────────────────────────────────────────
 ]]>
-</failure>
+</error>
 </testcase>
 </testsuite>
-<testsuite name="qr-tracking\qr-tracking.api.spec.ts" timestamp="2026-12-01T09:36:59.562Z" hostname="api" tests="1" failures="1" skipped="0" time="2.223" errors="0">
-<testcase name="QR Tracking &amp; Audit Trail (API) › rejects invalid QR lookup and enforces tenant/role restrictions on scan audit" classname="qr-tracking\qr-tracking.api.spec.ts" time="2.223">
+<testsuite name="qr-tracking\qr-tracking.api.spec.ts" timestamp="2026-12-12T06:18:11.026Z" hostname="api" tests="1" failures="0" skipped="0" time="0.166" errors="1">
+<testcase name="QR Tracking &amp; Audit Trail (API) › rejects invalid QR lookup and enforces tenant/role restrictions on scan audit" classname="qr-tracking\qr-tracking.api.spec.ts" time="0.166">
 <system-out>
 <![CDATA[
 [[ATTACHMENT|..\..\test-results\qr-tracking-qr-tracking.ap-d750d--restrictions-on-scan-audit-api\error-context.md]]
@@ -375,22 +659,30 @@
 [[ATTACHMENT|..\..\test-results\qr-tracking-qr-tracking.ap-d750d--restrictions-on-scan-audit-api\trace.zip]]
 ]]>
 </system-out>
-<failure message="expect(received).toBe(expected) // Object.is equality" type="expect.toBe">
+<error message="apiRequestContext.post: connect ECONNREFUSED 127.0.0.1:8001" type="Error">
 <![CDATA[  [api] › qr-tracking\qr-tracking.api.spec.ts:5:3 › QR Tracking & Audit Trail (API) › rejects invalid QR lookup and enforces tenant/role restrictions on scan audit 
 
-    Error: expect(received).toBe(expected) // Object.is equality
+    Error: apiRequestContext.post: connect ECONNREFUSED 127.0.0.1:8001
+    Call log:
+      - → POST http://127.0.0.1:8001/api/v1/auth/login
+        - user-agent: Playwright/1.65.1 (x64; windows 10.0) node/24.13
+        - accept: */*
+        - accept-encoding: gzip,deflate,br
+        - content-type: application/json
+        - content-length: 77
 
-    Expected: 200
-    Received: 403
 
-       6 |     const admin = await api.login(E2E_ENV.users.companyadmin);
-       7 |     const auditRes = await api.get('/api/v1/scans/audit', admin.accessToken);
-    >  8 |     expect(auditRes.status()).toBe(200);
-         |                               ^
-       9 |
-      10 |     const viewer = await api.login(E2E_ENV.users.viewer);
-      11 |     const deniedScan = await api.get('/api/v1/scans/lookup/FAKE_QR_123', viewer.accessToken);
-        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\qr-tracking\qr-tracking.api.spec.ts:8:31
+       at helpers\api-client.ts:21
+
+      19 |     deviceId = 'e2e-runner'
+      20 |   ): Promise<AuthSession> {
+    > 21 |     const res = await this.request.post(`${E2E_ENV.apiUrl}/api/v1/auth/login`, {
+         |                                    ^
+      22 |       data: { username, password, device_id: deviceId },
+      23 |     });
+      24 |     expect(res.status(), `Expected login to succeed for ${username}`).toBe(200);
+        at ApiHelper.login (D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\helpers\api-client.ts:21:36)
+        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\qr-tracking\qr-tracking.api.spec.ts:6:29
 
     Error Context: ..\test-results\qr-tracking-qr-tracking.ap-d750d--restrictions-on-scan-audit-api\error-context.md
 
@@ -402,11 +694,11 @@
 
     ────────────────────────────────────────────────────────────────────────────────────────────────
 ]]>
-</failure>
+</error>
 </testcase>
 </testsuite>
-<testsuite name="quality\quality.api.spec.ts" timestamp="2026-12-01T09:36:59.562Z" hostname="api" tests="1" failures="1" skipped="0" time="1.975" errors="0">
-<testcase name="Quality Control (API) › lists QC inspections and enforces inspector/manager permissions" classname="quality\quality.api.spec.ts" time="1.975">
+<testsuite name="quality\quality.api.spec.ts" timestamp="2026-12-12T06:18:11.026Z" hostname="api" tests="1" failures="0" skipped="0" time="0.141" errors="1">
+<testcase name="Quality Control (API) › lists QC inspections and enforces inspector/manager permissions" classname="quality\quality.api.spec.ts" time="0.141">
 <system-out>
 <![CDATA[
 [[ATTACHMENT|..\..\test-results\quality-quality.api-Qualit-fa8b6-spector-manager-permissions-api\error-context.md]]
@@ -414,22 +706,30 @@
 [[ATTACHMENT|..\..\test-results\quality-quality.api-Qualit-fa8b6-spector-manager-permissions-api\trace.zip]]
 ]]>
 </system-out>
-<failure message="expect(received).toBe(expected) // Object.is equality" type="expect.toBe">
+<error message="apiRequestContext.post: connect ECONNREFUSED 127.0.0.1:8001" type="Error">
 <![CDATA[  [api] › quality\quality.api.spec.ts:5:3 › Quality Control (API) › lists QC inspections and enforces inspector/manager permissions 
 
-    Error: expect(received).toBe(expected) // Object.is equality
+    Error: apiRequestContext.post: connect ECONNREFUSED 127.0.0.1:8001
+    Call log:
+      - → POST http://127.0.0.1:8001/api/v1/auth/login
+        - user-agent: Playwright/1.65.1 (x64; windows 10.0) node/24.13
+        - accept: */*
+        - accept-encoding: gzip,deflate,br
+        - content-type: application/json
+        - content-length: 70
 
-    Expected: 200
-    Received: 500
 
-       6 |     const qcMgr = await api.login(E2E_ENV.users.qcManager);
-       7 |     const res = await api.get('/api/v1/qc/inspections', qcMgr.accessToken);
-    >  8 |     expect(res.status()).toBe(200);
-         |                          ^
-       9 |   });
-      10 | });
-      11 |
-        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\quality\quality.api.spec.ts:8:26
+       at helpers\api-client.ts:21
+
+      19 |     deviceId = 'e2e-runner'
+      20 |   ): Promise<AuthSession> {
+    > 21 |     const res = await this.request.post(`${E2E_ENV.apiUrl}/api/v1/auth/login`, {
+         |                                    ^
+      22 |       data: { username, password, device_id: deviceId },
+      23 |     });
+      24 |     expect(res.status(), `Expected login to succeed for ${username}`).toBe(200);
+        at ApiHelper.login (D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\helpers\api-client.ts:21:36)
+        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\quality\quality.api.spec.ts:6:29
 
     Error Context: ..\test-results\quality-quality.api-Qualit-fa8b6-spector-manager-permissions-api\error-context.md
 
@@ -441,19 +741,105 @@
 
     ────────────────────────────────────────────────────────────────────────────────────────────────
 ]]>
-</failure>
+</error>
 </testcase>
 </testsuite>
-<testsuite name="reports\reports.api.spec.ts" timestamp="2026-12-01T09:36:59.562Z" hostname="api" tests="1" failures="0" skipped="0" time="17.726" errors="0">
-<testcase name="Reports, Dashboard &amp; OpenAPI Contract (API) › dashboard summary and OpenAPI specification endpoint respond cleanly" classname="reports\reports.api.spec.ts" time="17.726">
+<testsuite name="reports\reports.api.spec.ts" timestamp="2026-12-12T06:18:11.026Z" hostname="api" tests="1" failures="0" skipped="0" time="0.179" errors="1">
+<testcase name="Reports, Dashboard &amp; OpenAPI Contract (API) › dashboard summary and OpenAPI specification endpoint respond cleanly" classname="reports\reports.api.spec.ts" time="0.179">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|..\..\test-results\reports-reports.api-Report-20405-on-endpoint-respond-cleanly-api\error-context.md]]
+
+[[ATTACHMENT|..\..\test-results\reports-reports.api-Report-20405-on-endpoint-respond-cleanly-api\trace.zip]]
+]]>
+</system-out>
+<error message="apiRequestContext.post: connect ECONNREFUSED 127.0.0.1:8001" type="Error">
+<![CDATA[  [api] › reports\reports.api.spec.ts:5:3 › Reports, Dashboard & OpenAPI Contract (API) › dashboard summary and OpenAPI specification endpoint respond cleanly 
+
+    Error: apiRequestContext.post: connect ECONNREFUSED 127.0.0.1:8001
+    Call log:
+      - → POST http://127.0.0.1:8001/api/v1/auth/login
+        - user-agent: Playwright/1.65.1 (x64; windows 10.0) node/24.13
+        - accept: */*
+        - accept-encoding: gzip,deflate,br
+        - content-type: application/json
+        - content-length: 70
+
+
+       at helpers\api-client.ts:21
+
+      19 |     deviceId = 'e2e-runner'
+      20 |   ): Promise<AuthSession> {
+    > 21 |     const res = await this.request.post(`${E2E_ENV.apiUrl}/api/v1/auth/login`, {
+         |                                    ^
+      22 |       data: { username, password, device_id: deviceId },
+      23 |     });
+      24 |     expect(res.status(), `Expected login to succeed for ${username}`).toBe(200);
+        at ApiHelper.login (D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\helpers\api-client.ts:21:36)
+        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\reports\reports.api.spec.ts:6:29
+
+    Error Context: ..\test-results\reports-reports.api-Report-20405-on-endpoint-respond-cleanly-api\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    ..\test-results\reports-reports.api-Report-20405-on-endpoint-respond-cleanly-api\trace.zip
+    Usage:
+
+        npx playwright show-trace ..\test-results\reports-reports.api-Report-20405-on-endpoint-respond-cleanly-api\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+]]>
+</error>
 </testcase>
 </testsuite>
-<testsuite name="sales\sales.api.spec.ts" timestamp="2026-12-01T09:36:59.562Z" hostname="api" tests="1" failures="0" skipped="0" time="3.966" errors="0">
-<testcase name="Sales Enquiry -&gt; Quotation -&gt; Approval -&gt; Sales Order (API) › executes full sales quotation lifecycle with revision and approval" classname="sales\sales.api.spec.ts" time="3.966">
+<testsuite name="sales\sales.api.spec.ts" timestamp="2026-12-12T06:18:11.026Z" hostname="api" tests="1" failures="0" skipped="0" time="0.16" errors="1">
+<testcase name="Sales Enquiry -&gt; Quotation -&gt; Approval -&gt; Sales Order (API) › executes full sales quotation lifecycle with revision and approval" classname="sales\sales.api.spec.ts" time="0.16">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|..\..\test-results\sales-sales.api-Sales-Enqu-7b882--with-revision-and-approval-api\error-context.md]]
+
+[[ATTACHMENT|..\..\test-results\sales-sales.api-Sales-Enqu-7b882--with-revision-and-approval-api\trace.zip]]
+]]>
+</system-out>
+<error message="apiRequestContext.post: connect ECONNREFUSED 127.0.0.1:8001" type="Error">
+<![CDATA[  [api] › sales\sales.api.spec.ts:6:3 › Sales Enquiry -> Quotation -> Approval -> Sales Order (API) › executes full sales quotation lifecycle with revision and approval 
+
+    Error: apiRequestContext.post: connect ECONNREFUSED 127.0.0.1:8001
+    Call log:
+      - → POST http://127.0.0.1:8001/api/v1/auth/login
+        - user-agent: Playwright/1.65.1 (x64; windows 10.0) node/24.13
+        - accept: */*
+        - accept-encoding: gzip,deflate,br
+        - content-type: application/json
+        - content-length: 70
+
+
+       at helpers\api-client.ts:21
+
+      19 |     deviceId = 'e2e-runner'
+      20 |   ): Promise<AuthSession> {
+    > 21 |     const res = await this.request.post(`${E2E_ENV.apiUrl}/api/v1/auth/login`, {
+         |                                    ^
+      22 |       data: { username, password, device_id: deviceId },
+      23 |     });
+      24 |     expect(res.status(), `Expected login to succeed for ${username}`).toBe(200);
+        at ApiHelper.login (D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\helpers\api-client.ts:21:36)
+        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\sales\sales.api.spec.ts:7:29
+
+    Error Context: ..\test-results\sales-sales.api-Sales-Enqu-7b882--with-revision-and-approval-api\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    ..\test-results\sales-sales.api-Sales-Enqu-7b882--with-revision-and-approval-api\trace.zip
+    Usage:
+
+        npx playwright show-trace ..\test-results\sales-sales.api-Sales-Enqu-7b882--with-revision-and-approval-api\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+]]>
+</error>
 </testcase>
 </testsuite>
-<testsuite name="survey\survey.api.spec.ts" timestamp="2026-12-01T09:36:59.562Z" hostname="api" tests="1" failures="1" skipped="0" time="4.011" errors="0">
-<testcase name="Site Survey Workflow (API) › creates survey, captures openings, attaches photo metadata, submits, and approves" classname="survey\survey.api.spec.ts" time="4.011">
+<testsuite name="survey\survey.api.spec.ts" timestamp="2026-12-12T06:18:11.026Z" hostname="api" tests="1" failures="0" skipped="0" time="0.149" errors="1">
+<testcase name="Site Survey Workflow (API) › creates survey, captures openings, attaches photo metadata, submits, and approves" classname="survey\survey.api.spec.ts" time="0.149">
 <system-out>
 <![CDATA[
 [[ATTACHMENT|..\..\test-results\survey-survey.api-Site-Sur-da6be-tadata-submits-and-approves-api\error-context.md]]
@@ -461,22 +847,30 @@
 [[ATTACHMENT|..\..\test-results\survey-survey.api-Site-Sur-da6be-tadata-submits-and-approves-api\trace.zip]]
 ]]>
 </system-out>
-<failure message="expect(received).toBe(expected) // Object.is equality" type="expect.toBe">
+<error message="apiRequestContext.post: connect ECONNREFUSED 127.0.0.1:8001" type="Error">
 <![CDATA[  [api] › survey\survey.api.spec.ts:6:3 › Site Survey Workflow (API) › creates survey, captures openings, attaches photo metadata, submits, and approves 
 
-    Error: expect(received).toBe(expected) // Object.is equality
+    Error: apiRequestContext.post: connect ECONNREFUSED 127.0.0.1:8001
+    Call log:
+      - → POST http://127.0.0.1:8001/api/v1/auth/login
+        - user-agent: Playwright/1.65.1 (x64; windows 10.0) node/24.13
+        - accept: */*
+        - accept-encoding: gzip,deflate,br
+        - content-type: application/json
+        - content-length: 70
 
-    Expected: 201
-    Received: 403
 
-      19 |       notes: 'E2E site survey',
-      20 |     });
-    > 21 |     expect(createSurveyRes.status()).toBe(201);
-         |                                      ^
-      22 |     const survey = await createSurveyRes.json();
-      23 |
-      24 |     const openingRes = await api.post(`/api/v1/surveys/${survey.id}/openings`, sales.accessToken, {
-        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\survey\survey.api.spec.ts:21:38
+       at helpers\api-client.ts:21
+
+      19 |     deviceId = 'e2e-runner'
+      20 |   ): Promise<AuthSession> {
+    > 21 |     const res = await this.request.post(`${E2E_ENV.apiUrl}/api/v1/auth/login`, {
+         |                                    ^
+      22 |       data: { username, password, device_id: deviceId },
+      23 |     });
+      24 |     expect(res.status(), `Expected login to succeed for ${username}`).toBe(200);
+        at ApiHelper.login (D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\helpers\api-client.ts:21:36)
+        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\survey\survey.api.spec.ts:7:29
 
     Error Context: ..\test-results\survey-survey.api-Site-Sur-da6be-tadata-submits-and-approves-api\error-context.md
 
@@ -488,7 +882,1163 @@
 
     ────────────────────────────────────────────────────────────────────────────────────────────────
 ]]>
+</error>
+</testcase>
+</testsuite>
+<testsuite name="authentication\auth.api.spec.ts" timestamp="2026-12-12T06:18:11.026Z" hostname="security" tests="7" failures="0" skipped="0" time="1.072" errors="7">
+<testcase name="Authentication &amp; Session Security (API) › successful login returns access and refresh tokens and /me profile" classname="authentication\auth.api.spec.ts" time="0.169">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|..\..\test-results\authentication-auth.api-Au-10bec-fresh-tokens-and-me-profile-security\error-context.md]]
+
+[[ATTACHMENT|..\..\test-results\authentication-auth.api-Au-10bec-fresh-tokens-and-me-profile-security\trace.zip]]
+]]>
+</system-out>
+<error message="apiRequestContext.post: connect ECONNREFUSED 127.0.0.1:8001" type="Error">
+<![CDATA[  [security] › authentication\auth.api.spec.ts:5:3 › Authentication & Session Security (API) › successful login returns access and refresh tokens and /me profile 
+
+    Error: apiRequestContext.post: connect ECONNREFUSED 127.0.0.1:8001
+    Call log:
+      - → POST http://127.0.0.1:8001/api/v1/auth/login
+        - user-agent: Playwright/1.65.1 (x64; windows 10.0) node/24.13
+        - accept: */*
+        - accept-encoding: gzip,deflate,br
+        - content-type: application/json
+        - content-length: 70
+
+
+       at helpers\api-client.ts:21
+
+      19 |     deviceId = 'e2e-runner'
+      20 |   ): Promise<AuthSession> {
+    > 21 |     const res = await this.request.post(`${E2E_ENV.apiUrl}/api/v1/auth/login`, {
+         |                                    ^
+      22 |       data: { username, password, device_id: deviceId },
+      23 |     });
+      24 |     expect(res.status(), `Expected login to succeed for ${username}`).toBe(200);
+        at ApiHelper.login (D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\helpers\api-client.ts:21:36)
+        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\authentication\auth.api.spec.ts:6:31
+
+    Error Context: ..\test-results\authentication-auth.api-Au-10bec-fresh-tokens-and-me-profile-security\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    ..\test-results\authentication-auth.api-Au-10bec-fresh-tokens-and-me-profile-security\trace.zip
+    Usage:
+
+        npx playwright show-trace ..\test-results\authentication-auth.api-Au-10bec-fresh-tokens-and-me-profile-security\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+]]>
+</error>
+</testcase>
+<testcase name="Authentication &amp; Session Security (API) › rejects invalid password and unknown user with 401" classname="authentication\auth.api.spec.ts" time="0.152">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|..\..\test-results\authentication-auth.api-Au-58263-d-and-unknown-user-with-401-security\error-context.md]]
+
+[[ATTACHMENT|..\..\test-results\authentication-auth.api-Au-58263-d-and-unknown-user-with-401-security\trace.zip]]
+]]>
+</system-out>
+<error message="apiRequestContext.post: connect ECONNREFUSED 127.0.0.1:8001" type="Error">
+<![CDATA[  [security] › authentication\auth.api.spec.ts:13:3 › Authentication & Session Security (API) › rejects invalid password and unknown user with 401 
+
+    Error: apiRequestContext.post: connect ECONNREFUSED 127.0.0.1:8001
+    Call log:
+      - → POST http://127.0.0.1:8001/api/v1/auth/login
+        - user-agent: Playwright/1.65.1 (x64; windows 10.0) node/24.13
+        - accept: */*
+        - accept-encoding: gzip,deflate,br
+        - content-type: application/json
+        - content-length: 51
+
+
+      12 |
+      13 |   test('rejects invalid password and unknown user with 401', async ({ request }) => {
+    > 14 |     const badPass = await request.post(`${E2E_ENV.apiUrl}/api/v1/auth/login`, {
+         |                                   ^
+      15 |       data: { username: E2E_ENV.users.owner, password: 'WrongPassword!999' },
+      16 |     });
+      17 |     expect(badPass.status()).toBe(401);
+        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\authentication\auth.api.spec.ts:14:35
+
+    Error Context: ..\test-results\authentication-auth.api-Au-58263-d-and-unknown-user-with-401-security\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    ..\test-results\authentication-auth.api-Au-58263-d-and-unknown-user-with-401-security\trace.zip
+    Usage:
+
+        npx playwright show-trace ..\test-results\authentication-auth.api-Au-58263-d-and-unknown-user-with-401-security\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+]]>
+</error>
+</testcase>
+<testcase name="Authentication &amp; Session Security (API) › rejects disabled user account login" classname="authentication\auth.api.spec.ts" time="0.172">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|..\..\test-results\authentication-auth.api-Au-92aec-disabled-user-account-login-security\error-context.md]]
+
+[[ATTACHMENT|..\..\test-results\authentication-auth.api-Au-92aec-disabled-user-account-login-security\trace.zip]]
+]]>
+</system-out>
+<error message="apiRequestContext.post: connect ECONNREFUSED 127.0.0.1:8001" type="Error">
+<![CDATA[  [security] › authentication\auth.api.spec.ts:25:3 › Authentication & Session Security (API) › rejects disabled user account login 
+
+    Error: apiRequestContext.post: connect ECONNREFUSED 127.0.0.1:8001
+    Call log:
+      - → POST http://127.0.0.1:8001/api/v1/auth/login
+        - user-agent: Playwright/1.65.1 (x64; windows 10.0) node/24.13
+        - accept: */*
+        - accept-encoding: gzip,deflate,br
+        - content-type: application/json
+        - content-length: 53
+
+
+      24 |
+      25 |   test('rejects disabled user account login', async ({ request }) => {
+    > 26 |     const res = await request.post(`${E2E_ENV.apiUrl}/api/v1/auth/login`, {
+         |                               ^
+      27 |       data: { username: E2E_ENV.users.disabled, password: E2E_ENV.defaultPassword },
+      28 |     });
+      29 |     expect([401, 403]).toContain(res.status());
+        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\authentication\auth.api.spec.ts:26:31
+
+    Error Context: ..\test-results\authentication-auth.api-Au-92aec-disabled-user-account-login-security\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    ..\test-results\authentication-auth.api-Au-92aec-disabled-user-account-login-security\trace.zip
+    Usage:
+
+        npx playwright show-trace ..\test-results\authentication-auth.api-Au-92aec-disabled-user-account-login-security\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+]]>
+</error>
+</testcase>
+<testcase name="Authentication &amp; Session Security (API) › rejects login for suspended tenant" classname="authentication\auth.api.spec.ts" time="0.164">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|..\..\test-results\authentication-auth.api-Au-17fac--login-for-suspended-tenant-security\error-context.md]]
+
+[[ATTACHMENT|..\..\test-results\authentication-auth.api-Au-17fac--login-for-suspended-tenant-security\trace.zip]]
+]]>
+</system-out>
+<error message="apiRequestContext.post: connect ECONNREFUSED 127.0.0.1:8001" type="Error">
+<![CDATA[  [security] › authentication\auth.api.spec.ts:32:3 › Authentication & Session Security (API) › rejects login for suspended tenant 
+
+    Error: apiRequestContext.post: connect ECONNREFUSED 127.0.0.1:8001
+    Call log:
+      - → POST http://127.0.0.1:8001/api/v1/auth/login
+        - user-agent: Playwright/1.65.1 (x64; windows 10.0) node/24.13
+        - accept: */*
+        - accept-encoding: gzip,deflate,br
+        - content-type: application/json
+        - content-length: 55
+
+
+      31 |
+      32 |   test('rejects login for suspended tenant', async ({ request }) => {
+    > 33 |     const res = await request.post(`${E2E_ENV.apiUrl}/api/v1/auth/login`, {
+         |                               ^
+      34 |       data: { username: E2E_ENV.users.suspendedAdmin, password: E2E_ENV.defaultPassword },
+      35 |     });
+      36 |     expect([401, 403]).toContain(res.status());
+        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\authentication\auth.api.spec.ts:33:31
+
+    Error Context: ..\test-results\authentication-auth.api-Au-17fac--login-for-suspended-tenant-security\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    ..\test-results\authentication-auth.api-Au-17fac--login-for-suspended-tenant-security\trace.zip
+    Usage:
+
+        npx playwright show-trace ..\test-results\authentication-auth.api-Au-17fac--login-for-suspended-tenant-security\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+]]>
+</error>
+</testcase>
+<testcase name="Authentication &amp; Session Security (API) › refresh token rotation invalidates previous refresh token and reuse revokes active session" classname="authentication\auth.api.spec.ts" time="0.119">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|..\..\test-results\authentication-auth.api-Au-25a49-euse-revokes-active-session-security\error-context.md]]
+
+[[ATTACHMENT|..\..\test-results\authentication-auth.api-Au-25a49-euse-revokes-active-session-security\trace.zip]]
+]]>
+</system-out>
+<error message="apiRequestContext.post: connect ECONNREFUSED 127.0.0.1:8001" type="Error">
+<![CDATA[  [security] › authentication\auth.api.spec.ts:39:3 › Authentication & Session Security (API) › refresh token rotation invalidates previous refresh token and reuse revokes active session 
+
+    Error: apiRequestContext.post: connect ECONNREFUSED 127.0.0.1:8001
+    Call log:
+      - → POST http://127.0.0.1:8001/api/v1/auth/login
+        - user-agent: Playwright/1.65.1 (x64; windows 10.0) node/24.13
+        - accept: */*
+        - accept-encoding: gzip,deflate,br
+        - content-type: application/json
+        - content-length: 67
+
+
+       at helpers\api-client.ts:21
+
+      19 |     deviceId = 'e2e-runner'
+      20 |   ): Promise<AuthSession> {
+    > 21 |     const res = await this.request.post(`${E2E_ENV.apiUrl}/api/v1/auth/login`, {
+         |                                    ^
+      22 |       data: { username, password, device_id: deviceId },
+      23 |     });
+      24 |     expect(res.status(), `Expected login to succeed for ${username}`).toBe(200);
+        at ApiHelper.login (D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\helpers\api-client.ts:21:36)
+        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\authentication\auth.api.spec.ts:43:31
+
+    Error Context: ..\test-results\authentication-auth.api-Au-25a49-euse-revokes-active-session-security\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    ..\test-results\authentication-auth.api-Au-25a49-euse-revokes-active-session-security\trace.zip
+    Usage:
+
+        npx playwright show-trace ..\test-results\authentication-auth.api-Au-25a49-euse-revokes-active-session-security\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+]]>
+</error>
+</testcase>
+<testcase name="Authentication &amp; Session Security (API) › logout revokes refresh token and unauthenticated API calls are rejected" classname="authentication\auth.api.spec.ts" time="0.141">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|..\..\test-results\authentication-auth.api-Au-837da-ated-API-calls-are-rejected-security\error-context.md]]
+
+[[ATTACHMENT|..\..\test-results\authentication-auth.api-Au-837da-ated-API-calls-are-rejected-security\trace.zip]]
+]]>
+</system-out>
+<error message="apiRequestContext.get: connect ECONNREFUSED 127.0.0.1:8001" type="Error">
+<![CDATA[  [security] › authentication\auth.api.spec.ts:66:3 › Authentication & Session Security (API) › logout revokes refresh token and unauthenticated API calls are rejected 
+
+    Error: apiRequestContext.get: connect ECONNREFUSED 127.0.0.1:8001
+    Call log:
+      - → GET http://127.0.0.1:8001/api/v1/auth/me
+        - user-agent: Playwright/1.65.1 (x64; windows 10.0) node/24.13
+        - accept: */*
+        - accept-encoding: gzip,deflate,br
+
+
+      65 |
+      66 |   test('logout revokes refresh token and unauthenticated API calls are rejected', async ({ request, api }) => {
+    > 67 |     const unauth = await request.get(`${E2E_ENV.apiUrl}/api/v1/auth/me`);
+         |                                  ^
+      68 |     expect([401, 403]).toContain(unauth.status());
+      69 |
+      70 |     const session = await api.login(E2E_ENV.users.estimator);
+        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\authentication\auth.api.spec.ts:67:34
+
+    Error Context: ..\test-results\authentication-auth.api-Au-837da-ated-API-calls-are-rejected-security\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    ..\test-results\authentication-auth.api-Au-837da-ated-API-calls-are-rejected-security\trace.zip
+    Usage:
+
+        npx playwright show-trace ..\test-results\authentication-auth.api-Au-837da-ated-API-calls-are-rejected-security\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+]]>
+</error>
+</testcase>
+<testcase name="Authentication &amp; Session Security (API) › rejects tampered/invalid JWT access token" classname="authentication\auth.api.spec.ts" time="0.155">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|..\..\test-results\authentication-auth.api-Au-46001-ed-invalid-JWT-access-token-security\error-context.md]]
+
+[[ATTACHMENT|..\..\test-results\authentication-auth.api-Au-46001-ed-invalid-JWT-access-token-security\trace.zip]]
+]]>
+</system-out>
+<error message="apiRequestContext.get: connect ECONNREFUSED 127.0.0.1:8001" type="Error">
+<![CDATA[  [security] › authentication\auth.api.spec.ts:82:3 › Authentication & Session Security (API) › rejects tampered/invalid JWT access token 
+
+    Error: apiRequestContext.get: connect ECONNREFUSED 127.0.0.1:8001
+    Call log:
+      - → GET http://127.0.0.1:8001/api/v1/auth/me
+        - user-agent: Playwright/1.65.1 (x64; windows 10.0) node/24.13
+        - accept: */*
+        - accept-encoding: gzip,deflate,br
+        - Authorization: Bearer invalid.jwt.token
+
+
+      81 |
+      82 |   test('rejects tampered/invalid JWT access token', async ({ request }) => {
+    > 83 |     const res = await request.get(`${E2E_ENV.apiUrl}/api/v1/auth/me`, {
+         |                               ^
+      84 |       headers: { Authorization: 'Bearer invalid.jwt.token' },
+      85 |     });
+      86 |     expect([401, 403]).toContain(res.status());
+        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\authentication\auth.api.spec.ts:83:31
+
+    Error Context: ..\test-results\authentication-auth.api-Au-46001-ed-invalid-JWT-access-token-security\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    ..\test-results\authentication-auth.api-Au-46001-ed-invalid-JWT-access-token-security\trace.zip
+    Usage:
+
+        npx playwright show-trace ..\test-results\authentication-auth.api-Au-46001-ed-invalid-JWT-access-token-security\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+]]>
+</error>
+</testcase>
+</testsuite>
+<testsuite name="rbac\rbac.api.spec.ts" timestamp="2026-12-12T06:18:11.026Z" hostname="security" tests="1" failures="0" skipped="0" time="0.157" errors="1">
+<testcase name="RBAC Permission Matrix &amp; Privilege Escalation (API) › enforces endpoint-level RBAC across company personas" classname="rbac\rbac.api.spec.ts" time="0.157">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|..\..\test-results\rbac-rbac.api-RBAC-Permiss-b01db-BAC-across-company-personas-security\error-context.md]]
+
+[[ATTACHMENT|..\..\test-results\rbac-rbac.api-RBAC-Permiss-b01db-BAC-across-company-personas-security\trace.zip]]
+]]>
+</system-out>
+<error message="apiRequestContext.post: connect ECONNREFUSED 127.0.0.1:8001" type="Error">
+<![CDATA[  [security] › rbac\rbac.api.spec.ts:13:3 › RBAC Permission Matrix & Privilege Escalation (API) › enforces endpoint-level RBAC across company personas 
+
+    Error: apiRequestContext.post: connect ECONNREFUSED 127.0.0.1:8001
+    Call log:
+      - → POST http://127.0.0.1:8001/api/v1/auth/login
+        - user-agent: Playwright/1.65.1 (x64; windows 10.0) node/24.13
+        - accept: */*
+        - accept-encoding: gzip,deflate,br
+        - content-type: application/json
+        - content-length: 72
+
+
+       at helpers\api-client.ts:21
+
+      19 |     deviceId = 'e2e-runner'
+      20 |   ): Promise<AuthSession> {
+    > 21 |     const res = await this.request.post(`${E2E_ENV.apiUrl}/api/v1/auth/login`, {
+         |                                    ^
+      22 |       data: { username, password, device_id: deviceId },
+      23 |     });
+      24 |     expect(res.status(), `Expected login to succeed for ${username}`).toBe(200);
+        at ApiHelper.login (D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\helpers\api-client.ts:21:36)
+        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\rbac\rbac.api.spec.ts:42:28
+
+    Error Context: ..\test-results\rbac-rbac.api-RBAC-Permiss-b01db-BAC-across-company-personas-security\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    ..\test-results\rbac-rbac.api-RBAC-Permiss-b01db-BAC-across-company-personas-security\trace.zip
+    Usage:
+
+        npx playwright show-trace ..\test-results\rbac-rbac.api-RBAC-Permiss-b01db-BAC-across-company-personas-security\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+]]>
+</error>
+</testcase>
+</testsuite>
+<testsuite name="security\security-extended.api.spec.ts" timestamp="2026-12-12T06:18:11.026Z" hostname="security" tests="9" failures="0" skipped="0" time="1.438" errors="9">
+<testcase name="Extended Security &amp; Authorization (API) › validates password security requirements on registration/change" classname="security\security-extended.api.spec.ts" time="0.173">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|..\..\test-results\security-security-extended-d6b2b-ents-on-registration-change-security\error-context.md]]
+
+[[ATTACHMENT|..\..\test-results\security-security-extended-d6b2b-ents-on-registration-change-security\trace.zip]]
+]]>
+</system-out>
+<error message="apiRequestContext.post: connect ECONNREFUSED 127.0.0.1:8001" type="Error">
+<![CDATA[  [security] › security\security-extended.api.spec.ts:5:3 › Extended Security & Authorization (API) › validates password security requirements on registration/change 
+
+    Error: apiRequestContext.post: connect ECONNREFUSED 127.0.0.1:8001
+    Call log:
+      - → POST http://127.0.0.1:8001/api/v1/auth/login
+        - user-agent: Playwright/1.65.1 (x64; windows 10.0) node/24.13
+        - accept: */*
+        - accept-encoding: gzip,deflate,br
+        - content-type: application/json
+        - content-length: 45
+
+
+       6 |     const res = await request.post(`${E2E_ENV.apiUrl}/api/v1/auth/change-password`, {
+       7 |       data: { currentPassword: 'password123', newPassword: 'weak' },
+    >  8 |       headers: { Authorization: `Bearer ${(await request.post(`${E2E_ENV.apiUrl}/api/v1/auth/login`, { data: { username: E2E_ENV.users.owner, password: E2E_ENV.defaultPassword } })).json().then(r => r.access_token)}` }
+         |                                                          ^
+       9 |     });
+      10 |     // Expect 400 for weak password or 401 if auth fails
+      11 |     expect([400, 401, 422]).toContain(res.status());
+        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\security\security-extended.api.spec.ts:8:58
+
+    Error Context: ..\test-results\security-security-extended-d6b2b-ents-on-registration-change-security\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    ..\test-results\security-security-extended-d6b2b-ents-on-registration-change-security\trace.zip
+    Usage:
+
+        npx playwright show-trace ..\test-results\security-security-extended-d6b2b-ents-on-registration-change-security\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+]]>
+</error>
+</testcase>
+<testcase name="Extended Security &amp; Authorization (API) › enforces session expiration and reauthentication" classname="security\security-extended.api.spec.ts" time="0.156">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|..\..\test-results\security-security-extended-ec479-ration-and-reauthentication-security\error-context.md]]
+
+[[ATTACHMENT|..\..\test-results\security-security-extended-ec479-ration-and-reauthentication-security\trace.zip]]
+]]>
+</system-out>
+<error message="apiRequestContext.post: connect ECONNREFUSED 127.0.0.1:8001" type="Error">
+<![CDATA[  [security] › security\security-extended.api.spec.ts:14:3 › Extended Security & Authorization (API) › enforces session expiration and reauthentication 
+
+    Error: apiRequestContext.post: connect ECONNREFUSED 127.0.0.1:8001
+    Call log:
+      - → POST http://127.0.0.1:8001/api/v1/auth/login
+        - user-agent: Playwright/1.65.1 (x64; windows 10.0) node/24.13
+        - accept: */*
+        - accept-encoding: gzip,deflate,br
+        - content-type: application/json
+        - content-length: 71
+
+
+       at helpers\api-client.ts:21
+
+      19 |     deviceId = 'e2e-runner'
+      20 |   ): Promise<AuthSession> {
+    > 21 |     const res = await this.request.post(`${E2E_ENV.apiUrl}/api/v1/auth/login`, {
+         |                                    ^
+      22 |       data: { username, password, device_id: deviceId },
+      23 |     });
+      24 |     expect(res.status(), `Expected login to succeed for ${username}`).toBe(200);
+        at ApiHelper.login (D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\helpers\api-client.ts:21:36)
+        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\security\security-extended.api.spec.ts:15:31
+
+    Error Context: ..\test-results\security-security-extended-ec479-ration-and-reauthentication-security\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    ..\test-results\security-security-extended-ec479-ration-and-reauthentication-security\trace.zip
+    Usage:
+
+        npx playwright show-trace ..\test-results\security-security-extended-ec479-ration-and-reauthentication-security\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+]]>
+</error>
+</testcase>
+<testcase name="Extended Security &amp; Authorization (API) › rejects access to deleted/invalid tenant" classname="security\security-extended.api.spec.ts" time="0.142">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|..\..\test-results\security-security-extended-88800-s-to-deleted-invalid-tenant-security\error-context.md]]
+
+[[ATTACHMENT|..\..\test-results\security-security-extended-88800-s-to-deleted-invalid-tenant-security\trace.zip]]
+]]>
+</system-out>
+<error message="apiRequestContext.post: connect ECONNREFUSED 127.0.0.1:8001" type="Error">
+<![CDATA[  [security] › security\security-extended.api.spec.ts:21:3 › Extended Security & Authorization (API) › rejects access to deleted/invalid tenant 
+
+    Error: apiRequestContext.post: connect ECONNREFUSED 127.0.0.1:8001
+    Call log:
+      - → POST http://127.0.0.1:8001/api/v1/auth/login
+        - user-agent: Playwright/1.65.1 (x64; windows 10.0) node/24.13
+        - accept: */*
+        - accept-encoding: gzip,deflate,br
+        - content-type: application/json
+        - content-length: 75
+
+
+       at helpers\api-client.ts:21
+
+      19 |     deviceId = 'e2e-runner'
+      20 |   ): Promise<AuthSession> {
+    > 21 |     const res = await this.request.post(`${E2E_ENV.apiUrl}/api/v1/auth/login`, {
+         |                                    ^
+      22 |       data: { username, password, device_id: deviceId },
+      23 |     });
+      24 |     expect(res.status(), `Expected login to succeed for ${username}`).toBe(200);
+        at ApiHelper.login (D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\helpers\api-client.ts:21:36)
+        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\security\security-extended.api.spec.ts:22:34
+
+    Error Context: ..\test-results\security-security-extended-88800-s-to-deleted-invalid-tenant-security\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    ..\test-results\security-security-extended-88800-s-to-deleted-invalid-tenant-security\trace.zip
+    Usage:
+
+        npx playwright show-trace ..\test-results\security-security-extended-88800-s-to-deleted-invalid-tenant-security\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+]]>
+</error>
+</testcase>
+<testcase name="Extended Security &amp; Authorization (API) › validates OpenAPI spec is accessible and well-formed" classname="security\security-extended.api.spec.ts" time="0.188">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|..\..\test-results\security-security-extended-8ebae--accessible-and-well-formed-security\error-context.md]]
+
+[[ATTACHMENT|..\..\test-results\security-security-extended-8ebae--accessible-and-well-formed-security\trace.zip]]
+]]>
+</system-out>
+<error message="apiRequestContext.get: connect ECONNREFUSED 127.0.0.1:8001" type="Error">
+<![CDATA[  [security] › security\security-extended.api.spec.ts:28:3 › Extended Security & Authorization (API) › validates OpenAPI spec is accessible and well-formed 
+
+    Error: apiRequestContext.get: connect ECONNREFUSED 127.0.0.1:8001
+    Call log:
+      - → GET http://127.0.0.1:8001/openapi.json
+        - user-agent: Playwright/1.65.1 (x64; windows 10.0) node/24.13
+        - accept: */*
+        - accept-encoding: gzip,deflate,br
+
+
+      27 |
+      28 |   test('validates OpenAPI spec is accessible and well-formed', async ({ request }) => {
+    > 29 |     const res = await request.get(`${E2E_ENV.apiUrl}/openapi.json`);
+         |                               ^
+      30 |     expect(res.status()).toBe(200);
+      31 |     const spec = await res.json();
+      32 |     expect(spec.openapi).toBe('3.0.1');
+        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\security\security-extended.api.spec.ts:29:31
+
+    Error Context: ..\test-results\security-security-extended-8ebae--accessible-and-well-formed-security\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    ..\test-results\security-security-extended-8ebae--accessible-and-well-formed-security\trace.zip
+    Usage:
+
+        npx playwright show-trace ..\test-results\security-security-extended-8ebae--accessible-and-well-formed-security\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+]]>
+</error>
+</testcase>
+<testcase name="Extended Security &amp; Authorization (API) › verifies audit logging for critical actions" classname="security\security-extended.api.spec.ts" time="0.162">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|..\..\test-results\security-security-extended-5aaca-ogging-for-critical-actions-security\error-context.md]]
+
+[[ATTACHMENT|..\..\test-results\security-security-extended-5aaca-ogging-for-critical-actions-security\trace.zip]]
+]]>
+</system-out>
+<error message="apiRequestContext.post: connect ECONNREFUSED 127.0.0.1:8001" type="Error">
+<![CDATA[  [security] › security\security-extended.api.spec.ts:36:3 › Extended Security & Authorization (API) › verifies audit logging for critical actions 
+
+    Error: apiRequestContext.post: connect ECONNREFUSED 127.0.0.1:8001
+    Call log:
+      - → POST http://127.0.0.1:8001/api/v1/auth/login
+        - user-agent: Playwright/1.65.1 (x64; windows 10.0) node/24.13
+        - accept: */*
+        - accept-encoding: gzip,deflate,br
+        - content-type: application/json
+        - content-length: 75
+
+
+       at helpers\api-client.ts:21
+
+      19 |     deviceId = 'e2e-runner'
+      20 |   ): Promise<AuthSession> {
+    > 21 |     const res = await this.request.post(`${E2E_ENV.apiUrl}/api/v1/auth/login`, {
+         |                                    ^
+      22 |       data: { username, password, device_id: deviceId },
+      23 |     });
+      24 |     expect(res.status(), `Expected login to succeed for ${username}`).toBe(200);
+        at ApiHelper.login (D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\helpers\api-client.ts:21:36)
+        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\security\security-extended.api.spec.ts:37:34
+
+    Error Context: ..\test-results\security-security-extended-5aaca-ogging-for-critical-actions-security\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    ..\test-results\security-security-extended-5aaca-ogging-for-critical-actions-security\trace.zip
+    Usage:
+
+        npx playwright show-trace ..\test-results\security-security-extended-5aaca-ogging-for-critical-actions-security\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+]]>
+</error>
+</testcase>
+<testcase name="Extended Security &amp; Authorization (API) › prevents horizontal privilege escalation via tenant header manipulation" classname="security\security-extended.api.spec.ts" time="0.155">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|..\..\test-results\security-security-extended-32fce--tenant-header-manipulation-security\error-context.md]]
+
+[[ATTACHMENT|..\..\test-results\security-security-extended-32fce--tenant-header-manipulation-security\trace.zip]]
+]]>
+</system-out>
+<error message="apiRequestContext.post: connect ECONNREFUSED 127.0.0.1:8001" type="Error">
+<![CDATA[  [security] › security\security-extended.api.spec.ts:47:3 › Extended Security & Authorization (API) › prevents horizontal privilege escalation via tenant header manipulation 
+
+    Error: apiRequestContext.post: connect ECONNREFUSED 127.0.0.1:8001
+    Call log:
+      - → POST http://127.0.0.1:8001/api/v1/auth/login
+        - user-agent: Playwright/1.65.1 (x64; windows 10.0) node/24.13
+        - accept: */*
+        - accept-encoding: gzip,deflate,br
+        - content-type: application/json
+        - content-length: 76
+
+
+       at helpers\api-client.ts:21
+
+      19 |     deviceId = 'e2e-runner'
+      20 |   ): Promise<AuthSession> {
+    > 21 |     const res = await this.request.post(`${E2E_ENV.apiUrl}/api/v1/auth/login`, {
+         |                                    ^
+      22 |       data: { username, password, device_id: deviceId },
+      23 |     });
+      24 |     expect(res.status(), `Expected login to succeed for ${username}`).toBe(200);
+        at ApiHelper.login (D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\helpers\api-client.ts:21:36)
+        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\security\security-extended.api.spec.ts:48:29
+
+    Error Context: ..\test-results\security-security-extended-32fce--tenant-header-manipulation-security\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    ..\test-results\security-security-extended-32fce--tenant-header-manipulation-security\trace.zip
+    Usage:
+
+        npx playwright show-trace ..\test-results\security-security-extended-32fce--tenant-header-manipulation-security\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+]]>
+</error>
+</testcase>
+<testcase name="Extended Security &amp; Authorization (API) › prevents vertical privilege escalation - operator cannot access admin endpoints" classname="security\security-extended.api.spec.ts" time="0.18">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|..\..\test-results\security-security-extended-710bc-nnot-access-admin-endpoints-security\error-context.md]]
+
+[[ATTACHMENT|..\..\test-results\security-security-extended-710bc-nnot-access-admin-endpoints-security\trace.zip]]
+]]>
+</system-out>
+<error message="apiRequestContext.post: connect ECONNREFUSED 127.0.0.1:8001" type="Error">
+<![CDATA[  [security] › security\security-extended.api.spec.ts:71:3 › Extended Security & Authorization (API) › prevents vertical privilege escalation - operator cannot access admin endpoints 
+
+    Error: apiRequestContext.post: connect ECONNREFUSED 127.0.0.1:8001
+    Call log:
+      - → POST http://127.0.0.1:8001/api/v1/auth/login
+        - user-agent: Playwright/1.65.1 (x64; windows 10.0) node/24.13
+        - accept: */*
+        - accept-encoding: gzip,deflate,br
+        - content-type: application/json
+        - content-length: 71
+
+
+       at helpers\api-client.ts:21
+
+      19 |     deviceId = 'e2e-runner'
+      20 |   ): Promise<AuthSession> {
+    > 21 |     const res = await this.request.post(`${E2E_ENV.apiUrl}/api/v1/auth/login`, {
+         |                                    ^
+      22 |       data: { username, password, device_id: deviceId },
+      23 |     });
+      24 |     expect(res.status(), `Expected login to succeed for ${username}`).toBe(200);
+        at ApiHelper.login (D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\helpers\api-client.ts:21:36)
+        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\security\security-extended.api.spec.ts:72:32
+
+    Error Context: ..\test-results\security-security-extended-710bc-nnot-access-admin-endpoints-security\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    ..\test-results\security-security-extended-710bc-nnot-access-admin-endpoints-security\trace.zip
+    Usage:
+
+        npx playwright show-trace ..\test-results\security-security-extended-710bc-nnot-access-admin-endpoints-security\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+]]>
+</error>
+</testcase>
+<testcase name="Extended Security &amp; Authorization (API) › validates refresh token rotation prevents replay attacks" classname="security\security-extended.api.spec.ts" time="0.149">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|..\..\test-results\security-security-extended-eb896-ion-prevents-replay-attacks-security\error-context.md]]
+
+[[ATTACHMENT|..\..\test-results\security-security-extended-eb896-ion-prevents-replay-attacks-security\trace.zip]]
+]]>
+</system-out>
+<error message="apiRequestContext.post: connect ECONNREFUSED 127.0.0.1:8001" type="Error">
+<![CDATA[  [security] › security\security-extended.api.spec.ts:86:3 › Extended Security & Authorization (API) › validates refresh token rotation prevents replay attacks 
+
+    Error: apiRequestContext.post: connect ECONNREFUSED 127.0.0.1:8001
+    Call log:
+      - → POST http://127.0.0.1:8001/api/v1/auth/login
+        - user-agent: Playwright/1.65.1 (x64; windows 10.0) node/24.13
+        - accept: */*
+        - accept-encoding: gzip,deflate,br
+        - content-type: application/json
+        - content-length: 77
+
+
+       at helpers\api-client.ts:21
+
+      19 |     deviceId = 'e2e-runner'
+      20 |   ): Promise<AuthSession> {
+    > 21 |     const res = await this.request.post(`${E2E_ENV.apiUrl}/api/v1/auth/login`, {
+         |                                    ^
+      22 |       data: { username, password, device_id: deviceId },
+      23 |     });
+      24 |     expect(res.status(), `Expected login to succeed for ${username}`).toBe(200);
+        at ApiHelper.login (D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\helpers\api-client.ts:21:36)
+        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\security\security-extended.api.spec.ts:87:31
+
+    Error Context: ..\test-results\security-security-extended-eb896-ion-prevents-replay-attacks-security\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    ..\test-results\security-security-extended-eb896-ion-prevents-replay-attacks-security\trace.zip
+    Usage:
+
+        npx playwright show-trace ..\test-results\security-security-extended-eb896-ion-prevents-replay-attacks-security\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+]]>
+</error>
+</testcase>
+<testcase name="Extended Security &amp; Authorization (API) › verifies CORS and security headers on API responses" classname="security\security-extended.api.spec.ts" time="0.133">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|..\..\test-results\security-security-extended-ca54c-ty-headers-on-API-responses-security\error-context.md]]
+
+[[ATTACHMENT|..\..\test-results\security-security-extended-ca54c-ty-headers-on-API-responses-security\trace.zip]]
+]]>
+</system-out>
+<error message="apiRequestContext.get: connect ECONNREFUSED 127.0.0.1:8001" type="Error">
+<![CDATA[  [security] › security\security-extended.api.spec.ts:109:3 › Extended Security & Authorization (API) › verifies CORS and security headers on API responses 
+
+    Error: apiRequestContext.get: connect ECONNREFUSED 127.0.0.1:8001
+    Call log:
+      - → GET http://127.0.0.1:8001/api/v1/auth/me
+        - user-agent: Playwright/1.65.1 (x64; windows 10.0) node/24.13
+        - accept: */*
+        - accept-encoding: gzip,deflate,br
+
+
+      108 |
+      109 |   test('verifies CORS and security headers on API responses', async ({ request }) => {
+    > 110 |     const res = await request.get(`${E2E_ENV.apiUrl}/api/v1/auth/me`);
+          |                               ^
+      111 |     // Check for security headers (these may vary based on Spring Security config)
+      112 |     const headers = res.headers();
+      113 |     // At minimum, should not expose server details
+        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\security\security-extended.api.spec.ts:110:31
+
+    Error Context: ..\test-results\security-security-extended-ca54c-ty-headers-on-API-responses-security\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    ..\test-results\security-security-extended-ca54c-ty-headers-on-API-responses-security\trace.zip
+    Usage:
+
+        npx playwright show-trace ..\test-results\security-security-extended-ca54c-ty-headers-on-API-responses-security\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+]]>
+</error>
+</testcase>
+</testsuite>
+<testsuite name="security\security.api.spec.ts" timestamp="2026-12-12T06:18:11.026Z" hostname="security" tests="1" failures="0" skipped="0" time="0.182" errors="1">
+<testcase name="Feature Enablement &amp; Security Revocation (API) › disabling a feature for a company immediately denies API access for active sessions" classname="security\security.api.spec.ts" time="0.182">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|..\..\test-results\security-security.api-Feat-fbc2b--access-for-active-sessions-security\error-context.md]]
+
+[[ATTACHMENT|..\..\test-results\security-security.api-Feat-fbc2b--access-for-active-sessions-security\trace.zip]]
+]]>
+</system-out>
+<error message="apiRequestContext.post: connect ECONNREFUSED 127.0.0.1:8001" type="Error">
+<![CDATA[  [security] › security\security.api.spec.ts:5:3 › Feature Enablement & Security Revocation (API) › disabling a feature for a company immediately denies API access for active sessions 
+
+    Error: apiRequestContext.post: connect ECONNREFUSED 127.0.0.1:8001
+    Call log:
+      - → POST http://127.0.0.1:8001/api/v1/auth/login
+        - user-agent: Playwright/1.65.1 (x64; windows 10.0) node/24.13
+        - accept: */*
+        - accept-encoding: gzip,deflate,br
+        - content-type: application/json
+        - content-length: 75
+
+
+       at helpers\api-client.ts:21
+
+      19 |     deviceId = 'e2e-runner'
+      20 |   ): Promise<AuthSession> {
+    > 21 |     const res = await this.request.post(`${E2E_ENV.apiUrl}/api/v1/auth/login`, {
+         |                                    ^
+      22 |       data: { username, password, device_id: deviceId },
+      23 |     });
+      24 |     expect(res.status(), `Expected login to succeed for ${username}`).toBe(200);
+        at ApiHelper.login (D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\helpers\api-client.ts:21:36)
+        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\security\security.api.spec.ts:6:34
+
+    Error Context: ..\test-results\security-security.api-Feat-fbc2b--access-for-active-sessions-security\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    ..\test-results\security-security.api-Feat-fbc2b--access-for-active-sessions-security\trace.zip
+    Usage:
+
+        npx playwright show-trace ..\test-results\security-security.api-Feat-fbc2b--access-for-active-sessions-security\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+]]>
+</error>
+</testcase>
+</testsuite>
+<testsuite name="tenancy\tenancy.api.spec.ts" timestamp="2026-12-12T06:18:11.026Z" hostname="security" tests="1" failures="0" skipped="0" time="0.154" errors="1">
+<testcase name="Multi-Tenant Isolation (Company A vs B vs C) › prevents cross-tenant read, write, and header/query tenant-id spoofing" classname="tenancy\tenancy.api.spec.ts" time="0.154">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|..\..\test-results\tenancy-tenancy.api-Multi--3331d-er-query-tenant-id-spoofing-security\error-context.md]]
+
+[[ATTACHMENT|..\..\test-results\tenancy-tenancy.api-Multi--3331d-er-query-tenant-id-spoofing-security\trace.zip]]
+]]>
+</system-out>
+<error message="apiRequestContext.post: connect ECONNREFUSED 127.0.0.1:8001" type="Error">
+<![CDATA[  [security] › tenancy\tenancy.api.spec.ts:6:3 › Multi-Tenant Isolation (Company A vs B vs C) › prevents cross-tenant read, write, and header/query tenant-id spoofing 
+
+    Error: apiRequestContext.post: connect ECONNREFUSED 127.0.0.1:8001
+    Call log:
+      - → POST http://127.0.0.1:8001/api/v1/auth/login
+        - user-agent: Playwright/1.65.1 (x64; windows 10.0) node/24.13
+        - accept: */*
+        - accept-encoding: gzip,deflate,br
+        - content-type: application/json
+        - content-length: 76
+
+
+       at helpers\api-client.ts:21
+
+      19 |     deviceId = 'e2e-runner'
+      20 |   ): Promise<AuthSession> {
+    > 21 |     const res = await this.request.post(`${E2E_ENV.apiUrl}/api/v1/auth/login`, {
+         |                                    ^
+      22 |       data: { username, password, device_id: deviceId },
+      23 |     });
+      24 |     expect(res.status(), `Expected login to succeed for ${username}`).toBe(200);
+        at ApiHelper.login (D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\helpers\api-client.ts:21:36)
+        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\tenancy\tenancy.api.spec.ts:7:29
+
+    Error Context: ..\test-results\tenancy-tenancy.api-Multi--3331d-er-query-tenant-id-spoofing-security\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    ..\test-results\tenancy-tenancy.api-Multi--3331d-er-query-tenant-id-spoofing-security\trace.zip
+    Usage:
+
+        npx playwright show-trace ..\test-results\tenancy-tenancy.api-Multi--3331d-er-query-tenant-id-spoofing-security\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+]]>
+</error>
+</testcase>
+</testsuite>
+<testsuite name="authentication\auth.web.spec.ts" timestamp="2026-12-12T06:18:11.026Z" hostname="web" tests="3" failures="1" skipped="0" time="53.496" errors="2">
+<testcase name="Authentication &amp; Session UI (Web) › logs in via login form, stores token, and redirects to dashboard" classname="authentication\auth.web.spec.ts" time="21.261">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|..\..\test-results\authentication-auth.web-Au-b2461--and-redirects-to-dashboard-web\test-failed-1.png]]
+
+[[ATTACHMENT|..\..\test-results\authentication-auth.web-Au-b2461--and-redirects-to-dashboard-web\video.webm]]
+
+[[ATTACHMENT|..\..\test-results\authentication-auth.web-Au-b2461--and-redirects-to-dashboard-web\error-context.md]]
+
+[[ATTACHMENT|..\..\test-results\authentication-auth.web-Au-b2461--and-redirects-to-dashboard-web\trace.zip]]
+]]>
+</system-out>
+<error message="page.waitForURL: Timeout 15000ms exceeded." type="TimeoutError">
+<![CDATA[  [web] › authentication\auth.web.spec.ts:5:3 › Authentication & Session UI (Web) › logs in via login form, stores token, and redirects to dashboard 
+
+    TimeoutError: page.waitForURL: Timeout 15000ms exceeded.
+    =========================== logs ===========================
+    waiting for navigation until "load"
+    ============================================================
+
+       at fixtures\auth.fixture.ts:25
+
+      23 |       await page.locator('input[name="password"]').fill(password);
+      24 |       await page.locator('button[type="submit"]').click();
+    > 25 |       await page.waitForURL((url) => !url.pathname.endsWith('/login'), { timeout: 15_000 });
+         |                  ^
+      26 |       await expect(page).not.toHaveURL(/\/login$/);
+      27 |     });
+      28 |   },
+        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\fixtures\auth.fixture.ts:25:18
+        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\authentication\auth.web.spec.ts:6:5
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ..\test-results\authentication-auth.web-Au-b2461--and-redirects-to-dashboard-web\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: video (video/webm) ──────────────────────────────────────────────────────────────
+    ..\test-results\authentication-auth.web-Au-b2461--and-redirects-to-dashboard-web\video.webm
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ..\test-results\authentication-auth.web-Au-b2461--and-redirects-to-dashboard-web\error-context.md
+
+    attachment #4: trace (application/zip) ─────────────────────────────────────────────────────────
+    ..\test-results\authentication-auth.web-Au-b2461--and-redirects-to-dashboard-web\trace.zip
+    Usage:
+
+        npx playwright show-trace ..\test-results\authentication-auth.web-Au-b2461--and-redirects-to-dashboard-web\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+]]>
+</error>
+</testcase>
+<testcase name="Authentication &amp; Session UI (Web) › rejects invalid password in login form without silent fallback login" classname="authentication\auth.web.spec.ts" time="10.652">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|..\..\test-results\authentication-auth.web-Au-07086-thout-silent-fallback-login-web\test-failed-1.png]]
+
+[[ATTACHMENT|..\..\test-results\authentication-auth.web-Au-07086-thout-silent-fallback-login-web\video.webm]]
+
+[[ATTACHMENT|..\..\test-results\authentication-auth.web-Au-07086-thout-silent-fallback-login-web\error-context.md]]
+
+[[ATTACHMENT|..\..\test-results\authentication-auth.web-Au-07086-thout-silent-fallback-login-web\trace.zip]]
+]]>
+</system-out>
+<failure message="expect(locator).toBeVisible() failed" type="expect.toBeVisible">
+<![CDATA[  [web] › authentication\auth.web.spec.ts:12:3 › Authentication & Session UI (Web) › rejects invalid password in login form without silent fallback login 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: locator('text=/invalid|failed|incorrect/i')
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" locator('text=/invalid|failed|incorrect/i') with timeout 5000ms
+      - waiting for locator('text=/invalid|failed|incorrect/i')
+
+
+      17 |
+      18 |     await expect(page).toHaveURL(/\/login$/);
+    > 19 |     await expect(page.locator('text=/invalid|failed|incorrect/i')).toBeVisible({ timeout: 5000 });
+         |                                                                    ^
+      20 |   });
+      21 |
+      22 |   test('platform superadmin redirects to /platform-admin after login', async ({ page, uiLogin }) => {
+        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\authentication\auth.web.spec.ts:19:68
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ..\test-results\authentication-auth.web-Au-07086-thout-silent-fallback-login-web\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: video (video/webm) ──────────────────────────────────────────────────────────────
+    ..\test-results\authentication-auth.web-Au-07086-thout-silent-fallback-login-web\video.webm
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ..\test-results\authentication-auth.web-Au-07086-thout-silent-fallback-login-web\error-context.md
+
+    attachment #4: trace (application/zip) ─────────────────────────────────────────────────────────
+    ..\test-results\authentication-auth.web-Au-07086-thout-silent-fallback-login-web\trace.zip
+    Usage:
+
+        npx playwright show-trace ..\test-results\authentication-auth.web-Au-07086-thout-silent-fallback-login-web\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+]]>
 </failure>
+</testcase>
+<testcase name="Authentication &amp; Session UI (Web) › platform superadmin redirects to /platform-admin after login" classname="authentication\auth.web.spec.ts" time="21.583">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|..\..\test-results\authentication-auth.web-Au-dfa43--platform-admin-after-login-web\test-failed-1.png]]
+
+[[ATTACHMENT|..\..\test-results\authentication-auth.web-Au-dfa43--platform-admin-after-login-web\video.webm]]
+
+[[ATTACHMENT|..\..\test-results\authentication-auth.web-Au-dfa43--platform-admin-after-login-web\error-context.md]]
+
+[[ATTACHMENT|..\..\test-results\authentication-auth.web-Au-dfa43--platform-admin-after-login-web\trace.zip]]
+]]>
+</system-out>
+<error message="page.waitForURL: Timeout 15000ms exceeded." type="TimeoutError">
+<![CDATA[  [web] › authentication\auth.web.spec.ts:22:3 › Authentication & Session UI (Web) › platform superadmin redirects to /platform-admin after login 
+
+    TimeoutError: page.waitForURL: Timeout 15000ms exceeded.
+    =========================== logs ===========================
+    waiting for navigation until "load"
+    ============================================================
+
+       at fixtures\auth.fixture.ts:25
+
+      23 |       await page.locator('input[name="password"]').fill(password);
+      24 |       await page.locator('button[type="submit"]').click();
+    > 25 |       await page.waitForURL((url) => !url.pathname.endsWith('/login'), { timeout: 15_000 });
+         |                  ^
+      26 |       await expect(page).not.toHaveURL(/\/login$/);
+      27 |     });
+      28 |   },
+        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\fixtures\auth.fixture.ts:25:18
+        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\authentication\auth.web.spec.ts:23:5
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ..\test-results\authentication-auth.web-Au-dfa43--platform-admin-after-login-web\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: video (video/webm) ──────────────────────────────────────────────────────────────
+    ..\test-results\authentication-auth.web-Au-dfa43--platform-admin-after-login-web\video.webm
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ..\test-results\authentication-auth.web-Au-dfa43--platform-admin-after-login-web\error-context.md
+
+    attachment #4: trace (application/zip) ─────────────────────────────────────────────────────────
+    ..\test-results\authentication-auth.web-Au-dfa43--platform-admin-after-login-web\trace.zip
+    Usage:
+
+        npx playwright show-trace ..\test-results\authentication-auth.web-Au-dfa43--platform-admin-after-login-web\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+]]>
+</error>
+</testcase>
+</testsuite>
+<testsuite name="glass3d\glass3d-studio.web.spec.ts" timestamp="2026-12-12T06:18:11.026Z" hostname="web" tests="1" failures="0" skipped="0" time="26.776" errors="1">
+<testcase name="Glass 3D Studio - End-to-End Browser Workflow (Web) › navigates Design Studio, renders 3D canvas, saves design, hands off to Configurator, and approves" classname="glass3d\glass3d-studio.web.spec.ts" time="26.776">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|..\..\test-results\glass3d-glass3d-studio.web-1cdce-o-Configurator-and-approves-web\test-failed-1.png]]
+
+[[ATTACHMENT|..\..\test-results\glass3d-glass3d-studio.web-1cdce-o-Configurator-and-approves-web\video.webm]]
+
+[[ATTACHMENT|..\..\test-results\glass3d-glass3d-studio.web-1cdce-o-Configurator-and-approves-web\error-context.md]]
+
+[[ATTACHMENT|..\..\test-results\glass3d-glass3d-studio.web-1cdce-o-Configurator-and-approves-web\trace.zip]]
+]]>
+</system-out>
+<error message="page.waitForURL: Timeout 15000ms exceeded." type="TimeoutError">
+<![CDATA[  [web] › glass3d\glass3d-studio.web.spec.ts:5:3 › Glass 3D Studio - End-to-End Browser Workflow (Web) › navigates Design Studio, renders 3D canvas, saves design, hands off to Configurator, and approves 
+
+    TimeoutError: page.waitForURL: Timeout 15000ms exceeded.
+    =========================== logs ===========================
+    waiting for navigation until "load"
+    ============================================================
+
+       at fixtures\auth.fixture.ts:25
+
+      23 |       await page.locator('input[name="password"]').fill(password);
+      24 |       await page.locator('button[type="submit"]').click();
+    > 25 |       await page.waitForURL((url) => !url.pathname.endsWith('/login'), { timeout: 15_000 });
+         |                  ^
+      26 |       await expect(page).not.toHaveURL(/\/login$/);
+      27 |     });
+      28 |   },
+        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\fixtures\auth.fixture.ts:25:18
+        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\glass3d\glass3d-studio.web.spec.ts:9:5
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ..\test-results\glass3d-glass3d-studio.web-1cdce-o-Configurator-and-approves-web\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: video (video/webm) ──────────────────────────────────────────────────────────────
+    ..\test-results\glass3d-glass3d-studio.web-1cdce-o-Configurator-and-approves-web\video.webm
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ..\test-results\glass3d-glass3d-studio.web-1cdce-o-Configurator-and-approves-web\error-context.md
+
+    attachment #4: trace (application/zip) ─────────────────────────────────────────────────────────
+    ..\test-results\glass3d-glass3d-studio.web-1cdce-o-Configurator-and-approves-web\trace.zip
+    Usage:
+
+        npx playwright show-trace ..\test-results\glass3d-glass3d-studio.web-1cdce-o-Configurator-and-approves-web\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+]]>
+</error>
+</testcase>
+</testsuite>
+<testsuite name="rbac\rbac.web.spec.ts" timestamp="2026-12-12T06:18:11.026Z" hostname="web" tests="2" failures="0" skipped="0" time="42.761" errors="2">
+<testcase name="RBAC UI Route &amp; Navigation Enforcement (Web) › hides platform admin and denies unauthorized direct routes for cutting operator" classname="rbac\rbac.web.spec.ts" time="21.242">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|..\..\test-results\rbac-rbac.web-RBAC-UI-Rout-1e3c5-routes-for-cutting-operator-web\test-failed-1.png]]
+
+[[ATTACHMENT|..\..\test-results\rbac-rbac.web-RBAC-UI-Rout-1e3c5-routes-for-cutting-operator-web\video.webm]]
+
+[[ATTACHMENT|..\..\test-results\rbac-rbac.web-RBAC-UI-Rout-1e3c5-routes-for-cutting-operator-web\error-context.md]]
+
+[[ATTACHMENT|..\..\test-results\rbac-rbac.web-RBAC-UI-Rout-1e3c5-routes-for-cutting-operator-web\trace.zip]]
+]]>
+</system-out>
+<error message="page.waitForURL: Timeout 15000ms exceeded." type="TimeoutError">
+<![CDATA[  [web] › rbac\rbac.web.spec.ts:5:3 › RBAC UI Route & Navigation Enforcement (Web) › hides platform admin and denies unauthorized direct routes for cutting operator 
+
+    TimeoutError: page.waitForURL: Timeout 15000ms exceeded.
+    =========================== logs ===========================
+    waiting for navigation until "load"
+    ============================================================
+
+       at fixtures\auth.fixture.ts:25
+
+      23 |       await page.locator('input[name="password"]').fill(password);
+      24 |       await page.locator('button[type="submit"]').click();
+    > 25 |       await page.waitForURL((url) => !url.pathname.endsWith('/login'), { timeout: 15_000 });
+         |                  ^
+      26 |       await expect(page).not.toHaveURL(/\/login$/);
+      27 |     });
+      28 |   },
+        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\fixtures\auth.fixture.ts:25:18
+        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\rbac\rbac.web.spec.ts:6:5
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ..\test-results\rbac-rbac.web-RBAC-UI-Rout-1e3c5-routes-for-cutting-operator-web\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: video (video/webm) ──────────────────────────────────────────────────────────────
+    ..\test-results\rbac-rbac.web-RBAC-UI-Rout-1e3c5-routes-for-cutting-operator-web\video.webm
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ..\test-results\rbac-rbac.web-RBAC-UI-Rout-1e3c5-routes-for-cutting-operator-web\error-context.md
+
+    attachment #4: trace (application/zip) ─────────────────────────────────────────────────────────
+    ..\test-results\rbac-rbac.web-RBAC-UI-Rout-1e3c5-routes-for-cutting-operator-web\trace.zip
+    Usage:
+
+        npx playwright show-trace ..\test-results\rbac-rbac.web-RBAC-UI-Rout-1e3c5-routes-for-cutting-operator-web\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+]]>
+</error>
+</testcase>
+<testcase name="RBAC UI Route &amp; Navigation Enforcement (Web) › allows company owner to access /crm, /sales, and /finance" classname="rbac\rbac.web.spec.ts" time="21.519">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|..\..\test-results\rbac-rbac.web-RBAC-UI-Rout-3576b-ccess-crm-sales-and-finance-web\test-failed-1.png]]
+
+[[ATTACHMENT|..\..\test-results\rbac-rbac.web-RBAC-UI-Rout-3576b-ccess-crm-sales-and-finance-web\video.webm]]
+
+[[ATTACHMENT|..\..\test-results\rbac-rbac.web-RBAC-UI-Rout-3576b-ccess-crm-sales-and-finance-web\error-context.md]]
+
+[[ATTACHMENT|..\..\test-results\rbac-rbac.web-RBAC-UI-Rout-3576b-ccess-crm-sales-and-finance-web\trace.zip]]
+]]>
+</system-out>
+<error message="page.waitForURL: Timeout 15000ms exceeded." type="TimeoutError">
+<![CDATA[  [web] › rbac\rbac.web.spec.ts:17:3 › RBAC UI Route & Navigation Enforcement (Web) › allows company owner to access /crm, /sales, and /finance 
+
+    TimeoutError: page.waitForURL: Timeout 15000ms exceeded.
+    =========================== logs ===========================
+    waiting for navigation until "load"
+    ============================================================
+
+       at fixtures\auth.fixture.ts:25
+
+      23 |       await page.locator('input[name="password"]').fill(password);
+      24 |       await page.locator('button[type="submit"]').click();
+    > 25 |       await page.waitForURL((url) => !url.pathname.endsWith('/login'), { timeout: 15_000 });
+         |                  ^
+      26 |       await expect(page).not.toHaveURL(/\/login$/);
+      27 |     });
+      28 |   },
+        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\fixtures\auth.fixture.ts:25:18
+        at D:\AZR\Products\POC\Yasrah\Yasrah_PP\e2e\rbac\rbac.web.spec.ts:18:5
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ..\test-results\rbac-rbac.web-RBAC-UI-Rout-3576b-ccess-crm-sales-and-finance-web\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: video (video/webm) ──────────────────────────────────────────────────────────────
+    ..\test-results\rbac-rbac.web-RBAC-UI-Rout-3576b-ccess-crm-sales-and-finance-web\video.webm
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ..\test-results\rbac-rbac.web-RBAC-UI-Rout-3576b-ccess-crm-sales-and-finance-web\error-context.md
+
+    attachment #4: trace (application/zip) ─────────────────────────────────────────────────────────
+    ..\test-results\rbac-rbac.web-RBAC-UI-Rout-3576b-ccess-crm-sales-and-finance-web\trace.zip
+    Usage:
+
+        npx playwright show-trace ..\test-results\rbac-rbac.web-RBAC-UI-Rout-3576b-ccess-crm-sales-and-finance-web\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+]]>
+</error>
 </testcase>
 </testsuite>
 </testsuites>

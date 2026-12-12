@@ -37,7 +37,7 @@ export function SupplierQuotationsPage() {
       filtered = filtered.filter(
         (q) =>
           q.quotation_number?.toLowerCase().includes(term) ||
-          q.items?.some((i: any) => i.material_code?.toLowerCase().includes(term))
+          q.items?.some((i: { material_code?: string }) => i.material_code?.toLowerCase().includes(term))
       );
     }
     if (statusFilter !== 'ALL') {
@@ -76,7 +76,7 @@ export function SupplierQuotationsPage() {
   const handleCreate = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const formData = new FormData(e.currentTarget);
-    const items: any[] = [];
+    const items: Array<Record<string, unknown>> = [];
     let lineNumber = 1;
     while (formData.get(`material_code_${lineNumber}`)) {
       items.push({

@@ -1,11 +1,11 @@
 import '@testing-library/jest-dom'
-import { vi, beforeAll, expect } from 'vitest'
+import { vi, beforeAll } from 'vitest'
 // Import vitest-axe matcher registration
 import 'vitest-axe/extend-expect'
 
 // Mock React Router
 vi.mock('react-router-dom', async (importOriginal) => {
-  const actual = await importOriginal<any>()
+  const actual = await importOriginal<Record<string, unknown>>()
   return {
     ...actual,
     useNavigate: () => vi.fn(),
@@ -17,7 +17,7 @@ vi.mock('react-router-dom', async (importOriginal) => {
 
 // Mock TanStack Query
 vi.mock('@tanstack/react-query', async (importOriginal) => {
-  const actual = await importOriginal<any>()
+  const actual = await importOriginal<Record<string, unknown>>()
   return {
     ...actual,
     useQuery: vi.fn(),
@@ -32,7 +32,7 @@ vi.mock('@tanstack/react-query', async (importOriginal) => {
 
 // Mock FeatureProvider - returns all features as enabled
 vi.mock('@/platform/features/FeatureContext', async (importOriginal) => {
-  const actual = await importOriginal<any>()
+  const actual = await importOriginal<Record<string, unknown>>()
   return {
     ...actual,
     useFeatures: () => ({
@@ -54,7 +54,7 @@ vi.mock('@/platform/features/FeatureContext', async (importOriginal) => {
 
 // Mock PermissionProvider - returns all permissions granted
 vi.mock('@/platform/authorization/PermissionContext', async (importOriginal) => {
-  const actual = await importOriginal<any>()
+  const actual = await importOriginal<Record<string, unknown>>()
   return {
     ...actual,
     usePermissions: () => ({

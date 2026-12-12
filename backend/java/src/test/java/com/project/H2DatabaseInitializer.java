@@ -11,10 +11,13 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Profile;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import javax.sql.DataSource;
 import java.math.BigDecimal;
+import java.sql.Connection;
 import java.util.List;
 import java.util.UUID;
 
@@ -22,29 +25,36 @@ import java.util.UUID;
  * Seeds plan catalogue and platform features for H2 tests.
  */
 @Component
-@Profile("test")
+@Profile({"test", "e2e"})
 public class H2DatabaseInitializer implements ApplicationRunner {
 
     private final SubscriptionPlanRepository planRepository;
     private final PlatformFeatureRepository platformFeatureRepository;
     private final ObjectMapper objectMapper;
     private final SubscriptionPlanFeatureRepository planFeatureRepository;
+    private final DataSource dataSource;
+    private final JdbcTemplate jdbcTemplate;
 
     public H2DatabaseInitializer(
             SubscriptionPlanRepository planRepository,
             PlatformFeatureRepository platformFeatureRepository,
             ObjectMapper objectMapper,
-            SubscriptionPlanFeatureRepository planFeatureRepository
+            SubscriptionPlanFeatureRepository planFeatureRepository,
+            DataSource dataSource,
+            JdbcTemplate jdbcTemplate
     ) {
         this.planRepository = planRepository;
         this.platformFeatureRepository = platformFeatureRepository;
         this.objectMapper = objectMapper;
         this.planFeatureRepository = planFeatureRepository;
+        this.dataSource = dataSource;
+        this.jdbcTemplate = jdbcTemplate;
     }
 
     @Override
     @Transactional
     public void run(ApplicationArguments args) throws Exception {
+        registerH2PostgresCompatibilityFunctions();
         if (platformFeatureRepository.count() == 0) {
             for (FeatureRegistryCatalog.FeatureDefinition def : FeatureRegistryCatalog.defaultDefinitions()) {
                 PlatformFeatureEntity entity = new PlatformFeatureEntity();
@@ -78,6 +88,47 @@ public class H2DatabaseInitializer implements ApplicationRunner {
                 seedPlanFeatures(starter, professional, business, enterprise);
             }
         }
+    }
+
+    private void registerH2PostgresCompatibilityFunctions() {
+        try (Connection conn = dataSource.getConnection()) {
+            String product = conn.getMetaData().getDatabaseProductName();
+            if (product == null || !product.toLowerCase().contains("h2")) {
+                return;
+            }
+        } catch (Exception ignored) {
+            return;
+        }
+        try {
+            jdbcTemplate.execute(
+                    "CREATE ALIAS IF NOT EXISTS resolve_login_user_tenant_id FOR \"com.project.H2DatabaseInitializer.resolveLoginUserTenantId\""
+            );
+            jdbcTemplate.execute(
+                    "CREATE ALIAS IF NOT EXISTS set_config FOR \"setConfig\""
+            );
+        } catch (Exception ignored) {
+            // Aliases may already exist from a previous test run; idempotent
+        }
+    }
+
+    public static UUID resolveLoginUserTenantId(Connection conn, String username) throws java.sql.SQLException {
+        if (username == null) return null;
+        try (java.sql.PreparedStatement ps = conn.prepareStatement(
+                "SELECT tenant_id FROM users WHERE LOWER(username) = LOWER(?) LIMIT 1")) {
+            ps.setString(1, username);
+            try (java.sql.ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    Object val = rs.getObject(1);
+                    if (val == null) return null;
+                    return val instanceof UUID u ? u : UUID.fromString(val.toString());
+                }
+            }
+        }
+        return null;
+    }
+
+    public static String setConfig(String name, String value, boolean isLocal) {
+        return value;
     }
 
     private SubscriptionPlanEntity seedPlan(String code, String name, double price) {

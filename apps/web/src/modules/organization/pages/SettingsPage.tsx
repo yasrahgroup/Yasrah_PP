@@ -59,7 +59,7 @@ export function SettingsPage() {
 
   const [showModal, setShowModal] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState<{ id: string; name: string } | null>(null);
-  const [editingItem, setEditingItem] = useState<any>(null);
+  const [editingItem, setEditingItem] = useState<{ id: string; username: string; full_name: string; email?: string; role: string; created_at: string } | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
 
   const modalRef = useFocusTrap(showModal, () => setShowModal(false));
@@ -143,7 +143,7 @@ export function SettingsPage() {
     setShowModal(true);
   };
 
-  const handleEdit = (item: any) => {
+  const handleEdit = (item: { id: string; username: string; full_name: string; email?: string; role: string; created_at: string }) => {
     setEditingItem(item);
     setShowModal(true);
   };
@@ -322,7 +322,7 @@ export function SettingsPage() {
               {
                 key: 'username',
                 header: 'Username',
-                render: (row: any) => (
+                render: (row: { id: string; username: string; full_name: string; email?: string; role: string; created_at: string }) => (
                   <div className="flex items-center gap-2">
                     <UserCog className="w-4 h-4 text-[var(--color-text-muted)]" />
                     <span className="font-mono font-medium">{row.username}</span>
@@ -335,7 +335,7 @@ export function SettingsPage() {
               {
                 key: 'role',
                 header: 'Role',
-                render: (row: any) => (
+                render: (row: { id: string; username: string; full_name: string; email?: string; role: string; created_at: string }) => (
                   <span className="px-2 py-1 rounded-full text-xs font-medium bg-[var(--color-brand-primary-light)] text-[var(--color-brand-primary-text)]">
                     {row.role}
                   </span>
@@ -345,13 +345,13 @@ export function SettingsPage() {
               {
                 key: 'created_at',
                 header: 'Created',
-                render: (row: any) => new Date(row.created_at).toLocaleDateString(),
+                render: (row: { id: string; username: string; full_name: string; email?: string; role: string; created_at: string }) => new Date(row.created_at).toLocaleDateString(),
                 sortable: true,
               },
               {
                 key: 'actions',
                 header: '',
-                render: (row: any) => (
+                render: (row: { id: string; username: string; full_name: string; email?: string; role: string; created_at: string }) => (
                   <div className="flex gap-2 justify-end">
                     <Button size="sm" variant="ghost" onClick={() => handleEdit(row)}>
                       <Edit className="w-4 h-4" />

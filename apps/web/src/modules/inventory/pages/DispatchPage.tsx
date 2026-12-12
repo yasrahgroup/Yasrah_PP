@@ -125,7 +125,7 @@ export function DispatchPage() {
               <tr><td colSpan={5} className="px-4 py-6 text-center text-slate-400">Loading dispatch notes...</td></tr>
             ) : notes.length === 0 ? (
               <tr><td colSpan={5} className="px-4 py-6 text-center text-slate-400">No dispatch notes created yet.</td></tr>
-            ) : notes.map((n: any) => (
+            ) : notes.map((n: { id: string; dispatchNo?: string; vehicleNo?: string; driverName?: string; totalQty?: number; totalAreaM2?: number; status: string }) => (
               <tr key={n.id}>
                 <td className="px-4 py-3 font-medium">{n.dispatchNo}</td>
                 <td className="px-4 py-3">{n.vehicleNo || '-'} {n.driverName ? `(${n.driverName})` : ''}</td>
