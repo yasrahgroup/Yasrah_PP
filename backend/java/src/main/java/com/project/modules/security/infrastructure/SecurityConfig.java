@@ -89,6 +89,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                 .requestMatchers("/health", "/health/**", "/", "/docs", "/docs/**", "/swagger-ui/**", "/openapi.json", "/openapi.json/**", "/actuator/health").permitAll()
                 .requestMatchers("/api/v1/auth/login", "/api/v1/auth/refresh", "/api/v1/auth/logout", "/api/v1/auth/health").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/v1/subscriptions/webhooks/**").permitAll()
                 .anyRequest().authenticated()
             )
             .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
@@ -108,7 +109,7 @@ public class SecurityConfig {
             config.setAllowedOrigins(origins);
         }
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        config.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-Idempotency-Key", "X-Device-Id", "X-Tenant-Id", "X-Correlation-Id"));
+        config.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-Idempotency-Key", "X-Device-Id", "X-Tenant-Id", "X-Correlation-Id", "Stripe-Signature", "X-Razorpay-Signature", "X-Webhook-Signature"));
         config.setExposedHeaders(List.of("X-Feature-Config-Version", "X-Tenant-Id", "X-Correlation-Id", "X-Permissions-Degraded"));
         config.setAllowCredentials(true);
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();

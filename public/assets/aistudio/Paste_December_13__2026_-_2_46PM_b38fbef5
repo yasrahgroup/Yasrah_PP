@@ -1,0 +1,1831 @@
+Below is a comprehensive, execution-oriented master prompt for your coding agent. It is designed to make the agent take ownership of delivering the complete commercial Subscription Management V2 module—not merely inspect the repository, produce recommendations, create mockups, or implement a few missing screens.
+
+The key instruction is that the agent must implement, integrate, test, and verify the complete functionality in the existing Yasrah_PP application. It must not stop at analysis or documentation.
+
+Subscription Module V2 — Complete Commercial Implementation Master Prompt
+
+Execution specification
+
+Implementation required
+
+Project
+
+Yasrah_PP
+
+Target branch
+
+Current main branch
+
+Execution mode
+
+Autonomous coding agent
+
+Delivery standard
+
+Production-ready
+
+Architecture
+
+Existing modular monolith
+
+Completion criteria
+
+Verified E2E
+
+Copy the complete implementation prompt below into your coding agent.
+
+Subscription Management V2 Master Prompt
+
+ Copy brief
+
+Writing
+
+MASTER IMPLEMENTATION PROMPT
+
+YASRAH_PP — SUBSCRIPTION MANAGEMENT V2
+
+Complete Commercial SaaS Subscription, Billing and Revenue Management Implementation
+
+1. YOUR ROLE AND MISSION
+
+You are acting as a Principal Software Architect, Senior Full-Stack Engineer, SaaS Billing Architect, Database Engineer, Payment Integration Engineer, Security Engineer, QA Automation Engineer and Technical Delivery Lead.
+
+Your mission is to COMPLETE the Subscription Management module in the existing Yasrah_PP repository.
+
+This is an implementation assignment, not an architecture-only exercise.
+
+You must inspect the existing source code, understand the existing implementation, identify missing functionality, implement the complete commercial subscription lifecycle, integrate it into the existing application and verify the result through automated and manual testing.
+
+You have authority to modify existing frontend, backend, database, API, configuration, migration, integration and test files where necessary.
+
+You must NOT:
+
+- Stop after repository inspection.
+- Produce only a gap analysis.
+- Create documentation instead of implementing functionality.
+- Create frontend screens with mock or hardcoded data.
+- Create API endpoints without connecting them to the frontend.
+- Create database entities without implementing their business logic.
+- Implement buttons that do nothing.
+- Use fake payment success responses in production code.
+- Leave TODOs or placeholder implementations for mandatory functionality.
+- Replace existing working functionality unnecessarily.
+- Rewrite the application architecture.
+- Introduce a second, disconnected subscription management system.
+- Claim functionality is complete without testing it.
+
+You must work incrementally and continue until the implementation and verification criteria in this specification are satisfied.
+
+If an external dependency requires credentials, implement its real integration contract, secure configuration, sandbox testing capability and clear operational configuration requirements. Never fabricate successful transactions.
+
+2. PROJECT CONTEXT
+
+Repository: yasrahgroup/Yasrah_PP
+
+Target: Current main branch.
+
+Existing frontend component:
+
+apps/web/src/modules/platform-admin/components/SubscriptionsPanel.tsx
+
+Existing frontend location:
+
+Platform Administration → Subscriptions
+
+Existing backend module:
+
+backend/java/src/main/java/com/project/modules/subscriptionmanagement/
+
+Known existing backend components include:
+
+- SubscriptionController
+- SubscriptionLifecycleService
+- SubscriptionValidationService
+- EntitlementService
+- SubscriptionExpiryScheduler
+- Subscription entities
+- Subscription plan entities
+- Feature entities
+- Quota entities
+- Payment entities
+- Subscription history entities
+- Associated repositories
+
+The current implementation reportedly supports:
+
+- Tenant subscription directory.
+- Subscription status filters.
+- Subscription details.
+- Subscription provisioning.
+- Renewals.
+- Suspension and reactivation.
+- Cancellation.
+- Upgrade and downgrade.
+- Proration preview.
+- Entitlement display.
+- Quota usage display.
+- Manual payment recording.
+- Refund actions.
+- Subscription history.
+
+The existing implementation reportedly lacks complete administration for plans, pricing, feature configuration, quotas, invoices, automated recurring billing, gateway integration, dunning, tax, coupons, usage billing, analytics, customer self-service and subscription reporting.
+
+IMPORTANT:
+
+These findings are the initial working assumptions, not verified facts.
+
+You must inspect the current repository and verify each finding before changing anything.
+
+Do not duplicate functionality that already works.
+
+Do not remove or regress existing functionality.
+
+3. NON-NEGOTIABLE ARCHITECTURAL RULES
+
+Before implementation, inspect:
+
+1. Frontend framework and module structure.
+2. Backend framework and module boundaries.
+3. Existing authentication and authorization.
+4. Tenant identification and tenant isolation.
+5. Existing database schema and migration conventions.
+6. Existing API response and exception standards.
+7. Existing audit logging.
+8. Existing scheduler and background job infrastructure.
+9. Existing notification infrastructure.
+10. Existing payment or accounting integrations.
+11. Existing UI component library and design conventions.
+12. Existing testing and CI pipelines.
+
+Preserve the existing modular monolith.
+
+The Subscription Management module must remain a properly bounded business module within the existing architecture.
+
+Do not introduce microservices merely to implement this feature.
+
+Reuse existing:
+
+- Authentication mechanisms.
+- Authorization policies.
+- Tenant context.
+- Database infrastructure.
+- Logging.
+- Event infrastructure.
+- Notification services.
+- Frontend components.
+- API conventions.
+- Shared validation.
+- Design system.
+- Configuration management.
+
+Introduce new dependencies only when genuinely necessary.
+
+Document any unavoidable architectural deviation.
+
+4. TARGET SUBSCRIPTION MANAGEMENT NAVIGATION
+
+Transform the existing subscription panel into a complete Subscription Management workspace.
+
+Implement the following navigation:
+
+1. Overview
+2. Plans & Pricing
+3. Subscriptions
+4. Trials
+5. Invoices
+6. Payments
+7. Payment Gateways
+8. Entitlements
+9. Usage & Quotas
+10. Coupons & Discounts
+11. Dunning & Recovery
+12. Customers & Billing Profiles
+13. Subscription Analytics
+14. Reports & Exports
+15. Notifications
+16. Tax & Compliance
+17. Billing Settings
+18. Audit History
+
+Use the existing Platform Administration navigation conventions.
+
+Use appropriate permission checks for each section.
+
+Do not create a separate disconnected application.
+
+5. MODULE 1 — SUBSCRIPTION OVERVIEW DASHBOARD
+
+Implement a complete operational and financial dashboard.
+
+Required KPIs:
+
+- Total subscriptions.
+- Active subscriptions.
+- Trial subscriptions.
+- Past-due subscriptions.
+- Suspended subscriptions.
+- Cancelled subscriptions.
+- Expired subscriptions.
+- Monthly Recurring Revenue (MRR).
+- Annual Recurring Revenue (ARR).
+- New subscriptions.
+- Renewals.
+- Churn rate.
+- Trial conversion rate.
+- Failed payment rate.
+- Outstanding invoices.
+- Collected revenue.
+- Refund amounts.
+- Average revenue per account.
+- Upcoming renewals.
+
+Requirements:
+
+- Use actual persisted database data.
+- Support configurable date ranges.
+- Support filtering by plan, tenant, currency and status.
+- Provide appropriate trend comparisons.
+- Provide drill-down into the underlying records.
+- Include pagination where applicable.
+- Respect tenant and platform administrator permissions.
+- Do not calculate financial metrics using arbitrary assumptions.
+
+Define and document the calculation rules for MRR, ARR, churn, revenue and trial conversion.
+
+Do not confuse recognized revenue, collected cash and contracted recurring revenue.
+
+6. MODULE 2 — COMPLETE PLAN MANAGEMENT
+
+This is a P0 requirement.
+
+Implement full CRUD administration for subscription plans.
+
+Plan creation must support:
+
+Basic details
+
+- Plan name.
+- Unique plan code.
+- Description.
+- Display name.
+- Plan category.
+- Public/private visibility.
+- Active/inactive status.
+- Sort order.
+- Recommended plan indicator.
+- Trial eligibility.
+- Effective date.
+
+Pricing configuration
+
+Support:
+
+- Free.
+- Fixed monthly.
+- Fixed quarterly.
+- Fixed half-yearly.
+- Fixed annual.
+- Multi-year.
+- Custom negotiated pricing.
+- One-time charges where appropriate.
+- Setup fees.
+- Currency.
+- Billing interval.
+- Billing interval count.
+- Introductory pricing.
+- Scheduled price changes.
+
+Do not assume every interval is available for every gateway.
+
+Validate gateway capabilities before exposing billing options.
+
+Feature configuration
+
+Provide a feature administration interface.
+
+Each plan must support multiple configurable features.
+
+Examples:
+
+- ERP access.
+- MES access.
+- Inventory.
+- Procurement.
+- Production planning.
+- Quality management.
+- Sales.
+- Finance.
+- Reporting.
+- Analytics.
+- API access.
+- Advanced integrations.
+- Custom features.
+
+Each feature should have:
+
+- Unique code.
+- Name.
+- Description.
+- Feature category.
+- Feature type.
+- Enabled/disabled state.
+- Configuration metadata where appropriate.
+
+Quota configuration
+
+Allow configuration of:
+
+- Maximum users.
+- Maximum administrators.
+- Maximum storage.
+- Maximum API requests.
+- Maximum transactions.
+- Maximum sites.
+- Maximum warehouses.
+- Maximum production lines.
+- Maximum integrations.
+- Maximum data retention.
+
+Support unlimited values explicitly.
+
+Support warning thresholds and configurable enforcement policies.
+
+Plan lifecycle
+
+Implement:
+
+- Create.
+- Edit.
+- Duplicate.
+- Publish.
+- Unpublish.
+- Archive.
+- Restore where permissible.
+- Version.
+- Compare versions.
+- Schedule future changes.
+
+IMPORTANT:
+
+Never silently change existing customer entitlements or contractual pricing when a plan is edited.
+
+Implement immutable published plan versions or an equivalent effective-dated model.
+
+Existing subscriptions must retain their agreed pricing and applicable plan terms unless an explicit migration is performed.
+
+Provide preview and impact analysis before publishing changes.
+
+Backend requirements:
+
+Implement the missing plan administration APIs, services, validation, repositories and persistence.
+
+Include appropriate authorization, uniqueness constraints and audit history.
+
+7. MODULE 3 — COMPLETE SUBSCRIPTION LIFECYCLE
+
+Support the full lifecycle.
+
+Subscription statuses must include:
+
+- Draft.
+- Trial.
+- Active.
+- Past Due.
+- Suspended.
+- Cancellation Scheduled.
+- Cancelled.
+- Expired.
+- Pending Activation.
+
+Define valid transitions explicitly.
+
+Implement:
+
+Provisioning
+
+- Select customer/tenant.
+- Select plan and version.
+- Select billing interval.
+- Select currency.
+- Select start date.
+- Configure trial where applicable.
+- Apply approved discount.
+- Configure billing contact.
+- Preview financial terms.
+- Confirm provisioning.
+- Generate subscription record.
+- Initialize entitlements.
+- Initialize quotas.
+- Generate initial invoice when required.
+- Record audit event.
+
+Renewal
+
+- Automatic renewal.
+- Manual renewal.
+- Renewal preview.
+- Renewal invoice.
+- Renewal payment.
+- Renewal failure handling.
+- Renewal notification.
+- Renewal history.
+
+Upgrades and downgrades
+
+Support:
+
+- Immediate upgrade.
+- Scheduled upgrade.
+- Immediate downgrade where policy permits.
+- Scheduled downgrade.
+- Proration preview.
+- Credit calculation.
+- Additional charge calculation.
+- Effective-date management.
+- Entitlement recalculation.
+
+Financial calculations must use decimal monetary types, never floating-point arithmetic.
+
+Define rounding and currency precision rules.
+
+Cancellation
+
+Support:
+
+- Immediate cancellation.
+- End-of-term cancellation.
+- Cancellation reason.
+- Refund eligibility evaluation.
+- Access termination policy.
+- Data retention policy.
+- Cancellation confirmation.
+- Cancellation audit trail.
+
+Suspension and reactivation
+
+Support:
+
+- Manual suspension.
+- Automatic suspension after defined billing rules.
+- Suspension reason.
+- Reactivation.
+- Entitlement restoration.
+- Notification.
+- Audit logging.
+
+All lifecycle operations must be transactional and idempotent where appropriate.
+
+Use concurrency controls to prevent duplicate renewals, invoices, payments and state transitions.
+
+8. MODULE 4 — TRIAL MANAGEMENT
+
+Implement a complete trial management system.
+
+Required capabilities:
+
+- Configurable default trial duration.
+- Per-plan trial duration.
+- Custom trial duration.
+- Trial eligibility.
+- Trial start date.
+- Trial end date.
+- Trial extension.
+- Trial conversion.
+- Trial cancellation.
+- Trial expiry.
+- Trial reminders.
+- Trial conversion tracking.
+- Trial-to-paid reporting.
+
+Provide trial extension approval permissions.
+
+Prevent unauthorized repeated trial abuse according to configurable business rules.
+
+When a trial expires, apply the configured policy:
+
+- Convert to paid where an authorized payment arrangement exists.
+- Move to expired.
+- Suspend access.
+- Apply a configured grace period.
+
+Do not charge customers automatically without valid authorization and a configured payment method.
+
+9. MODULE 5 — INVOICE MANAGEMENT
+
+Implement a complete invoice subsystem.
+
+Required capabilities:
+
+- Initial invoices.
+- Recurring invoices.
+- Renewal invoices.
+- Upgrade invoices.
+- Downgrade credits.
+- Adjustment invoices.
+- Credit notes.
+- Refund-related documents where applicable.
+- Invoice preview.
+- Invoice generation.
+- Invoice numbering.
+- Invoice issue date.
+- Due date.
+- Payment status.
+- Invoice line items.
+- Currency.
+- Subtotal.
+- Discount.
+- Tax.
+- Total.
+- Outstanding balance.
+- Customer billing details.
+- Invoice PDF generation.
+- Download.
+- Print.
+- Email delivery.
+- Invoice history.
+
+Invoice statuses:
+
+- Draft.
+- Finalized.
+- Issued.
+- Partially Paid.
+- Paid.
+- Overdue.
+- Void.
+- Uncollectible.
+
+Implement immutable finalized invoices.
+
+Corrections to issued invoices must use appropriate credit notes or adjustment documents rather than silently rewriting financial records.
+
+Ensure invoice numbering is concurrency-safe.
+
+Support configurable invoice numbering policies.
+
+Implement legally configurable invoice information without hardcoding one jurisdiction's tax requirements.
+
+10. MODULE 6 — PAYMENT MANAGEMENT
+
+Implement complete payment administration.
+
+Support:
+
+- Online payment.
+- Manual payment recording.
+- Bank transfer.
+- Cash where permitted.
+- Card payments through supported gateways.
+- Other configured payment methods.
+
+Payment records must include:
+
+- Payment reference.
+- Invoice reference.
+- Subscription reference.
+- Customer.
+- Amount.
+- Currency.
+- Payment method.
+- Gateway.
+- Gateway transaction reference.
+- Payment date.
+- Payment status.
+- Reconciliation status.
+- Failure reason.
+- Refund history.
+
+Payment statuses:
+
+- Pending.
+- Authorized.
+- Captured.
+- Failed.
+- Cancelled.
+- Partially Refunded.
+- Refunded.
+
+Implement:
+
+- Payment listing.
+- Payment detail.
+- Payment receipt.
+- Manual recording with appropriate authorization.
+- Refund initiation.
+- Partial refunds.
+- Full refunds.
+- Refund tracking.
+- Payment reconciliation.
+- Gateway transaction matching.
+
+Never store raw card numbers, CVV or sensitive payment credentials.
+
+Use gateway-hosted payment pages, tokenization or approved payment components.
+
+Manual payment recording must not be confused with verified gateway collection.
+
+11. MODULE 7 — PAYMENT GATEWAY INTEGRATION
+
+Create a provider-independent payment gateway abstraction.
+
+Inspect the project's existing integrations before selecting a provider.
+
+Implement a clean adapter architecture.
+
+Gateway contract should cover:
+
+- Payment session creation.
+- Payment authorization where supported.
+- Payment capture where supported.
+- Payment status retrieval.
+- Refund initiation.
+- Webhook verification.
+- Webhook processing.
+- Transaction reconciliation.
+- Subscription billing capability where supported.
+- Payment method tokenization where supported.
+
+Support configurable gateway activation.
+
+Potential providers may include Stripe, Razorpay or other providers appropriate to the deployment market.
+
+Do not implement all providers indiscriminately.
+
+Select based on existing dependencies, business requirements, legal availability and deployment configuration.
+
+Critical requirements:
+
+- Secure secret storage.
+- Environment-specific configuration.
+- Sandbox mode.
+- Production mode.
+- Webhook signature verification.
+- Idempotency keys.
+- Duplicate webhook prevention.
+- Retry handling.
+- Transaction status verification.
+- Structured gateway error handling.
+- Audit logging.
+- Reconciliation.
+
+A payment is successful only after a trusted provider response or independently verified settlement event.
+
+Never mark a payment successful merely because a frontend callback reports success.
+
+12. MODULE 8 — AUTOMATED RECURRING BILLING
+
+Implement automated recurring billing.
+
+The system must:
+
+1. Identify subscriptions due for billing.
+2. Check subscription eligibility.
+3. Check billing schedule.
+4. Check invoice generation status.
+5. Generate the invoice exactly once.
+6. Attempt payment through the configured provider.
+7. Verify the payment result.
+8. Update invoice status.
+9. Update subscription status.
+10. Update payment history.
+11. Trigger notifications.
+12. Record an audit event.
+
+Implement:
+
+- Billing scheduler.
+- Renewal scheduler.
+- Invoice scheduler.
+- Payment attempt records.
+- Duplicate processing protection.
+- Retry policy.
+- Grace period.
+- Billing timezone policy.
+- Job recovery.
+- Operational monitoring.
+
+Jobs must be safe to execute more than once.
+
+Avoid charging twice when a scheduler retries after a timeout.
+
+13. MODULE 9 — DUNNING AND FAILED PAYMENT RECOVERY
+
+Implement a complete dunning subsystem.
+
+Support configurable retry policies.
+
+Example configurable retry schedule:
+
+- Initial payment attempt.
+- First retry.
+- Second retry.
+- Final retry.
+- Grace period.
+- Final suspension or cancellation action.
+
+These intervals must be configurable, not hardcoded.
+
+Provide:
+
+- Failed payment dashboard.
+- Retry history.
+- Retry scheduling.
+- Manual retry.
+- Retry cancellation.
+- Customer communication history.
+- Recovery status.
+- Outstanding invoice information.
+- Subscription impact.
+- Failure reason categorization.
+
+Support gateway decline, expired payment method, insufficient funds, gateway outage and other standardized failure categories.
+
+Do not repeatedly retry permanent failures without an appropriate policy.
+
+14. MODULE 10 — ENTITLEMENTS AND ACCESS CONTROL
+
+Implement a reliable entitlement engine.
+
+Subscription entitlements must control actual application access.
+
+Displaying a feature in the Subscription UI is not sufficient.
+
+Requirements:
+
+- Feature assignment by plan.
+- Feature overrides by subscription.
+- Feature activation.
+- Feature expiration.
+- Quota enforcement.
+- Subscription status enforcement.
+- Entitlement caching.
+- Cache invalidation.
+- Entitlement history.
+- Tenant-specific access evaluation.
+
+Integrate entitlements with relevant existing ERP and MES modules.
+
+Examples:
+
+- Module access.
+- User limits.
+- Site limits.
+- Warehouse limits.
+- API limits.
+- Transaction limits.
+- Storage limits.
+
+Enforcement must occur server-side.
+
+Frontend visibility is supplementary, never the sole security mechanism.
+
+Distinguish:
+
+- Platform administrator permissions.
+- Tenant administrator permissions.
+- Ordinary user permissions.
+- Subscription entitlement permissions.
+
+Never let a tenant administrator modify another tenant's entitlements.
+
+15. MODULE 11 — USAGE AND QUOTA MANAGEMENT
+
+Implement usage metering.
+
+Track configured measurable resources.
+
+Examples:
+
+- Active users.
+- Storage.
+- API requests.
+- Transactions.
+- Sites.
+- Warehouses.
+- Production resources.
+- Integrations.
+
+Requirements:
+
+- Usage event recording.
+- Aggregation.
+- Period-based usage.
+- Current consumption.
+- Historical consumption.
+- Configurable warning thresholds.
+- Quota enforcement.
+- Unlimited quota support.
+- Usage reset policies.
+- Usage exports.
+- Overage calculation.
+- Overage billing where configured.
+
+Usage events must be idempotent and traceable.
+
+Do not charge overages unless the plan and commercial agreement explicitly enable them.
+
+16. MODULE 12 — COUPONS AND DISCOUNTS
+
+Implement:
+
+- Percentage discount.
+- Fixed amount discount.
+- First invoice discount.
+- Recurring discount.
+- Time-limited discount.
+- Renewal discount.
+- Plan-specific discount.
+- Customer-specific discount.
+- Usage restriction.
+- Maximum redemption count.
+- Start and expiry dates.
+- Minimum purchase amount.
+- Coupon activation and archival.
+
+Validate discounts on the backend.
+
+Prevent duplicate redemption and unauthorized discount stacking.
+
+Preserve discount history on invoices and subscriptions.
+
+17. MODULE 13 — CUSTOMER AND BILLING PROFILES
+
+Implement billing customer profiles.
+
+Fields should include:
+
+- Customer/tenant association.
+- Legal business name.
+- Billing contact.
+- Billing email.
+- Billing phone.
+- Billing address.
+- Country.
+- State/province.
+- Postal code.
+- Tax registration details where applicable.
+- Preferred currency.
+- Billing preferences.
+- Payment method references.
+- Invoice delivery preferences.
+
+Support billing profile editing and validation.
+
+Keep customer billing identity separate from tenant authentication identity.
+
+Do not expose sensitive billing information to unauthorized tenant users.
+
+18. MODULE 14 — TAX AND COMPLIANCE
+
+Build a configurable tax framework.
+
+Support:
+
+- Tax registration details.
+- Tax rates.
+- Tax categories.
+- Tax-inclusive pricing.
+- Tax-exclusive pricing.
+- Multiple tax components.
+- Tax exemptions.
+- Customer tax identifiers.
+- Tax calculation.
+- Tax reporting.
+- Tax line items.
+
+Tax calculations must be deterministic and auditable.
+
+Do not assume that one country's tax rules apply globally.
+
+Keep tax jurisdiction rules configurable and allow integration with an appropriate tax service where necessary.
+
+Ensure the invoice data model can support the applicable statutory invoice requirements.
+
+Do not claim legal or regulatory compliance without jurisdiction-specific validation.
+
+19. MODULE 15 — CUSTOMER SELF-SERVICE BILLING PORTAL
+
+Implement a secure tenant-facing subscription portal.
+
+Customers must be able to:
+
+- View their subscription.
+- View current plan.
+- View available upgrade plans.
+- Request or perform permitted upgrades.
+- Schedule downgrades.
+- View renewal date.
+- View trial expiry.
+- View usage.
+- View quotas.
+- View invoices.
+- Download invoices.
+- View payment history.
+- View payment status.
+- Access authorized payment management.
+- Update billing profile.
+- Manage payment methods through gateway-supported secure mechanisms.
+- Request cancellation.
+- View cancellation status.
+- View subscription history.
+
+All operations must be scoped to the authenticated tenant.
+
+Never trust tenant identifiers supplied by the browser without server-side authorization.
+
+Platform administrators must retain appropriate administrative capabilities.
+
+20. MODULE 16 — SUBSCRIPTION ANALYTICS
+
+Implement meaningful subscription analytics.
+
+Required metrics:
+
+- MRR.
+- ARR.
+- New MRR.
+- Expansion MRR.
+- Contraction MRR.
+- Churned MRR.
+- Customer churn.
+- Revenue churn.
+- Trial conversion.
+- Renewal success.
+- Payment failure.
+- Subscription growth.
+- Plan distribution.
+- Revenue by plan.
+- Revenue by currency.
+- Refund totals.
+- Outstanding receivables.
+
+Include:
+
+- Date filtering.
+- Plan filtering.
+- Customer filtering.
+- Currency filtering.
+- Trend charts.
+- Exportable reports.
+- Drill-down into source records.
+
+Define currency aggregation rules.
+
+Never sum different currencies into a misleading single revenue figure without a documented conversion methodology.
+
+21. MODULE 17 — NOTIFICATIONS
+
+Implement configurable billing notifications.
+
+Events include:
+
+- Subscription provisioned.
+- Trial started.
+- Trial nearing expiry.
+- Trial expired.
+- Payment successful.
+- Payment failed.
+- Invoice generated.
+- Invoice due.
+- Invoice overdue.
+- Renewal approaching.
+- Renewal successful.
+- Renewal failed.
+- Subscription upgraded.
+- Subscription downgraded.
+- Subscription suspended.
+- Subscription reactivated.
+- Subscription cancelled.
+- Refund processed.
+- Quota nearing limit.
+- Quota exceeded.
+
+Use existing notification infrastructure where possible.
+
+Support configurable:
+
+- Email templates.
+- Notification triggers.
+- Recipient rules.
+- Reminder schedules.
+- Enable/disable controls.
+- Delivery logs.
+- Retry handling.
+
+Do not send repeated duplicate notifications when a background job is retried.
+
+22. MODULE 18 — REPORTING AND EXPORTS
+
+Implement:
+
+- Subscription register.
+- Active subscriptions.
+- Expiring subscriptions.
+- Trial report.
+- Plan performance.
+- Payment report.
+- Invoice report.
+- Outstanding receivables.
+- Refund report.
+- Renewal report.
+- Failed payment report.
+- Churn report.
+- Revenue report.
+- Usage report.
+- Entitlement report.
+- Coupon redemption report.
+- Tax report.
+
+Support CSV and appropriate PDF exports.
+
+Apply authorization and tenant scope to every report.
+
+Large exports must be handled safely without blocking ordinary application requests.
+
+23. DATABASE DESIGN AND MIGRATIONS
+
+Inspect existing subscription entities before introducing new tables.
+
+Extend existing entities where practical.
+
+Implement the required persistence model for:
+
+- Subscription plans.
+- Plan versions.
+- Plan prices.
+- Plan features.
+- Plan quotas.
+- Subscriptions.
+- Subscription items where needed.
+- Subscription changes.
+- Trial history.
+- Billing profiles.
+- Invoices.
+- Invoice line items.
+- Credit notes.
+- Payments.
+- Refunds.
+- Gateway configurations.
+- Gateway transactions.
+- Webhook events.
+- Billing attempts.
+- Dunning policies.
+- Dunning attempts.
+- Usage events.
+- Usage aggregates.
+- Coupons.
+- Coupon redemptions.
+- Tax configurations.
+- Entitlement assignments.
+- Entitlement overrides.
+- Notifications.
+- Audit events.
+
+This is a logical capability list, not an instruction to create one table per item blindly.
+
+Design appropriate normalized relationships based on the existing database.
+
+Requirements:
+
+- Primary keys.
+- Foreign keys.
+- Unique constraints.
+- Appropriate indexes.
+- Tenant isolation.
+- Monetary decimal precision.
+- Currency storage.
+- UTC timestamps.
+- Optimistic locking where necessary.
+- Transaction boundaries.
+- Historical record retention.
+- Soft deletion where appropriate.
+- Migration rollback strategy.
+
+Never destroy existing subscription data.
+
+Never make an irreversible production migration without a documented backup and deployment strategy.
+
+24. BACKEND API IMPLEMENTATION
+
+Implement the complete REST API using existing project conventions.
+
+At minimum, expose API capabilities for:
+
+PLAN MANAGEMENT
+
+- List plans.
+- Get plan.
+- Create plan.
+- Update draft plan.
+- Duplicate plan.
+- Publish plan.
+- Archive plan.
+- Restore plan.
+- Manage features.
+- Manage quotas.
+- Manage pricing.
+- Manage plan versions.
+- Compare versions.
+
+SUBSCRIPTIONS
+
+- List subscriptions.
+- Get subscription.
+- Provision subscription.
+- Preview subscription.
+- Renew subscription.
+- Upgrade.
+- Downgrade.
+- Preview proration.
+- Suspend.
+- Reactivate.
+- Cancel.
+- Schedule cancellation.
+- View history.
+
+TRIALS
+
+- List trials.
+- Configure trial.
+- Extend trial.
+- Convert trial.
+- Cancel trial.
+
+INVOICES
+
+- List invoices.
+- Get invoice.
+- Preview invoice.
+- Generate invoice.
+- Finalize invoice.
+- Void invoice where permissible.
+- Download invoice.
+- Issue credit note.
+
+PAYMENTS
+
+- List payments.
+- Get payment.
+- Record manual payment.
+- Initiate payment.
+- Retry payment.
+- Refund payment.
+- Reconcile payments.
+
+GATEWAYS
+
+- Configure gateway.
+- Test gateway connection.
+- Create payment session.
+- Process webhook.
+- View gateway transactions.
+
+USAGE
+
+- Record usage.
+- Get usage.
+- Aggregate usage.
+- Evaluate quota.
+- View overages.
+
+COUPONS
+
+- Create coupon.
+- Update coupon.
+- Archive coupon.
+- Validate coupon.
+- Redeem coupon.
+- View redemption history.
+
+CUSTOMERS
+
+- View billing profile.
+- Update billing profile.
+- View customer invoices.
+- View customer payments.
+
+REPORTS
+
+- Overview metrics.
+- Revenue reports.
+- Renewal reports.
+- Churn reports.
+- Payment reports.
+- Export reports.
+
+Use DTOs, service-layer validation, consistent API errors, pagination, filtering and authorization.
+
+Do not put complex billing calculations directly inside controllers.
+
+25. SECURITY REQUIREMENTS
+
+Implement and verify:
+
+- Role-based access control.
+- Permission-based authorization.
+- Tenant isolation.
+- Server-side entitlement enforcement.
+- Secure gateway credentials.
+- Webhook authentication.
+- Input validation.
+- Output sanitization.
+- CSRF protection where applicable.
+- Rate limiting where appropriate.
+- Audit trails.
+- Sensitive-data masking.
+- Secure file downloads.
+- Secure invoice access.
+- Protection against duplicate financial transactions.
+- Protection against cross-tenant invoice and payment access.
+
+Create a clear permission matrix for:
+
+- Platform Super Admin.
+- Platform Billing Admin.
+- Platform Finance Admin.
+- Platform Support.
+- Tenant Owner.
+- Tenant Billing Admin.
+- Tenant Administrator.
+- Ordinary Tenant User.
+
+Do not give ordinary tenant users financial administration privileges.
+
+26. FRONTEND IMPLEMENTATION REQUIREMENTS
+
+Upgrade the existing SubscriptionsPanel.tsx and associated module structure.
+
+Do not put the entire commercial application into one oversized React component.
+
+Use appropriately separated pages, components, hooks, API clients, validation schemas and types according to the existing conventions.
+
+Implement:
+
+- Responsive layouts.
+- Professional administration workspace.
+- Search.
+- Filters.
+- Sorting.
+- Pagination.
+- Detail views.
+- Create/edit forms.
+- Confirmation dialogs.
+- Financial summaries.
+- Charts.
+- Tables.
+- Empty states.
+- Loading states.
+- Error states.
+- Permission-aware controls.
+- Form validation.
+- Success/failure notifications.
+- Accessible interactions.
+
+All interactive controls must connect to real backend operations.
+
+Avoid fake data in production UI.
+
+Use actual API responses.
+
+Preserve existing application branding, styling, layout and component standards.
+
+Do not introduce an unrelated design system.
+
+27. AUDIT AND FINANCIAL INTEGRITY
+
+Every significant financial and lifecycle action must be traceable.
+
+Audit:
+
+- Plan creation.
+- Plan updates.
+- Pricing changes.
+- Plan publication.
+- Subscription provisioning.
+- Upgrades.
+- Downgrades.
+- Renewals.
+- Cancellations.
+- Suspensions.
+- Reactivations.
+- Invoice generation.
+- Invoice finalization.
+- Payment recording.
+- Payment collection.
+- Refunds.
+- Manual adjustments.
+- Coupon redemption.
+- Entitlement changes.
+- Billing profile changes.
+- Gateway configuration changes.
+
+Audit records must include actor, timestamp, tenant context, operation, entity reference and appropriate before/after information.
+
+Never store gateway secrets, raw card information or other sensitive credentials in audit records.
+
+Financial operations must be idempotent and traceable.
+
+28. TESTING REQUIREMENTS
+
+Do not declare completion without meaningful automated tests.
+
+Implement:
+
+Unit tests
+
+- Pricing calculation.
+- Proration.
+- Tax calculation.
+- Discount calculation.
+- Renewal calculation.
+- MRR and ARR calculation.
+- Churn calculation.
+- Entitlement evaluation.
+- Quota evaluation.
+- Trial expiry.
+- Dunning schedule.
+- Refund calculation.
+
+Backend integration tests
+
+- Plan CRUD.
+- Plan versioning.
+- Subscription provisioning.
+- Subscription renewal.
+- Upgrade and downgrade.
+- Cancellation.
+- Trial conversion.
+- Invoice generation.
+- Payment recording.
+- Refunds.
+- Gateway webhook processing.
+- Duplicate webhook handling.
+- Entitlement enforcement.
+- Usage recording.
+- Coupon redemption.
+- Tenant isolation.
+- Authorization.
+
+Frontend tests
+
+- Plan administration.
+- Subscription directory.
+- Subscription detail.
+- Provisioning.
+- Renewal.
+- Upgrade and downgrade.
+- Invoice management.
+- Payment management.
+- Refund workflow.
+- Customer portal.
+- Reporting.
+
+End-to-end tests
+
+Implement complete browser-based scenarios.
+
+SCENARIO A — NEW PAID SUBSCRIPTION
+
+1. Platform admin creates a plan.
+2. Configures pricing.
+3. Configures features.
+4. Configures quotas.
+5. Publishes the plan.
+6. Creates a customer subscription.
+7. Generates the invoice.
+8. Completes payment using a gateway sandbox or approved test adapter.
+9. Verifies the subscription becomes active.
+10. Verifies entitlements.
+11. Verifies quota initialization.
+12. Verifies invoice and payment history.
+
+SCENARIO B — FREE TRIAL
+
+1. Create a trial-enabled plan.
+2. Provision a customer trial.
+3. Verify trial entitlements.
+4. Verify trial expiry.
+5. Extend the trial.
+6. Convert the trial to paid.
+7. Verify invoice and activation.
+
+SCENARIO C — UPGRADE
+
+1. Start with a lower-tier subscription.
+2. Select a higher-tier plan.
+3. Preview proration.
+4. Confirm the upgrade.
+5. Verify the financial adjustment.
+6. Verify new entitlements.
+7. Verify audit history.
+
+SCENARIO D — FAILED PAYMENT
+
+1. Trigger a sandbox payment failure.
+2. Verify the invoice remains outstanding.
+3. Verify the subscription billing state.
+4. Verify retry scheduling.
+5. Execute a retry.
+6. Simulate successful recovery.
+7. Verify payment, invoice and subscription reconciliation.
+
+SCENARIO E — CANCELLATION
+
+1. Cancel an active subscription at period end.
+2. Verify scheduled cancellation.
+3. Verify access remains until the applicable end date.
+4. Process expiration.
+5. Verify entitlements are revoked.
+6. Verify cancellation history.
+
+SCENARIO F — REFUND
+
+1. Create a paid invoice.
+2. Record a verified payment.
+3. Initiate a partial refund.
+4. Verify gateway or approved test-adapter response.
+5. Verify refund history.
+6. Verify invoice and payment financial balances.
+
+SCENARIO G — TENANT ISOLATION
+
+1. Create two independent tenants.
+2. Create subscriptions and invoices for both.
+3. Authenticate as tenant A.
+4. Attempt to access tenant B's subscription, invoice, payment and usage.
+5. Verify all unauthorized access is denied.
+6. Verify platform admin access follows the configured permissions.
+
+SCENARIO H — RECURRING BILLING
+
+1. Create an active recurring subscription.
+2. Advance the controlled billing clock.
+3. Execute billing scheduler.
+4. Verify one invoice is generated.
+5. Verify payment processing.
+6. Re-execute the scheduler.
+7. Verify no duplicate invoice or payment occurs.
+8. Verify the next billing period is calculated correctly.
+
+All tests must use isolated test data and safe test infrastructure.
+
+Do not run destructive tests against production financial data.
+
+29. EXECUTION PHASES
+
+Execute in this sequence.
+
+PHASE 0 — REPOSITORY DISCOVERY
+
+- Inspect existing source.
+- Map current functionality.
+- Identify gaps.
+- Inspect database.
+- Inspect authentication.
+- Inspect tenant isolation.
+- Inspect API conventions.
+- Inspect tests.
+- Produce a concise implementation plan.
+
+PHASE 1 — FOUNDATION
+
+- Extend domain models.
+- Implement plan administration.
+- Implement pricing.
+- Implement feature and quota configuration.
+- Implement versioning.
+- Implement database migrations.
+- Implement backend APIs.
+- Implement frontend administration.
+
+PHASE 2 — SUBSCRIPTION LIFECYCLE
+
+- Complete provisioning.
+- Trials.
+- Renewals.
+- Upgrades.
+- Downgrades.
+- Proration.
+- Cancellation.
+- Suspension.
+- Reactivation.
+- Entitlement enforcement.
+
+PHASE 3 — BILLING ENGINE
+
+- Invoice generation.
+- Invoice management.
+- Payment records.
+- Refunds.
+- Tax calculation.
+- Billing profiles.
+- Financial audit.
+
+PHASE 4 — PAYMENT AUTOMATION
+
+- Gateway adapter.
+- Sandbox integration.
+- Webhook processing.
+- Recurring billing.
+- Payment retries.
+- Dunning.
+- Reconciliation.
+
+PHASE 5 — COMMERCIAL FEATURES
+
+- Coupons.
+- Discounts.
+- Usage metering.
+- Overages.
+- Customer billing portal.
+- Notifications.
+- Analytics.
+- Reporting.
+
+PHASE 6 — SECURITY AND INTEGRATION
+
+- RBAC.
+- Tenant isolation.
+- ERP/MES entitlement integration.
+- Secure gateway configuration.
+- Audit verification.
+- Performance checks.
+
+PHASE 7 — ACCEPTANCE AND DELIVERY
+
+- Run backend tests.
+- Run frontend tests.
+- Run integration tests.
+- Run E2E tests.
+- Run applicable builds.
+- Verify database migrations.
+- Fix regressions.
+- Verify existing subscription features.
+- Produce implementation evidence.
+
+These phases are execution gates, not reasons to stop after each phase and wait for another instruction.
+
+Continue automatically unless a genuine external blocker requires intervention.
+
+30. DEFINITION OF DONE
+
+The work is complete only when all mandatory requirements have been implemented and verified.
+
+The following are not acceptable completion criteria:
+
+- A new navigation menu exists.
+- A screen renders.
+- A database table exists.
+- An API returns HTTP 200.
+- A button is visible.
+- A mock payment succeeds.
+- A document describes the intended functionality.
+
+The actual business workflow must work end to end.
+
+Completion requires:
+
+1. Complete plan administration.
+2. Complete subscription lifecycle.
+3. Complete trial management.
+4. Complete invoice management.
+5. Complete payment management.
+6. Configurable gateway integration.
+7. Automated recurring billing.
+8. Failed-payment recovery.
+9. Entitlement enforcement.
+10. Usage and quota management.
+11. Coupons and discounts.
+12. Customer billing portal.
+13. Tax configuration.
+14. Analytics and reports.
+15. Notifications.
+16. Security and tenant isolation.
+17. Audit history.
+18. Database migrations.
+19. Automated test coverage.
+20. Successful end-to-end verification.
+
+External production gateway credentials may remain a deployment prerequisite, but the sandbox integration and testable payment workflows must work.
+
+Any feature that cannot be completed due to a genuine external blocker must be explicitly identified, with its implemented portion, remaining dependency, impact and verification evidence. Never falsely mark it complete.
+
+31. FINAL DELIVERY REPORT
+
+When implementation is complete, provide a detailed delivery report.
+
+Include:
+
+A. Executive summary.
+
+B. Repository files created and modified.
+
+C. Existing functionality preserved.
+
+D. New frontend screens and workflows.
+
+E. New backend services and endpoints.
+
+F. Database entities and migration files.
+
+G. Payment gateway integrations.
+
+H. Recurring billing and scheduler implementation.
+
+I. Security and tenant isolation changes.
+
+J. ERP/MES entitlement integration.
+
+K. Automated tests executed.
+
+L. E2E scenarios executed and their results.
+
+M. Build and migration results.
+
+N. Remaining external dependencies.
+
+O. Known limitations.
+
+P. Production deployment checklist.
+
+Q. Final acceptance matrix.
+
+For every major feature, report one of:
+
+- IMPLEMENTED AND VERIFIED.
+- IMPLEMENTED BUT NOT FULLY VERIFIED.
+- PARTIALLY IMPLEMENTED.
+- BLOCKED BY EXTERNAL DEPENDENCY.
+- NOT IMPLEMENTED.
+
+Provide actual file paths, endpoint references, test names and test results.
+
+Do not claim a successful test unless it was actually executed.
+
+32. FINAL EXECUTION INSTRUCTION
+
+Begin by inspecting the existing Yasrah_PP repository and its current main branch.
+
+Then implement the entire Subscription Management V2 capability within the existing modular monolith.
+
+Do not unnecessarily replace existing working code.
+
+Do not create a parallel implementation.
+
+Do not stop at planning.
+
+Do not stop at scaffolding.
+
+Do not stop at frontend screens.
+
+Do not stop at backend endpoints.
+
+Do not stop at database migrations.
+
+Do not stop at unit tests.
+
+Integrate every component into the actual application.
+
+Resolve compilation errors, integration failures, migration problems, broken workflows and regressions introduced by your changes.
+
+Continue through all execution phases without asking for approval for ordinary engineering decisions.
+
+If you encounter an external dependency, implement everything that can be completed independently and clearly document the remaining requirement.
+
+Your objective is to deliver a complete, commercially functional, secure, tenant-aware and test-verified SaaS Subscription Management system for Yasrah_PP.
+
+IMPLEMENT THE SYSTEM. INTEGRATE THE SYSTEM. TEST THE SYSTEM. VERIFY THE SYSTEM.
+
+A report describing what should be done is not a substitute for completing the work.
+
+Additional execution controls I strongly recommend
+
+The master prompt defines the product. These additional controls make it harder for an autonomous agent to produce superficial work.
+
+1. Enforce a feature acceptance matrix
+
+Require the agent to maintain this throughout implementation.
+
+Module | Required completion
+Plans & Pricing | CRUD, versioning, publishing
+Subscriptions | Complete lifecycle
+Trials | Configuration and conversion
+Invoices | Generation, PDF, payment
+Payments | Collection, refunds, reconciliation
+Gateways | Real sandbox integration
+Recurring billing | Automated and idempotent
+Dunning | Retry and recovery
+Entitlements | Actual ERP/MES enforcement
+Quotas | Metering and enforcement
+Coupons | Validation and redemption
+Customer portal | Complete self-service
+Tax | Configurable calculations
+Analytics | Real financial metrics
+Reporting | Export and drill-down
+Security | RBAC and tenant isolation
+Testing | Integration and E2E
+
+2. Add a no-fake-functionality rule
+
+Give the agent this additional instruction:
+
+Writing
+
+STRICT IMPLEMENTATION QUALITY GATE
+
+For every feature, trace the complete implementation chain:
+
+Frontend screen → API client → Backend controller → Service → Validation → Database repository → Database persistence → Response → Frontend state refresh.
+
+For financial workflows, additionally trace:
+
+Billing calculation → Invoice → Payment provider → Verified transaction → Webhook → Payment reconciliation → Subscription state → Entitlement update → Audit history.
+
+Reject implementations where:
+
+- Buttons are decorative.
+- Forms only update local state.
+- Data is hardcoded.
+- API endpoints return placeholder objects.
+- Payment success is simulated outside approved test adapters.
+- Reports use static figures.
+- Tenant isolation is enforced only in frontend code.
+- Scheduler jobs can generate duplicate charges.
+- Database migrations destroy existing data.
+- Existing working subscription features regress.
+
+For each feature, identify the actual source files and execute its relevant tests.
+
+Do not mark a feature complete based on code presence alone.
+
+3. Protect the existing application
+
+This is especially important because Yasrah_PP already has a subscription foundation and other integrated ERP/MES modules.
+
+Writing
+
+REGRESSION AND ARCHITECTURE PROTECTION
+
+Before making changes:
+
+1. Record the current Git branch and working tree state.
+2. Identify existing uncommitted user changes and preserve them.
+3. Establish the baseline build and test status.
+4. Inventory existing subscription APIs and database records.
+5. Map existing ERP/MES entitlement dependencies.
+
+During implementation:
+
+- Never overwrite unrelated modules.
+- Never remove existing functionality simply to simplify implementation.
+- Never reset or discard user changes.
+- Never perform destructive database operations.
+- Maintain backward compatibility where practical.
+- Introduce migrations using existing project conventions.
+- Keep changes modular and reviewable.
+- Run regression tests after relevant changes.
+
+Before completion:
+
+- Verify existing platform administration functionality.
+- Verify existing tenant access.
+- Verify existing subscription lifecycle operations.
+- Verify ERP/MES access is not unintentionally broken.
+- Verify the frontend and backend build successfully.
+
+If the baseline already has failures, distinguish pre-existing failures from newly introduced failures.
+
+Recommended execution order
+
+Commercial implementation roadmap
+
+1. Foundation and plan administration
+   P0Plan creation, pricing, features, quotas, versions and database.
+2. Subscription lifecycle
+   P0Provisioning, trials, renewal, upgrade, downgrade and cancellation.
+3. Financial billing
+   P0Invoices, payment records, refunds, tax and reconciliation.
+4. Payment automation
+   P0Gateway, webhooks, recurring collection and dunning.
+5. Customer and usage management
+   Self-service portal, usage metering, quotas and coupons.
+6. Analytics and reporting
+   MRR, ARR, churn, financial reports and exports.
+7. Security and final verification
+   RBAC, tenant isolation, ERP/MES enforcement and E2E acceptance.
+
+My final recommendation
+
+Do not let the coding agent interpret "complete subscription management" as simply adding 18 menu items.
+
+There are three particularly important architectural requirements:
+
+1. Plan versioning: Existing subscribers must not unexpectedly inherit new prices or lose features when an administrator edits a published plan.
+2. Financial integrity: Invoice creation, payment processing, refunds, recurring billing and webhook reconciliation must be idempotent and auditable.
+3. Real entitlement enforcement: Subscription limits must actually control access to Yasrah_PP's ERP and MES functionality, not merely appear on a subscription details screen.
+
+I would make the final acceptance decision conditional on all three working correctly, alongside the complete end-to-end subscription workflow.
+
+The desired outcome is a commercially usable SaaS subscription and billing platform integrated into Yasrah_PP—not just an improved Platform Administration screen.
+
+Copied

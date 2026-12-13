@@ -80,4 +80,64 @@ public class AiIntelligenceController {
     ) {
         return aiService.recordHumanOverride(id, req != null ? req.reason() : null);
     }
+
+    @PostMapping("/lead-score")
+    @PreAuthorize("@authz.allow(authentication, 'CRM.CUSTOMER.VIEW', 'AI')")
+    public LeadScoreResponse scoreLead(@RequestBody(required = false) LeadScoreRequest req) {
+        return aiService.scoreLead(req);
+    }
+
+    @PostMapping("/delay-forecast")
+    @PreAuthorize("@authz.allow(authentication, 'PRODUCTION.READ', 'AI')")
+    public DelayForecastResponse forecastDelay(@RequestBody(required = false) DelayForecastRequest req) {
+        return aiService.forecastProductionDelay(req);
+    }
+
+    @PostMapping("/defect-predict")
+    @PreAuthorize("@authz.allow(authentication, 'QUALITY.READ', 'AI')")
+    public DefectPredictionResponse predictDefects(@RequestBody(required = false) DefectPredictionRequest req) {
+        return aiService.predictQualityDefects(req);
+    }
+
+    @PostMapping("/churn-risk")
+    @PreAuthorize("@authz.allow(authentication, 'CRM.CUSTOMER.VIEW', 'AI')")
+    public ChurnRiskResponse scoreChurn(@RequestBody(required = false) ChurnRiskRequest req) {
+        return aiService.scoreCustomerChurn(req);
+    }
+
+    @PostMapping("/optimal-pricing")
+    @PreAuthorize("@authz.allow(authentication, 'SALES.QUOTATION.VIEW', 'AI')")
+    public OptimalPricingResponse optimizePricing(@RequestBody(required = false) OptimalPricingRequest req) {
+        return aiService.optimizePricing(req);
+    }
+
+    @PostMapping("/assistant")
+    @PreAuthorize("isAuthenticated()")
+    public AssistantQueryResponse askAssistant(@RequestBody(required = false) AssistantQueryRequest req) {
+        return aiService.askAssistant(req);
+    }
+
+    @PostMapping("/cross-sell")
+    @PreAuthorize("@authz.allow(authentication, 'SALES.QUOTATION.VIEW', 'AI')")
+    public CrossSellResponse recommendCrossSell(@RequestBody(required = false) CrossSellRequest req) {
+        return aiService.recommendCrossSell(req);
+    }
+
+    @PostMapping("/nl-query")
+    @PreAuthorize("@authz.allow(authentication, 'REPORTING.VIEW', 'AI')")
+    public NaturalLanguageQueryResponse naturalLanguageQuery(@RequestBody(required = false) NaturalLanguageQueryRequest req) {
+        return aiService.runNaturalLanguageQuery(req);
+    }
+
+    @PostMapping("/resource-schedule")
+    @PreAuthorize("@authz.allow(authentication, 'PRODUCTION.READ', 'AI')")
+    public ResourceScheduleResponse optimizeResources(@RequestBody(required = false) ResourceScheduleRequest req) {
+        return aiService.optimizeResourceSchedule(req);
+    }
+
+    @PostMapping("/supply-chain-risk")
+    @PreAuthorize("@authz.allow(authentication, 'PROCUREMENT.READ', 'AI')")
+    public SupplyChainRiskResponse predictSupplyChainRisk(@RequestBody(required = false) SupplyChainRiskRequest req) {
+        return aiService.predictSupplyChainDisruption(req);
+    }
 }

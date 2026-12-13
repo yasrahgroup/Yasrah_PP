@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'http';
 import type { Plugin } from 'vite';
 import {
+  backendCodesForModulePermission,
   evaluateMakerChecker,
   getUserPermissions,
   hasGranularPermission,
@@ -11,6 +12,9 @@ import {
   type ModulePermission,
   type SegregationOperation,
 } from './src/platform/authorization/permissions';
+import { createSubscriptionV2Engine } from './vite.subscription-v2-api';
+import { PREDEFINED_TEMPLATES } from './src/shared/templates/predefinedTemplates';
+import type { DocumentTemplate } from './src/shared/templates/types';
 
 export interface MockUser {
   id: string;
@@ -180,12 +184,14 @@ export interface ApiRequestInput {
   url: string;
   headers?: Record<string, string | undefined>;
   body?: JsonObject;
+  rawBody?: string;
 }
 
 export interface ApiResponseResult {
   status: number;
   body: unknown;
   headers: Record<string, string>;
+  rawBody?: string;
 }
 
 const TENANT_ID = 'tenant-yasrah-001';
@@ -196,7 +202,17 @@ const IN_14_DAYS = new Date(Date.now() + 14 * 86400_000).toISOString().slice(0, 
 const YESTERDAY = new Date(Date.now() - 86400_000).toISOString().slice(0, 10);
 
 function toUpperPerms(role: string, username?: string): string[] {
-  return getUserPermissions(role, username).map((p) => p.toUpperCase());
+  const perms = new Set<string>();
+  for (const p of getUserPermissions(role, username)) {
+    perms.add(p.toUpperCase());
+    const backendCodes = backendCodesForModulePermission(p);
+    if (backendCodes) {
+      for (const code of backendCodes) {
+        perms.add(code.toUpperCase());
+      }
+    }
+  }
+  return Array.from(perms);
 }
 
 function buildPersona(
@@ -592,10 +608,12 @@ function createInitialState() {
   ];
 
   const glass3dModels = [
-    { id: 'g3d-mod-1', name: 'Solar Low-E Double Glazed Facade Unit', code: 'G3D-IGU-24', categoryId: 'g3d-cat-1', categoryName: 'Curtain Wall IGUs', glassType: 'IGU', thicknessMm: 24, widthMm: 1800, heightMm: 2400, status: 'PUBLISHED', version: 1, createdAt: NOW },
-    { id: 'g3d-mod-2', name: 'Frameless Laminated Balcony Balustrade', code: 'G3D-BAL-17', categoryId: 'g3d-cat-2', categoryName: 'Frameless Balustrades', glassType: 'LAMINATED', thicknessMm: 17.52, widthMm: 1500, heightMm: 1100, status: 'PUBLISHED', version: 1, createdAt: NOW },
-    { id: 'g3d-mod-3', name: 'Acoustic Office Partition Panel', code: 'G3D-PRT-12', categoryId: 'g3d-cat-3', categoryName: 'Shower & Interior Partitions', glassType: 'TEMPERED', thicknessMm: 12, widthMm: 1200, heightMm: 2700, status: 'PUBLISHED', version: 1, createdAt: NOW },
+    { id: 'g3d-mod-1', companyId: TENANT_ID, name: 'Solar Low-E Double Glazed Facade Unit', code: 'G3D-IGU-24', categoryId: 'g3d-cat-1', categoryName: 'Curtain Wall IGUs', glassType: 'IGU', thicknessMm: 24, widthMm: 1800, heightMm: 2400, modelFormat: 'GLB', isTemplate: true, active: true, status: 'PUBLISHED', version: 1, createdAt: NOW, updatedAt: NOW },
+    { id: 'g3d-mod-2', companyId: TENANT_ID, name: 'Frameless Laminated Balcony Balustrade', code: 'G3D-BAL-17', categoryId: 'g3d-cat-2', categoryName: 'Frameless Balustrades', glassType: 'LAMINATED', thicknessMm: 17.52, widthMm: 1500, heightMm: 1100, modelFormat: 'GLB', isTemplate: true, active: true, status: 'PUBLISHED', version: 1, createdAt: NOW, updatedAt: NOW },
+    { id: 'g3d-mod-3', companyId: TENANT_ID, name: 'Acoustic Office Partition Panel', code: 'G3D-PRT-12', categoryId: 'g3d-cat-3', categoryName: 'Shower & Interior Partitions', glassType: 'TEMPERED', thicknessMm: 12, widthMm: 1200, heightMm: 2700, modelFormat: 'GLB', isTemplate: true, active: true, status: 'PUBLISHED', version: 1, createdAt: NOW, updatedAt: NOW },
   ];
+
+  const glass3dConfigurations: Array<JsonObject & { id: string; tenant_id: string; companyId: string; code: string; name: string; status: string; isTemplate: boolean }> = [];
 
   const scanEvents = [
     { id: 1, tenant_id: TENANT_ID, event_uuid: 'evt-1', job_card_id: 'jc-1', routing_step_id: 'rs-1-1', work_center_id: 'wc-1', operator_id: 'u-rashid', action: 'CLOSE', scanned_at: NOW, accepted: true, reason: null, operator_name: 'Rashid (OP-001)', work_center_code: 'WC-CUT-01', stage: 'CUTTING', job_card_no: 'JC-2026-0101' },
@@ -871,6 +889,7 @@ function createInitialState() {
     companies,
     glass3dCategories,
     glass3dModels,
+    glass3dConfigurations,
     scanEvents,
     shiftHandovers,
     downtimeLogs,
@@ -886,6 +905,278 @@ function createInitialState() {
     enquiries,
     dispatchNotes,
     invoices,
+    crmTickets: [
+      {
+        id: 'tkt-1',
+        tenant_id: TENANT_ID,
+        ticketNo: 'TKT-2026-0142',
+        customerId: 'cust-1',
+        customerName: 'Al Noor Facades LLC',
+        subject: 'Double Glazed Unit Argon Seal Verification Certificate',
+        category: 'QUALITY_DOC',
+        priority: 'HIGH' as 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL',
+        status: 'OPEN' as 'OPEN' | 'IN_PROGRESS' | 'RESOLVED',
+        slaHours: 8,
+        assignedTo: 'QA Compliance Team',
+        resolutionNotes: '',
+        createdAt: '2026-12-11T09:15:00Z',
+        resolvedAt: null as string | null,
+      },
+      {
+        id: 'tkt-2',
+        tenant_id: TENANT_ID,
+        ticketNo: 'TKT-2026-0138',
+        customerId: 'cust-2',
+        customerName: 'Emirates Horizon Contracting',
+        subject: 'Site Delivery Crane Slot Reschedule for Batch #PB-204',
+        category: 'LOGISTICS',
+        priority: 'MEDIUM' as 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL',
+        status: 'IN_PROGRESS' as 'OPEN' | 'IN_PROGRESS' | 'RESOLVED',
+        slaHours: 24,
+        assignedTo: 'Dispatch Desk',
+        resolutionNotes: '',
+        createdAt: '2026-12-10T14:30:00Z',
+        resolvedAt: null as string | null,
+      },
+      {
+        id: 'tkt-3',
+        tenant_id: TENANT_ID,
+        ticketNo: 'TKT-2026-0129',
+        customerId: 'cust-1',
+        customerName: 'Al Noor Facades LLC',
+        subject: 'Replacement Panel for Site Handling Scratch (10mm Tempered)',
+        category: 'REPLACEMENT',
+        priority: 'CRITICAL' as 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL',
+        status: 'RESOLVED' as 'OPEN' | 'IN_PROGRESS' | 'RESOLVED',
+        slaHours: 4,
+        assignedTo: 'Production Expediting',
+        resolutionNotes: 'Expedited remake cut, tempered, and delivered within 3.5h SLA window.',
+        createdAt: '2026-12-08T07:40:00Z',
+        resolvedAt: '2026-12-08T11:10:00Z',
+      },
+    ],
+    crmEmailAutomations: [
+      {
+        id: 'ea-1',
+        tenant_id: TENANT_ID,
+        name: 'New Architectural Lead Welcome & Spec Sheet',
+        triggerEvent: 'LEAD_CREATED',
+        templateSubject: 'Thank you for contacting Yasrah Architectural Glass — Capability Deck',
+        delayHours: 0,
+        active: true,
+        sentCount: 148,
+        openRatePct: 68.4,
+        lastRunAt: '2026-12-12T16:20:00Z',
+      },
+      {
+        id: 'ea-2',
+        tenant_id: TENANT_ID,
+        name: 'Quotation Follow-Up Reminder (72h)',
+        triggerEvent: 'QUOTATION_SENT_NO_REPLY',
+        templateSubject: 'Following up on your Curtain Wall Glazing Quotation',
+        delayHours: 72,
+        active: true,
+        sentCount: 94,
+        openRatePct: 54.2,
+        lastRunAt: '2026-12-12T10:00:00Z',
+      },
+      {
+        id: 'ea-3',
+        tenant_id: TENANT_ID,
+        name: 'Site Handover & Post-Installation NPS Survey',
+        triggerEvent: 'PROJECT_HANDOVER_SIGNED',
+        templateSubject: 'How was your Yasrah installation experience?',
+        delayHours: 24,
+        active: true,
+        sentCount: 62,
+        openRatePct: 71.9,
+        lastRunAt: '2026-12-11T08:45:00Z',
+      },
+      {
+        id: 'ea-4',
+        tenant_id: TENANT_ID,
+        name: 'Dormant Account Reactivation (60 Days)',
+        triggerEvent: 'CUSTOMER_INACTIVE_60D',
+        templateSubject: 'New Low-E Triple Glazing Lead Times & Q1 Capacity',
+        delayHours: 1440,
+        active: false,
+        sentCount: 27,
+        openRatePct: 41.5,
+        lastRunAt: '2026-11-28T09:00:00Z',
+      },
+    ],
+    salesDiscountThresholds: [
+      { id: 'dt-1', tenant_id: TENANT_ID, roleName: 'SALES_REP', maxDiscountPct: 5, maxQuoteValue: 150000, escalationTarget: 'SALES_MANAGER', autoApproveEnabled: true },
+      { id: 'dt-2', tenant_id: TENANT_ID, roleName: 'SALES_MANAGER', maxDiscountPct: 12, maxQuoteValue: 500000, escalationTarget: 'FINANCE_MANAGER', autoApproveEnabled: true },
+      { id: 'dt-3', tenant_id: TENANT_ID, roleName: 'FINANCE_MANAGER', maxDiscountPct: 18, maxQuoteValue: 1500000, escalationTarget: 'COMPANY_OWNER', autoApproveEnabled: false },
+      { id: 'dt-4', tenant_id: TENANT_ID, roleName: 'COMPANY_OWNER', maxDiscountPct: 35, maxQuoteValue: 10000000, escalationTarget: 'BOARD_AUDIT', autoApproveEnabled: true },
+    ],
+    salesContracts: [
+      {
+        id: 'ctr-1',
+        tenant_id: TENANT_ID,
+        contractNo: 'CTR-2026-0081',
+        title: 'Marina Bay Tower — Curtain Wall IGU Supply & Install Master Agreement',
+        customerId: 'cust-1',
+        customerName: 'Al Noor Facades LLC',
+        salesOrderId: 'so-1',
+        quotationId: 'qt-1',
+        valueAmount: 645000,
+        currency: 'AED',
+        startDate: '2026-11-01',
+        endDate: '2027-06-30',
+        status: 'SIGNED' as 'DRAFT' | 'SENT_FOR_SIGNATURE' | 'SIGNED' | 'EXPIRED',
+        signedBy: 'Tariq Al Mansoori',
+        signerTitle: 'Commercial Director',
+        signedAt: '2026-11-03T14:22:10Z',
+        signatureHash: 'sha256:9f84b2c1a40e7d62d81e53c0b9a17f24d4c6a8e0f1b2c3d4e5f6a7b8c9d0e1f2',
+        signatureImage: null as string | null,
+        termsSummary: '30% advance, 40% upon factory QC sign-off, 25% on delivery, 5% retention (90 days). EN 1279-5 certified IGU.',
+      },
+      {
+        id: 'ctr-2',
+        tenant_id: TENANT_ID,
+        contractNo: 'CTR-2026-0089',
+        title: 'Horizon Business Park — Acoustic Laminated Partitions Supply Contract',
+        customerId: 'cust-2',
+        customerName: 'Emirates Horizon Contracting',
+        salesOrderId: 'so-2',
+        quotationId: 'qt-2',
+        valueAmount: 284500,
+        currency: 'AED',
+        startDate: '2026-12-15',
+        endDate: '2027-04-30',
+        status: 'SENT_FOR_SIGNATURE' as 'DRAFT' | 'SENT_FOR_SIGNATURE' | 'SIGNED' | 'EXPIRED',
+        signedBy: null as string | null,
+        signerTitle: null as string | null,
+        signedAt: null as string | null,
+        signatureHash: null as string | null,
+        signatureImage: null as string | null,
+        termsSummary: 'Net 30 progress billing per floor elevation. Includes heat-soak test certificates per ASTM C1048.',
+      },
+    ],
+    financeExchangeRates: [
+      { currency: 'AED', name: 'UAE Dirham (Base)', rateToBase: 1.0, baseCurrency: 'AED', updatedAt: '2026-12-13T00:00:00Z' },
+      { currency: 'USD', name: 'US Dollar', rateToBase: 3.6725, baseCurrency: 'AED', updatedAt: '2026-12-13T00:00:00Z' },
+      { currency: 'EUR', name: 'Euro', rateToBase: 3.981, baseCurrency: 'AED', updatedAt: '2026-12-13T00:00:00Z' },
+      { currency: 'SAR', name: 'Saudi Riyal', rateToBase: 0.9793, baseCurrency: 'AED', updatedAt: '2026-12-13T00:00:00Z' },
+      { currency: 'GBP', name: 'British Pound', rateToBase: 4.664, baseCurrency: 'AED', updatedAt: '2026-12-13T00:00:00Z' },
+    ],
+    financeBudgets: [
+      { department: 'Production & Tempering', category: 'Energy & Furnace Ops', budgetAmount: 185000, actualAmount: 172400 },
+      { department: 'Procurement', category: 'Float & Low-E Raw Glass', budgetAmount: 620000, actualAmount: 584200 },
+      { department: 'Logistics & Dispatch', category: 'A-Frame Transport & Cranes', budgetAmount: 110000, actualAmount: 118900 },
+      { department: 'Sales & Commercial', category: 'Bid Engineering & Travel', budgetAmount: 75000, actualAmount: 61800 },
+      { department: 'Quality & Lab Testing', category: 'EN 1279 / Heat-Soak Certs', budgetAmount: 48000, actualAmount: 42100 },
+    ],
+    supplierContracts: [
+      {
+        id: 'sctr-1',
+        tenant_id: TENANT_ID,
+        contractNo: 'SUP-2026-014',
+        supplierName: 'Gulf Float Glass Industries',
+        category: 'Jumbo Float & Low-E Glass',
+        annualCommitment: 1200000,
+        utilizedSpend: 942000,
+        currency: 'AED',
+        renewalDate: '2027-03-31',
+        status: 'ACTIVE' as 'ACTIVE' | 'RENEWAL_DUE' | 'EXPIRED',
+        rebateTierPct: 4.5,
+      },
+      {
+        id: 'sctr-2',
+        tenant_id: TENANT_ID,
+        contractNo: 'SUP-2026-019',
+        supplierName: 'AluSpacer & Sealant Systems FZCO',
+        category: 'Warm-Edge Spacers, Desiccant & Silicone',
+        annualCommitment: 420000,
+        utilizedSpend: 389000,
+        currency: 'AED',
+        renewalDate: '2027-01-15',
+        status: 'RENEWAL_DUE' as 'ACTIVE' | 'RENEWAL_DUE' | 'EXPIRED',
+        rebateTierPct: 3.0,
+      },
+      {
+        id: 'sctr-3',
+        tenant_id: TENANT_ID,
+        contractNo: 'SUP-2026-022',
+        supplierName: 'EuroPVB Interlayer Polymers',
+        category: 'Acoustic PVB & SentryGlas Interlayers',
+        annualCommitment: 310000,
+        utilizedSpend: 214500,
+        currency: 'AED',
+        renewalDate: '2027-08-30',
+        status: 'ACTIVE' as 'ACTIVE' | 'RENEWAL_DUE' | 'EXPIRED',
+        rebateTierPct: 2.5,
+      },
+    ],
+    aiAuditDecisions: [
+      {
+        id: 'aid-101',
+        tenant_id: TENANT_ID,
+        aiModule: 'AI-001 Quotation Assist',
+        modelName: 'yasrah-pricing-v2.4',
+        entityType: 'QUOTATION',
+        entityId: 'QT-2026-0041',
+        confidence: 0.93,
+        summary: 'Recommended AED 348/sqm for 28mm Double Low-E Tempered IGU (420 sqm)',
+        recommendation: 'Set margin at 26.5% to achieve 79% win probability within 9-day delivery window.',
+        humanOverridden: false,
+        overrideReason: null as string | null,
+        overriddenBy: null as string | null,
+        overriddenAt: null as string | null,
+        createdAt: '2026-12-12T15:10:00Z',
+      },
+      {
+        id: 'aid-102',
+        tenant_id: TENANT_ID,
+        aiModule: 'AI-004 Production Optimizer',
+        modelName: 'yasrah-sched-milp-v3.1',
+        entityType: 'WORK_CENTER',
+        entityId: 'TMP-01',
+        confidence: 0.91,
+        summary: 'Batched 10mm Clear Tempered jobs ahead of 12mm Low-E changeover',
+        recommendation: 'Saves 64 mins furnace thermal ramp time and lifts daily throughput by 11.4%.',
+        humanOverridden: false,
+        overrideReason: null as string | null,
+        overriddenBy: null as string | null,
+        overriddenAt: null as string | null,
+        createdAt: '2026-12-12T11:45:00Z',
+      },
+      {
+        id: 'aid-103',
+        tenant_id: TENANT_ID,
+        aiModule: 'AI-009 Lead Scoring',
+        modelName: 'yasrah-crm-xgb-v2.0',
+        entityType: 'LEAD',
+        entityId: 'lead-1',
+        confidence: 0.89,
+        summary: 'Scored Al Noor Facades Marina Extension lead at 91/100 (Grade A)',
+        recommendation: 'Assign Senior Facade Estimator and schedule site survey within 24h.',
+        humanOverridden: false,
+        overrideReason: null as string | null,
+        overriddenBy: null as string | null,
+        overriddenAt: null as string | null,
+        createdAt: '2026-12-11T17:05:00Z',
+      },
+      {
+        id: 'aid-104',
+        tenant_id: TENANT_ID,
+        aiModule: 'AI-012 Delay Forecast',
+        modelName: 'yasrah-eta-v1.9',
+        entityType: 'PRODUCTION_ORDER',
+        entityId: 'PO-2026-0118',
+        confidence: 0.86,
+        summary: 'Flagged 72% slip risk on IGU Sealant curing line due to Shift B backlog',
+        recommendation: 'Reallocate 18 units to IGU-02 secondary line to protect Friday site crane slot.',
+        humanOverridden: true,
+        overrideReason: 'Customer confirmed crane slot moved to Monday; kept single-line batch for sealant consistency.',
+        overriddenBy: 'Plant Operations Manager',
+        overriddenAt: '2026-12-12T08:30:00Z',
+        createdAt: '2026-12-11T21:15:00Z',
+      },
+    ],
+    documentTemplates: PREDEFINED_TEMPLATES.map((t) => ({ ...t })) as DocumentTemplate[],
   };
 }
 
@@ -946,6 +1237,7 @@ function isStationAllowedForUser(role: string, username: string, stationCode?: s
 
 export function createMockApiHandler() {
   const state = createInitialState();
+  const subV2Engine = createSubscriptionV2Engine({ companies: state.companies });
 
   function recordAudit(
     user: MockUser | null,
@@ -992,6 +1284,28 @@ export function createMockApiHandler() {
   ): ApiResponseResult {
     recordAudit(user, tenantId, method, pathname, 'DENIED', code, message);
     return makeJson({ error: code, code, message }, status);
+  }
+
+  const refreshTokens = new Map<string, { username: string; familyId: string; used: boolean; revoked: boolean }>();
+  let refreshTokenSeq = 1;
+
+  function issueRefreshToken(username: string, familyId?: string): string {
+    const token = `mock-refresh-${username}-${Date.now()}-${refreshTokenSeq++}`;
+    refreshTokens.set(token, {
+      username,
+      familyId: familyId ?? `fam-${username}-${Date.now()}-${refreshTokenSeq}`,
+      used: false,
+      revoked: false,
+    });
+    return token;
+  }
+
+  function revokeRefreshFamily(familyId: string): void {
+    refreshTokens.forEach((entry) => {
+      if (entry.familyId === familyId) {
+        entry.revoked = true;
+      }
+    });
   }
 
   function resolveAuthenticatedUser(headers?: Record<string, string | undefined>): MockUser | null {
@@ -1062,24 +1376,90 @@ export function createMockApiHandler() {
 
     if (pathname === '/api/v1/auth/login' && method === 'POST') {
       const username = String(body.username ?? '').trim().toLowerCase();
-      if (!username) {
-        return makeJson({ error: 'BAD_REQUEST', message: 'Username is required' }, 400);
+      const password = String(body.password ?? '');
+      if (!username || !password) {
+        return makeJson({ error: 'BAD_REQUEST', detail: 'Username and password are required', message: 'Username and password are required' }, 400);
       }
+      const allowedDevPasswords = new Set(['password123', 'admin123', 'AdminPass123456', 'manager123', 'operator123']);
       const matched = state.users.find((u) => u.username === username && u.active);
-      if (!matched) {
-        return makeJson({ error: 'INVALID_CREDENTIALS', message: 'Invalid username or inactive user' }, 401);
+      if (!matched || !allowedDevPasswords.has(password)) {
+        return makeJson(
+          { error: 'INVALID_CREDENTIALS', detail: 'Invalid username or password', message: 'Invalid username or password' },
+          401
+        );
       }
+      const refreshToken = issueRefreshToken(matched.username);
       return makeJson({
         access_token: `mock-token-${matched.username}`,
-        refresh_token: `mock-refresh-${matched.username}`,
+        refresh_token: refreshToken,
         token_type: 'bearer',
         expires_in: 86400,
         user: matched,
       });
     }
 
+    if (pathname === '/api/v1/auth/refresh' && method === 'POST') {
+      const providedToken = String(body.refresh_token ?? '').trim();
+      if (providedToken) {
+        const entry = refreshTokens.get(providedToken);
+        if (!entry) {
+          return makeJson({ error: 'INVALID_REFRESH_TOKEN', detail: 'Invalid refresh token', message: 'Invalid refresh token' }, 401);
+        }
+        if (entry.used || entry.revoked) {
+          revokeRefreshFamily(entry.familyId);
+          return makeJson({ error: 'REFRESH_TOKEN_REUSED', detail: 'Refresh token revoked or reused', message: 'Refresh token revoked or reused' }, 401);
+        }
+        const matched = state.users.find((u) => u.username === entry.username && u.active);
+        if (!matched) {
+          revokeRefreshFamily(entry.familyId);
+          return makeJson({ error: 'INVALID_REFRESH_TOKEN', detail: 'User inactive', message: 'User inactive' }, 401);
+        }
+        entry.used = true;
+        const nextRefreshToken = issueRefreshToken(matched.username, entry.familyId);
+        return makeJson({
+          access_token: `mock-token-${matched.username}`,
+          refresh_token: nextRefreshToken,
+          token_type: 'bearer',
+          expires_in: 86400,
+          user: matched,
+        });
+      }
+      const authed = resolveAuthenticatedUser(input.headers);
+      if (!authed) {
+        return makeJson({ error: 'INVALID_REFRESH_TOKEN', detail: 'Refresh token required', message: 'Refresh token required' }, 401);
+      }
+      return makeJson({
+        access_token: `mock-token-${authed.username}`,
+        refresh_token: issueRefreshToken(authed.username),
+        token_type: 'bearer',
+        expires_in: 86400,
+        user: authed,
+      });
+    }
+
     if (pathname === '/api/v1/auth/logout' && method === 'POST') {
+      const providedToken = String(body.refresh_token ?? '').trim();
+      if (providedToken) {
+        const entry = refreshTokens.get(providedToken);
+        if (entry) {
+          revokeRefreshFamily(entry.familyId);
+        }
+      }
       return makeJson({ message: 'Logged out' });
+    }
+
+    // SIGNED PAYMENT GATEWAY WEBHOOKS (HMAC-SHA256 verified inside engine; no Bearer JWT required)
+    if (method === 'POST' && /^\/api\/v1\/subscriptions\/webhooks\/[a-zA-Z0-9_-]+$/.test(pathname)) {
+      const whRes = subV2Engine.handle({
+        method,
+        pathname,
+        searchParams: url.searchParams,
+        headers: input.headers ?? {},
+        body,
+        rawBody: input.rawBody,
+        actor: null,
+      });
+      if (whRes) return whRes;
     }
 
     // AUTHENTICATION REQUIRED FOR ALL REMAINING /api/* ENDPOINTS
@@ -1093,16 +1473,6 @@ export function createMockApiHandler() {
 
     if (pathname === '/api/v1/auth/me' && method === 'GET') {
       return makeJson(currentUser);
-    }
-
-    if (pathname === '/api/v1/auth/refresh' && method === 'POST') {
-      return makeJson({
-        access_token: `mock-token-${currentUser.username}`,
-        refresh_token: `mock-refresh-${currentUser.username}`,
-        token_type: 'bearer',
-        expires_in: 86400,
-        user: currentUser,
-      });
     }
 
     // TENANT CONTEXT & BOUNDARY ENFORCEMENT
@@ -1123,6 +1493,27 @@ export function createMockApiHandler() {
 
     if (isPlatform && requestedTenantHeader) {
       activeTenantId = requestedTenantHeader;
+    }
+
+    // SUBSCRIPTION MANAGEMENT V2 & CUSTOMER BILLING PORTAL
+    if (pathname.startsWith('/api/v1/subscriptions') || pathname.startsWith('/api/v1/billing/portal')) {
+      const subRes = subV2Engine.handle({
+        method,
+        pathname,
+        searchParams: url.searchParams,
+        headers: input.headers ?? {},
+        body,
+        rawBody: input.rawBody,
+        actor: {
+          id: currentUser.id,
+          username: currentUser.username,
+          role: currentUser.role,
+          tenant_id: currentUser.tenant_id,
+          effectiveRole,
+          isPlatform,
+        },
+      });
+      if (subRes) return subRes;
     }
 
     // PLATFORM ENDPOINTS (/api/v1/platform/*)
@@ -3362,7 +3753,100 @@ export function createMockApiHandler() {
       }
 
       if (pathname === '/api/v1/finance/settings' && method === 'GET') {
-        return makeJson({ currency: 'AED', vat_rate_pct: 5, fiscal_year_start: '01-01', trn_number: '100294857100003' });
+        return makeJson({ currency: 'AED', vat_rate_pct: 5, vatRate: 5, taxCode: 'VAT_5', countryCode: 'AE', fiscal_year_start: '01-01', trn_number: '100294857100003' });
+      }
+
+      if (pathname === '/api/v1/finance/ar/aging' && method === 'GET') {
+        const tenantInvoices = state.invoices.filter((inv) => inv.tenant_id === activeTenantId);
+        const rows = tenantInvoices.map((inv, idx) => {
+          const balance = Number((inv as Record<string, unknown>).balance_due ?? (inv as Record<string, unknown>).balanceDue ?? 0);
+          const daysOverdue = balance <= 0 ? 0 : [0, 14, 42, 68, 95][idx % 5];
+          const bucket = daysOverdue === 0 ? 'CURRENT' : daysOverdue <= 30 ? '1-30 DAYS' : daysOverdue <= 60 ? '31-60 DAYS' : daysOverdue <= 90 ? '61-90 DAYS' : '90+ DAYS';
+          return {
+            invoiceId: inv.id,
+            invoiceNo: String((inv as Record<string, unknown>).invoice_no ?? (inv as Record<string, unknown>).invoiceNo ?? inv.id),
+            customerName: String((inv as Record<string, unknown>).customer_name ?? (inv as Record<string, unknown>).customerName ?? 'Customer'),
+            dueDate: String((inv as Record<string, unknown>).due_date ?? IN_14_DAYS),
+            totalAmount: Number((inv as Record<string, unknown>).total_amount ?? 0),
+            balanceDue: balance,
+            currency: String((inv as Record<string, unknown>).currency ?? 'AED'),
+            daysOverdue,
+            bucket,
+            status: inv.status,
+          };
+        });
+        return makeJson(rows);
+      }
+
+      const remindMatch = pathname.match(/^\/api\/v1\/finance\/invoices\/([^/]+)\/remind$/);
+      if (remindMatch && method === 'POST') {
+        const inv = state.invoices.find((i) => i.id === remindMatch[1]);
+        const invNo = inv ? String((inv as Record<string, unknown>).invoice_no ?? inv.id) : remindMatch[1];
+        return makeJson({
+          sent: true,
+          message: `Automated payment reminder dispatched for ${invNo}`,
+          sentAt: new Date().toISOString(),
+        });
+      }
+
+      const autoInvMatch = pathname.match(/^\/api\/v1\/finance\/invoices\/from-sales-order\/([^/]+)$/);
+      if (autoInvMatch && method === 'POST') {
+        const so = state.salesOrders.find((o) => o.id === autoInvMatch[1]);
+        const subtotal = Number((so as Record<string, unknown> | undefined)?.total_amount ?? (so as Record<string, unknown> | undefined)?.totalAmount ?? 48500);
+        const vat = Math.round(subtotal * 0.05 * 100) / 100;
+        const total = Math.round((subtotal + vat) * 100) / 100;
+        const invoiceNo = `INV-2026-0${40 + state.invoices.length + 1}`;
+        const customerName = String((so as Record<string, unknown> | undefined)?.customer_name ?? (so as Record<string, unknown> | undefined)?.customerName ?? 'Al Noor Facades LLC');
+        const created = {
+          id: `inv-${Date.now()}`,
+          tenant_id: activeTenantId,
+          invoice_no: invoiceNo,
+          invoiceNo,
+          customer_id: String((so as Record<string, unknown> | undefined)?.customer_id ?? 'cust-1'),
+          customer_name: customerName,
+          customerName,
+          issue_date: NOW.slice(0, 10),
+          due_date: IN_14_DAYS,
+          subtotal,
+          vat_amount: vat,
+          vatAmount: vat,
+          total_amount: total,
+          totalAmount: total,
+          paid_amount: 0,
+          balance_due: total,
+          balanceDue: total,
+          status: 'ISSUED',
+          currency: 'AED',
+        };
+        state.invoices.unshift(created as unknown as (typeof state.invoices)[number]);
+        return makeJson(created, 201);
+      }
+
+      if (pathname === '/api/v1/finance/exchange-rates') {
+        if (method === 'GET') {
+          return makeJson(state.financeExchangeRates);
+        }
+        if (method === 'PUT') {
+          const incoming = Array.isArray(body.rates) ? (body.rates as Array<{ currency: string; rateToBase: number }>) : [];
+          for (const item of incoming) {
+            const existing = state.financeExchangeRates.find((r) => r.currency === item.currency);
+            if (existing && Number.isFinite(Number(item.rateToBase)) && Number(item.rateToBase) > 0) {
+              existing.rateToBase = Number(item.rateToBase);
+              existing.updatedAt = new Date().toISOString();
+            }
+          }
+          return makeJson({ updated: true, rates: state.financeExchangeRates });
+        }
+      }
+
+      if (pathname === '/api/v1/finance/budgets' && method === 'GET') {
+        const rows = state.financeBudgets.map((b) => {
+          const varianceAmount = b.budgetAmount - b.actualAmount;
+          const utilizationPct = Math.round((b.actualAmount / Math.max(b.budgetAmount, 1)) * 1000) / 10;
+          const status = utilizationPct > 100 ? 'OVER_BUDGET' : utilizationPct >= 90 ? 'WARNING' : 'ON_TRACK';
+          return { ...b, varianceAmount, utilizationPct, status };
+        });
+        return makeJson({ fiscalYear: 'FY2026', currency: 'AED', rows });
       }
     }
 
@@ -3703,8 +4187,158 @@ export function createMockApiHandler() {
       if (pathname === '/api/glass3d/models' && method === 'GET') {
         return makeJson(state.glass3dModels);
       }
-      if (pathname.startsWith('/api/glass3d/configurations') && method === 'GET') {
-        return makeJson([]);
+      if (pathname === '/api/glass3d/models' && method === 'POST') {
+        if (!userHasModulePerm(currentUser, 'glass3d:create') && !userHasModulePerm(currentUser, 'glass3d:upload')) {
+          return deny(currentUser, activeTenantId, method, pathname, 403, 'FORBIDDEN', 'Glass 3D model creation denied');
+        }
+        const now = new Date().toISOString();
+        const created = {
+          id: `g3d-mod-${Date.now()}`,
+          companyId: activeTenantId,
+          code: String(body.code ?? `G3D-${Date.now().toString().slice(-4)}`),
+          name: String(body.name ?? 'Untitled 3D Model'),
+          description: body.description ? String(body.description) : undefined,
+          categoryId: body.categoryId ? String(body.categoryId) : 'g3d-cat-1',
+          categoryName: 'Curtain Wall IGUs',
+          glassType: String(body.glassType ?? 'IGU'),
+          thicknessMm: Number(body.thicknessMm ?? 24),
+          widthMm: Number(body.widthMm ?? 1200),
+          heightMm: Number(body.heightMm ?? 1800),
+          modelFormat: String(body.modelFormat ?? 'GLB'),
+          isTemplate: Boolean(body.isTemplate),
+          active: true,
+          status: 'DRAFT',
+          version: 1,
+          createdAt: now,
+          updatedAt: now,
+        };
+        state.glass3dModels.push(created);
+        return makeJson(created, 201);
+      }
+      const modelSingleMatch = pathname.match(/^\/api\/glass3d\/models\/([^/]+)$/);
+      if (modelSingleMatch && method === 'GET') {
+        const model = state.glass3dModels.find((m) => m.id === modelSingleMatch[1]);
+        if (!model) return makeJson({ error: 'NOT_FOUND', message: 'Model not found' }, 404);
+        return makeJson(model);
+      }
+      const modelPublishMatch = pathname.match(/^\/api\/glass3d\/models\/([^/]+)\/publish$/);
+      if (modelPublishMatch && method === 'POST') {
+        if (!userHasModulePerm(currentUser, 'glass3d:publish')) {
+          return deny(currentUser, activeTenantId, method, pathname, 403, 'FORBIDDEN', 'Glass 3D model publish denied');
+        }
+        const model = state.glass3dModels.find((m) => m.id === modelPublishMatch[1]);
+        if (!model) return makeJson({ error: 'NOT_FOUND', message: 'Model not found' }, 404);
+        model.status = 'PUBLISHED';
+        model.updatedAt = new Date().toISOString();
+        return makeJson(model);
+      }
+
+      if (pathname === '/api/glass3d/configurations/templates' && method === 'GET') {
+        return makeJson(
+          state.glass3dConfigurations.filter((c) => c.tenant_id === activeTenantId && c.isTemplate)
+        );
+      }
+      if (pathname === '/api/glass3d/configurations' && method === 'GET') {
+        return makeJson(state.glass3dConfigurations.filter((c) => c.tenant_id === activeTenantId));
+      }
+      if (pathname === '/api/glass3d/configurations' && method === 'POST') {
+        if (!userHasModulePerm(currentUser, 'glass3d:create')) {
+          return deny(currentUser, activeTenantId, method, pathname, 403, 'FORBIDDEN', 'Glass 3D configuration create denied');
+        }
+        const now = new Date().toISOString();
+        const created = {
+          ...body,
+          id: `g3d-cfg-${Date.now()}`,
+          tenant_id: activeTenantId,
+          companyId: activeTenantId,
+          code: String(body.code ?? `DES-${Date.now().toString().slice(-5)}`),
+          name: String(body.name ?? 'Custom Glass Design'),
+          isTemplate: Boolean(body.isTemplate),
+          status: 'DRAFT',
+          createdBy: currentUser.username,
+          createdAt: now,
+          updatedAt: now,
+          layers: Array.isArray(body.layers) ? body.layers : [],
+        };
+        state.glass3dConfigurations.push(created);
+        return makeJson(created, 201);
+      }
+      const cfgApproveMatch = pathname.match(/^\/api\/glass3d\/configurations\/([^/]+)\/approve$/);
+      if (cfgApproveMatch && method === 'POST') {
+        if (!userHasModulePerm(currentUser, 'glass3d:approve')) {
+          return deny(currentUser, activeTenantId, method, pathname, 403, 'FORBIDDEN', 'Glass 3D configuration approval denied');
+        }
+        const cfg = state.glass3dConfigurations.find(
+          (c) => c.id === cfgApproveMatch[1] && c.tenant_id === activeTenantId
+        );
+        if (!cfg) return makeJson({ error: 'NOT_FOUND', message: 'Glass 3D configuration not found' }, 404);
+        const now = new Date().toISOString();
+        cfg.status = 'APPROVED';
+        cfg.approvedBy = currentUser.full_name;
+        cfg.approvedAt = now;
+        cfg.updatedAt = now;
+        return makeJson(cfg);
+      }
+      const cfgCloneMatch = pathname.match(/^\/api\/glass3d\/configurations\/([^/]+)\/clone$/);
+      if (cfgCloneMatch && method === 'POST') {
+        if (!userHasModulePerm(currentUser, 'glass3d:create')) {
+          return deny(currentUser, activeTenantId, method, pathname, 403, 'FORBIDDEN', 'Glass 3D configuration clone denied');
+        }
+        const source = state.glass3dConfigurations.find(
+          (c) => c.id === cfgCloneMatch[1] && c.tenant_id === activeTenantId
+        );
+        if (!source) return makeJson({ error: 'NOT_FOUND', message: 'Glass 3D configuration not found' }, 404);
+        const now = new Date().toISOString();
+        const cloned = {
+          ...source,
+          id: `g3d-cfg-${Date.now()}`,
+          code: `${source.code}-COPY`,
+          name: `${source.name} (Copy)`,
+          status: 'DRAFT',
+          approvedBy: undefined,
+          approvedAt: undefined,
+          createdAt: now,
+          updatedAt: now,
+        };
+        state.glass3dConfigurations.push(cloned);
+        return makeJson(cloned, 201);
+      }
+      const cfgSingleMatch = pathname.match(/^\/api\/glass3d\/configurations\/([^/]+)$/);
+      if (cfgSingleMatch) {
+        const idx = state.glass3dConfigurations.findIndex(
+          (c) => c.id === cfgSingleMatch[1] && c.tenant_id === activeTenantId
+        );
+        if (idx === -1) return makeJson({ error: 'NOT_FOUND', message: 'Glass 3D configuration not found' }, 404);
+        const cfg = state.glass3dConfigurations[idx];
+        if (method === 'GET') {
+          return makeJson(cfg);
+        }
+        if (method === 'PUT') {
+          if (!userHasModulePerm(currentUser, 'glass3d:edit')) {
+            return deny(currentUser, activeTenantId, method, pathname, 403, 'FORBIDDEN', 'Glass 3D configuration edit denied');
+          }
+          if (cfg.status === 'APPROVED') {
+            return deny(currentUser, activeTenantId, method, pathname, 409, 'IMMUTABLE_CONFIG', 'Approved configuration cannot be modified');
+          }
+          const updated = {
+            ...cfg,
+            ...body,
+            id: cfg.id,
+            tenant_id: cfg.tenant_id,
+            companyId: cfg.companyId,
+            status: cfg.status,
+            updatedAt: new Date().toISOString(),
+          };
+          state.glass3dConfigurations[idx] = updated;
+          return makeJson(updated);
+        }
+        if (method === 'DELETE') {
+          if (!userHasModulePerm(currentUser, 'glass3d:edit')) {
+            return deny(currentUser, activeTenantId, method, pathname, 403, 'FORBIDDEN', 'Glass 3D configuration delete denied');
+          }
+          state.glass3dConfigurations.splice(idx, 1);
+          return makeJson({ deleted: true });
+        }
       }
     }
 
@@ -3723,12 +4357,961 @@ export function createMockApiHandler() {
       return makeJson({ utilization_pct: 78, available_hours: 160, scheduled_hours: 125, work_centers: state.workCenters });
     }
 
+    // CRM COMMERCIAL EXTENSIONS (AI-009 Lead Score, Support Tickets, WhatsApp, Email Automation)
+    const leadScoreMatch = pathname.match(/^\/api\/v1\/crm\/leads\/([^/]+)\/score$/);
+    if (leadScoreMatch && method === 'GET') {
+      const lead = state.leads.find((l) => l.id === leadScoreMatch[1]);
+      const estValue = Number((lead as Record<string, unknown> | undefined)?.estimated_value ?? (lead as Record<string, unknown> | undefined)?.estimatedValue ?? 120000);
+      const status = String((lead as Record<string, unknown> | undefined)?.status ?? 'NEW').toUpperCase();
+      const source = String((lead as Record<string, unknown> | undefined)?.source ?? 'REFERRAL').toUpperCase();
+      let score = 52;
+      if (estValue >= 250000) score += 24;
+      else if (estValue >= 100000) score += 16;
+      else if (estValue >= 40000) score += 8;
+      if (status === 'QUALIFIED' || status === 'PROPOSAL') score += 16;
+      else if (status === 'CONTACTED') score += 8;
+      if (source === 'REFERRAL' || source === 'ARCHITECT') score += 10;
+      else if (source === 'WEBSITE') score += 6;
+      score = Math.min(98, Math.max(25, score));
+      const grade = score >= 85 ? 'A' : score >= 70 ? 'B' : score >= 55 ? 'C' : 'D';
+      const winProbability = Math.min(92, Math.round(score * 0.88));
+      const signals = [
+        estValue >= 100000 ? `High commercial deal size (AED ${estValue.toLocaleString()})` : `Standard project size (AED ${estValue.toLocaleString()})`,
+        `Pipeline engagement stage: ${status}`,
+        `Lead acquisition channel: ${source}`,
+      ];
+      const recommendedAction =
+        score >= 80
+          ? 'Fast-track site survey and assign Senior Facade Estimator within 24 hours.'
+          : score >= 65
+            ? 'Send architectural glazing specification deck and schedule technical discovery call.'
+            : 'Enroll in 72h automated nurture sequence and qualify budget timeline.';
+      return makeJson({ leadId: leadScoreMatch[1], score, grade, winProbability, signals, recommendedAction });
+    }
+
+    if (pathname === '/api/v1/crm/tickets') {
+      if (method === 'GET') {
+        const statusFilter = url.searchParams.get('status');
+        let list = state.crmTickets.filter((t) => t.tenant_id === activeTenantId);
+        if (statusFilter) list = list.filter((t) => t.status === statusFilter);
+        return makeJson(list);
+      }
+      if (method === 'POST') {
+        const priority = (String(body.priority ?? 'MEDIUM').toUpperCase() as 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL');
+        const slaMap = { CRITICAL: 4, HIGH: 8, MEDIUM: 24, LOW: 48 };
+        const created = {
+          id: `tkt-${Date.now()}`,
+          tenant_id: activeTenantId,
+          ticketNo: `TKT-2026-0${143 + state.crmTickets.length}`,
+          customerId: String(body.customerId ?? 'cust-1'),
+          customerName: String(body.customerName ?? 'Al Noor Facades LLC'),
+          subject: String(body.subject ?? 'Customer Support Request'),
+          category: String(body.category ?? 'GENERAL'),
+          priority,
+          status: 'OPEN' as const,
+          slaHours: slaMap[priority] ?? 24,
+          assignedTo: String(body.assignedTo ?? 'Customer Success Desk'),
+          resolutionNotes: '',
+          createdAt: new Date().toISOString(),
+          resolvedAt: null as string | null,
+        };
+        state.crmTickets.unshift(created);
+        return makeJson(created, 201);
+      }
+    }
+
+    const resolveTicketMatch = pathname.match(/^\/api\/v1\/crm\/tickets\/([^/]+)\/resolve$/);
+    if (resolveTicketMatch && method === 'POST') {
+      const ticket = state.crmTickets.find((t) => t.id === resolveTicketMatch[1]);
+      if (!ticket) return makeJson({ error: 'NOT_FOUND', message: 'Ticket not found' }, 404);
+      ticket.status = 'RESOLVED';
+      ticket.resolutionNotes = String(body.resolutionNotes ?? 'Resolved and confirmed with customer.');
+      ticket.resolvedAt = new Date().toISOString();
+      return makeJson(ticket);
+    }
+
+    if (pathname === '/api/v1/crm/communications/whatsapp' && method === 'POST') {
+      const phone = String(body.phone ?? '+971501234567');
+      const message = String(body.message ?? '');
+      const comm = {
+        id: `comm-${Date.now()}`,
+        tenant_id: activeTenantId,
+        customer_id: String(body.customerId ?? 'cust-1'),
+        customer_name: String(body.customerName ?? 'Al Noor Facades LLC'),
+        channel: 'WHATSAPP',
+        direction: 'OUTBOUND',
+        subject: body.templateCode ? `WhatsApp Template: ${String(body.templateCode)}` : `WhatsApp to ${phone}`,
+        summary: message,
+        logged_by: currentUser.full_name,
+        created_at: new Date().toISOString(),
+      };
+      state.crmCommunications.unshift(comm as unknown as (typeof state.crmCommunications)[number]);
+      return makeJson({ delivered: true, provider: 'WhatsApp Business Cloud API', phone, communication: comm }, 201);
+    }
+
+    if (pathname === '/api/v1/crm/email-automations' && method === 'GET') {
+      return makeJson(state.crmEmailAutomations.filter((e) => e.tenant_id === activeTenantId));
+    }
+
+    const emailAutoPatchMatch = pathname.match(/^\/api\/v1\/crm\/email-automations\/([^/]+)$/);
+    if (emailAutoPatchMatch && method === 'PATCH') {
+      const rule = state.crmEmailAutomations.find((e) => e.id === emailAutoPatchMatch[1]);
+      if (!rule) return makeJson({ error: 'NOT_FOUND', message: 'Automation rule not found' }, 404);
+      if (typeof body.active === 'boolean') rule.active = body.active;
+      return makeJson(rule);
+    }
+
+    const emailAutoTriggerMatch = pathname.match(/^\/api\/v1\/crm\/email-automations\/([^/]+)\/trigger$/);
+    if (emailAutoTriggerMatch && method === 'POST') {
+      const rule = state.crmEmailAutomations.find((e) => e.id === emailAutoTriggerMatch[1]);
+      if (!rule) return makeJson({ error: 'NOT_FOUND', message: 'Automation rule not found' }, 404);
+      rule.sentCount += 1;
+      rule.lastRunAt = new Date().toISOString();
+      return makeJson({ triggered: true, rule });
+    }
+
+    // SALES COMMERCIAL EXTENSIONS (Forecast, Approval Thresholds, Contracts & E-Sign, Recurring Orders)
+    if (pathname === '/api/v1/sales/approval-thresholds') {
+      if (method === 'GET') {
+        return makeJson(state.salesDiscountThresholds.filter((t) => t.tenant_id === activeTenantId));
+      }
+      if (method === 'PUT') {
+        const incoming = Array.isArray(body.thresholds) ? (body.thresholds as Array<Record<string, unknown>>) : [];
+        for (const item of incoming) {
+          const existing = state.salesDiscountThresholds.find((t) => t.id === item.id);
+          if (existing) {
+            existing.maxDiscountPct = Number(item.maxDiscountPct ?? existing.maxDiscountPct);
+            existing.maxQuoteValue = Number(item.maxQuoteValue ?? existing.maxQuoteValue);
+            existing.escalationTarget = String(item.escalationTarget ?? existing.escalationTarget);
+            existing.autoApproveEnabled = Boolean(item.autoApproveEnabled ?? existing.autoApproveEnabled);
+          }
+        }
+        return makeJson({ updated: true, thresholds: state.salesDiscountThresholds });
+      }
+    }
+
+    if (pathname === '/api/v1/sales/forecast' && method === 'GET') {
+      const tenantQuotes = state.quotations.filter((q) => q.tenant_id === activeTenantId);
+      const quoteSum = tenantQuotes.reduce((acc, q) => acc + Number((q as Record<string, unknown>).total_amount ?? (q as Record<string, unknown>).totalAmount ?? 145000), 0);
+      const baseTotal = Math.max(quoteSum, 1420000);
+      return makeJson({
+        totalPipelineValue: Math.round(baseTotal),
+        weightedPipelineValue: Math.round(baseTotal * 0.64),
+        expectedWinRatePct: 68.5,
+        avgDealSize: Math.round(baseTotal / Math.max(tenantQuotes.length, 4)),
+        monthlyForecast: [
+          { month: 'Jan', committed: 320000, weighted: 410000, bestCase: 520000 },
+          { month: 'Feb', committed: 385000, weighted: 470000, bestCase: 590000 },
+          { month: 'Mar', committed: 440000, weighted: 560000, bestCase: 710000 },
+          { month: 'Apr', committed: 495000, weighted: 625000, bestCase: 780000 },
+          { month: 'May', committed: 520000, weighted: 680000, bestCase: 840000 },
+          { month: 'Jun', committed: 590000, weighted: 745000, bestCase: 920000 },
+        ],
+        stageBreakdown: [
+          { stage: 'Enquiry & Spec', count: Math.max(state.salesEnquiries.length, 6), value: 480000, probabilityPct: 25 },
+          { stage: 'Draft / Under Estimation', count: 4, value: 360000, probabilityPct: 45 },
+          { stage: 'Quotation Sent', count: Math.max(tenantQuotes.length, 5), value: 640000, probabilityPct: 65 },
+          { stage: 'Contract / E-Sign', count: state.salesContracts.length, value: 929500, probabilityPct: 90 },
+          { stage: 'Confirmed Orders', count: state.salesOrders.length, value: 815000, probabilityPct: 100 },
+        ],
+      });
+    }
+
+    if (pathname === '/api/v1/sales/contracts') {
+      if (method === 'GET') {
+        return makeJson(state.salesContracts.filter((c) => c.tenant_id === activeTenantId));
+      }
+      if (method === 'POST') {
+        const created = {
+          id: `ctr-${Date.now()}`,
+          tenant_id: activeTenantId,
+          contractNo: `CTR-2026-00${90 + state.salesContracts.length}`,
+          title: String(body.title ?? 'Architectural Glass Supply Agreement'),
+          customerId: String(body.customerId ?? 'cust-1'),
+          customerName: String(body.customerName ?? 'Al Noor Facades LLC'),
+          salesOrderId: body.salesOrderId ? String(body.salesOrderId) : '',
+          quotationId: body.quotationId ? String(body.quotationId) : '',
+          valueAmount: Number(body.valueAmount ?? 250000),
+          currency: String(body.currency ?? 'AED'),
+          startDate: String(body.startDate ?? NOW.slice(0, 10)),
+          endDate: String(body.endDate ?? '2027-12-31'),
+          status: 'SENT_FOR_SIGNATURE' as const,
+          signedBy: null as string | null,
+          signerTitle: null as string | null,
+          signedAt: null as string | null,
+          signatureHash: null as string | null,
+          signatureImage: null as string | null,
+          termsSummary: String(body.termsSummary ?? 'Standard Yasrah Glass Supply & Installation Terms (EN 1279-5 / ASTM C1048).'),
+        };
+        state.salesContracts.unshift(created);
+        return makeJson(created, 201);
+      }
+    }
+
+    const signContractMatch = pathname.match(/^\/api\/v1\/sales\/contracts\/([^/]+)\/sign$/);
+    if (signContractMatch && method === 'POST') {
+      const contract = state.salesContracts.find((c) => c.id === signContractMatch[1]);
+      if (!contract) return makeJson({ error: 'NOT_FOUND', message: 'Contract not found' }, 404);
+      const signedAt = new Date().toISOString();
+      const signerName = String(body.signedBy ?? currentUser.full_name);
+      contract.status = 'SIGNED';
+      contract.signedBy = signerName;
+      contract.signerTitle = String(body.signerTitle ?? 'Authorized Signatory');
+      contract.signedAt = signedAt;
+      contract.signatureImage = body.signatureImage ? String(body.signatureImage) : null;
+      contract.signatureHash = `sha256:${Buffer.from(`${contract.contractNo}|${signerName}|${signedAt}`).toString('hex').slice(0, 48)}`;
+      return makeJson(contract);
+    }
+
+    const recurringOrderMatch = pathname.match(/^\/api\/v1\/sales\/sales-orders\/([^/]+)\/recurring$/);
+    if (recurringOrderMatch && method === 'POST') {
+      const sourceOrder = state.salesOrders.find((o) => o.id === recurringOrderMatch[1]);
+      if (!sourceOrder) return makeJson({ error: 'NOT_FOUND', message: 'Sales order not found' }, 404);
+      const cloned = {
+        ...sourceOrder,
+        id: `so-${Date.now()}`,
+        order_no: `SO-2026-R${state.salesOrders.length + 1}`,
+        orderNo: `SO-2026-R${state.salesOrders.length + 1}`,
+        status: 'CONFIRMED',
+        created_at: new Date().toISOString(),
+      };
+      state.salesOrders.unshift(cloned as unknown as (typeof state.salesOrders)[number]);
+      return makeJson(cloned, 201);
+    }
+
+    // PROCUREMENT COMMERCIAL EXTENSIONS (Supplier Scorecards, Auto-Reorder Triggers, Supplier Contracts)
+    if (pathname === '/api/v1/procurement/supplier-scorecards' && method === 'GET') {
+      const tenantSuppliers = state.suppliers.filter((s) => s.tenant_id === activeTenantId);
+      const presets = [
+        { otd: 96.4, qual: 98.8, lead: 5, price: 91, orders: 42, spend: 942000 },
+        { otd: 92.1, qual: 97.2, lead: 7, price: 88, orders: 29, spend: 389000 },
+        { otd: 84.5, qual: 94.0, lead: 11, price: 85, orders: 18, spend: 214500 },
+      ];
+      const cards = tenantSuppliers.map((sup, idx) => {
+        const p = presets[idx % presets.length];
+        const composite = Math.round((p.otd * 0.35 + p.qual * 0.35 + p.price * 0.2 + Math.max(0, 100 - p.lead * 4) * 0.1) * 10) / 10;
+        const tier = composite >= 92 ? 'PREFERRED' : composite >= 85 ? 'APPROVED' : 'WATCHLIST';
+        return {
+          supplierId: sup.id,
+          supplierName: sup.name,
+          tier,
+          onTimeDeliveryPct: p.otd,
+          qualityPassPct: p.qual,
+          avgLeadTimeDays: p.lead,
+          priceCompetitivenessScore: p.price,
+          compositeScore: composite,
+          totalOrders: p.orders,
+          ytdSpend: p.spend,
+          currency: 'AED',
+        };
+      });
+      return makeJson(cards);
+    }
+
+    if (pathname === '/api/v1/procurement/auto-reorder-triggers' && method === 'GET') {
+      const preferredSup = state.suppliers.find((s) => s.tenant_id === activeTenantId);
+      const triggers = [
+        {
+          materialId: 'mat-low-e-6',
+          materialCode: 'GLS-LOWE-6MM',
+          materialName: '6mm Low-E Solar Control Jumbo Sheet (3210×2250mm)',
+          availableQty: 18,
+          reorderLevel: 45,
+          suggestedOrderQty: 60,
+          unit: 'SHEETS',
+          preferredSupplierId: preferredSup?.id ?? 'sup-1',
+          preferredSupplierName: preferredSup?.name ?? 'Gulf Float Glass Industries',
+          estimatedCost: 46800,
+          urgency: 'CRITICAL',
+        },
+        {
+          materialId: 'mat-pvb-152',
+          materialCode: 'PVB-ACOUSTIC-152',
+          materialName: '1.52mm Acoustic PVB Interlayer Roll',
+          availableQty: 4,
+          reorderLevel: 10,
+          suggestedOrderQty: 12,
+          unit: 'ROLLS',
+          preferredSupplierId: state.suppliers[1]?.id ?? 'sup-2',
+          preferredSupplierName: state.suppliers[1]?.name ?? 'EuroPVB Interlayer Polymers',
+          estimatedCost: 28400,
+          urgency: 'HIGH',
+        },
+        {
+          materialId: 'mat-silicone-ig',
+          materialCode: 'SEAL-SIL-2K',
+          materialName: 'Structural 2-Part IGU Secondary Silicone Drum',
+          availableQty: 7,
+          reorderLevel: 12,
+          suggestedOrderQty: 15,
+          unit: 'DRUMS',
+          preferredSupplierId: state.suppliers[1]?.id ?? 'sup-2',
+          preferredSupplierName: state.suppliers[1]?.name ?? 'AluSpacer & Sealant Systems FZCO',
+          estimatedCost: 19500,
+          urgency: 'MEDIUM',
+        },
+      ];
+      return makeJson(triggers);
+    }
+
+    if (pathname === '/api/v1/procurement/auto-reorder-triggers/create-po' && method === 'POST') {
+      const poNo = `PO-2026-AUTO-${state.purchaseOrders.length + 101}`;
+      const sup = state.suppliers.find((s) => s.id === body.supplierId) ?? state.suppliers[0];
+      const createdPo = {
+        id: `po-${Date.now()}`,
+        tenant_id: activeTenantId,
+        po_number: poNo,
+        supplier_id: sup?.id ?? 'sup-1',
+        supplier_name: sup?.name ?? 'Gulf Float Glass Industries',
+        order_date: NOW.slice(0, 10),
+        expected_delivery_date: IN_14_DAYS,
+        status: 'DRAFT',
+        total_amount: Number(body.estimatedCost ?? 25000),
+        currency: 'AED',
+        notes: `Auto-generated from Low-Stock Trigger for ${String(body.materialName ?? 'Raw Glass')} (Qty: ${Number(body.quantity ?? 10)})`,
+        created_by_user_id: currentUser.id,
+      };
+      state.purchaseOrders.unshift(createdPo as unknown as (typeof state.purchaseOrders)[number]);
+      return makeJson(createdPo, 201);
+    }
+
+    if (pathname === '/api/v1/procurement/supplier-contracts' && method === 'GET') {
+      return makeJson(state.supplierContracts.filter((c) => c.tenant_id === activeTenantId));
+    }
+
+    // AI INTELLIGENCE SUITE (AI-001 through AI-020)
+    if (pathname.startsWith('/api/v1/ai/')) {
+      const logAiDecision = (aiModule: string, modelName: string, entityType: string, entityId: string | null, confidence: number, summary: string, recommendation: string) => {
+        const rec = {
+          id: `aid-${Date.now()}-${state.aiAuditDecisions.length + 1}`,
+          tenant_id: activeTenantId,
+          aiModule,
+          modelName,
+          entityType,
+          entityId: entityId ?? '',
+          confidence,
+          summary,
+          recommendation,
+          humanOverridden: false,
+          overrideReason: null as string | null,
+          overriddenBy: null as string | null,
+          overriddenAt: null as string | null,
+          createdAt: new Date().toISOString(),
+        };
+        state.aiAuditDecisions.unshift(rec);
+        return rec;
+      };
+
+      if (pathname === '/api/v1/ai/quotation-assist' && method === 'POST') {
+        const area = Math.max(1, Number(body.totalAreaSqm ?? 250));
+        const glassType = String(body.glassType ?? 'DOUBLE_LOW_E');
+        const thickness = Number(body.thicknessMm ?? 24);
+        const urgency = String(body.urgency ?? 'STANDARD');
+        const baseRate = glassType.includes('TRIPLE') ? 465 : glassType.includes('LAMINATED') ? 390 : glassType.includes('LOW_E') ? 345 : 220;
+        const thicknessFactor = thickness > 24 ? 1.12 : 1.0;
+        const urgencyFactor = urgency === 'EXPRESS' ? 1.15 : 1.0;
+        const volumeDiscount = area >= 500 ? 0.94 : area >= 200 ? 0.97 : 1.0;
+        const unitPrice = Math.round(baseRate * thicknessFactor * urgencyFactor * volumeDiscount);
+        const subtotal = Math.round(unitPrice * area);
+        const marginPct = urgency === 'EXPRESS' ? 31.0 : area >= 500 ? 24.5 : 27.5;
+        const winProb = urgency === 'EXPRESS' ? 74 : area >= 500 ? 81 : 78;
+        const leadDays = urgency === 'EXPRESS' ? 5 : Math.max(7, Math.min(21, Math.ceil(area / 45)));
+        const audit = logAiDecision(
+          'AI-001 Quotation Assist',
+          'yasrah-pricing-v2.4',
+          'QUOTATION',
+          null,
+          0.93,
+          `Priced ${area} sqm of ${glassType} (${thickness}mm) at AED ${unitPrice}/sqm`,
+          `Suggested margin ${marginPct}% with ${winProb}% win probability and ${leadDays}-day delivery.`
+        );
+        return makeJson({
+          recommendedUnitPriceSqm: unitPrice,
+          recommendedSubtotal: subtotal,
+          suggestedMarginPct: marginPct,
+          winProbabilityPct: winProb,
+          leadTimeDays: leadDays,
+          confidence: 0.93,
+          rationale: [
+            `Benchmarked against 38 historical ${glassType} facade tenders in GCC region.`,
+            `Volume tier (${area} sqm) supports ${Math.round((1 - volumeDiscount) * 100)}% material yield optimization.`,
+            `Current tempering furnace utilization allows ${leadDays}-day committed dispatch.`,
+          ],
+          auditDecisionId: audit.id,
+        });
+      }
+
+      if (pathname === '/api/v1/ai/document-extract' && method === 'POST') {
+        const rawText = String(body.rawText ?? '');
+        const docType = String(body.documentType ?? 'SUPPLIER_INVOICE');
+        const fileName = String(body.fileName ?? 'document.pdf');
+        const amountMatch = rawText.match(/(\d[\d,]*(?:\.\d{1,2})?)/);
+        const detectedAmount = amountMatch ? Number(amountMatch[1].replace(/,/g, '')) : 42500;
+        const audit = logAiDecision(
+          'AI-002 Document Extraction',
+          'yasrah-doc-ocr-v2.2',
+          docType,
+          fileName,
+          0.95,
+          `Extracted structured fields & 2 line items from ${fileName}`,
+          'Ready for 3-way PO/GRN matching with zero TRN checksum discrepancies.'
+        );
+        return makeJson({
+          documentType: docType,
+          extractedFields: {
+            documentNo: `DOC-${Date.now().toString().slice(-5)}`,
+            vendorName: rawText.toLowerCase().includes('gulf') ? 'Gulf Float Glass Industries' : 'AluSpacer & Sealant Systems FZCO',
+            trnNumber: '100294857100003',
+            issueDate: NOW.slice(0, 10),
+            currency: 'AED',
+            totalAmount: detectedAmount,
+          },
+          lineItems: [
+            { description: '6mm Low-E Tempered Jumbo Glass Sheet', qty: 40, unitPrice: Math.round(detectedAmount * 0.7 / 40), total: Math.round(detectedAmount * 0.7) },
+            { description: '16mm Warm-Edge Aluminum Spacer Bar & Desiccant', qty: 120, unitPrice: Math.round(detectedAmount * 0.3 / 120), total: Math.round(detectedAmount * 0.3) },
+          ],
+          confidence: 0.95,
+          warnings: rawText.trim().length < 20 ? ['Short input sample — supplemented with ERP supplier master defaults.'] : [],
+          auditDecisionId: audit.id,
+        });
+      }
+
+      if (pathname === '/api/v1/ai/demand-forecast' && method === 'GET') {
+        const horizon = Number(url.searchParams.get('horizonMonths') ?? 6);
+        const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'].slice(0, Math.min(12, Math.max(3, horizon)));
+        const series = months.map((m, idx) => {
+          const hist = Math.round(4100 + idx * 240 + (idx % 2) * 180);
+          const fc = Math.round(hist * 1.14);
+          return { month: m, historicalSqm: hist, forecastSqm: fc, lowerBound: Math.round(fc * 0.92), upperBound: Math.round(fc * 1.09) };
+        });
+        const projectedAreaSqm = series.reduce((s, r) => s + r.forecastSqm, 0);
+        return makeJson({
+          horizonMonths: series.length,
+          projectedAreaSqm,
+          projectedRevenue: Math.round(projectedAreaSqm * 338),
+          growthTrendPct: 14.2,
+          confidence: 0.91,
+          series,
+          drivers: [
+            'High-rise facade curtain wall pipeline up +18% QoQ in Dubai & Riyadh',
+            'Acoustic laminated partition demand expanding ahead of Q2 office fit-outs',
+            'Double Low-E Argon IGU accounts for 64% of projected tempering furnace load',
+          ],
+        });
+      }
+
+      if (pathname === '/api/v1/ai/production-optimize' && method === 'POST') {
+        const orders = state.orders.filter((o) => o.tenant_id === activeTenantId).slice(0, 6);
+        const schedule = (orders.length > 0 ? orders : [{ order_no: 'PO-2026-0118', customer_name: 'Al Noor Facades' }]).map((o, idx) => ({
+          sequence: idx + 1,
+          orderNo: String((o as Record<string, unknown>).order_no ?? `PO-2026-01${18 + idx}`),
+          workCenter: ['CUT-01', 'EDG-01', 'TMP-01', 'IGU-01'][idx % 4],
+          glassSpec: ['10mm Clear Tempered', '28mm Double Low-E IGU', '12.76mm Acoustic Laminated', '8mm Ultra-Clear'][idx % 4],
+          estimatedHours: Number((2.5 + (idx % 3) * 1.4).toFixed(1)),
+          priority: idx < 2 ? 'URGENT' : 'HIGH',
+          reason: idx % 2 === 0 ? 'Grouped by thickness to eliminate furnace temperature ramp-down' : 'Prioritized to meet confirmed site crane delivery slot',
+        }));
+        const audit = logAiDecision(
+          'AI-004 Production Optimizer',
+          'yasrah-sched-milp-v3.1',
+          'PRODUCTION_SCHEDULE',
+          null,
+          0.92,
+          `Sequenced ${schedule.length} production orders across Cutting, Edging, Tempering & IGU`,
+          'Lifts furnace throughput by +12.6% and saves 78 minutes of thermal changeover time.'
+        );
+        return makeJson({
+          currentBottleneck: 'TMP-01 Horizontal Tempering Furnace (89% load)',
+          throughputGainPct: 12.6,
+          setupTimeSavedMins: 78,
+          schedule,
+          confidence: 0.92,
+          auditDecisionId: audit.id,
+        });
+      }
+
+      if (pathname === '/api/v1/ai/material-optimize' && method === 'POST') {
+        const glassType = String(body.glassType ?? '6mm Low-E Clear');
+        const partsCount = Number(body.requiredPartsCount ?? 48);
+        const audit = logAiDecision(
+          'AI-005 Material Optimizer',
+          'yasrah-nest-2d-v3.0',
+          'CUTTING_NEST',
+          glassType,
+          0.94,
+          `2D guillotine nesting + remnant matching for ${partsCount} ${glassType} lites`,
+          'Achieves 93.4% sheet yield and reuses 7 warehouse remnants saving AED 6,420.'
+        );
+        return makeJson({
+          estimatedYieldPct: 93.4,
+          wasteReductionPct: 6.8,
+          remnantsMatched: 7,
+          estimatedSavingsAmount: 6420,
+          currency: 'AED',
+          recommendations: [
+            `Match 7 stored offcut remnants in Rack R-02 before cutting fresh ${glassType} jumbo sheets.`,
+            'Enable 90° grain-neutral rotation on clear float sub-lites to eliminate 3.1% trim scrap.',
+            'Auto-register remaining >600×900mm offcuts into Glass Remnant Inventory with QR labels.',
+          ],
+          confidence: 0.94,
+          auditDecisionId: audit.id,
+        });
+      }
+
+      if (pathname === '/api/v1/ai/anomalies' && method === 'GET') {
+        return makeJson({
+          scannedModules: 14,
+          anomalies: [
+            {
+              id: 'anom-1',
+              module: 'Production / Tempering',
+              severity: 'HIGH',
+              metric: 'Thermal Breakage Rate (TMP-01)',
+              deviationPct: 34.2,
+              description: 'Breakage on 12mm Low-E batches rose from 1.1% baseline to 1.48% during Shift B.',
+              recommendedAction: 'Inspect ceramic roller alignment and recalibrate top-convection thermocouple zone 3.',
+              detectedAt: '2026-12-12T18:20:00Z',
+            },
+            {
+              id: 'anom-2',
+              module: 'Finance / Accounts Receivable',
+              severity: 'MEDIUM',
+              metric: 'Overdue DSO Aging',
+              deviationPct: 21.5,
+              description: '2 commercial facade invoices crossed 45-day payment threshold beyond Net-30 terms.',
+              recommendedAction: 'Dispatch automated payment reminders and hold next optional credit limit expansion.',
+              detectedAt: '2026-12-12T14:05:00Z',
+            },
+            {
+              id: 'anom-3',
+              module: 'Procurement / Inventory',
+              severity: 'CRITICAL',
+              metric: '6mm Low-E Jumbo Stock Cover',
+              deviationPct: -60.0,
+              description: 'Available stock (18 sheets) is below 5-day production cover for confirmed Marina Bay batches.',
+              recommendedAction: 'Release Auto-Reorder Draft PO to Gulf Float Glass Industries immediately.',
+              detectedAt: '2026-12-13T01:10:00Z',
+            },
+          ],
+        });
+      }
+
+      if (pathname === '/api/v1/ai/executive-insights' && method === 'GET') {
+        return makeJson({
+          healthScore: 94,
+          headline: 'Operations at 94/100 commercial health — strong Q1 glazing backlog with 1 material reorder priority.',
+          kpis: [
+            { label: 'Projected 30d Revenue', value: 'AED 1.48M', trend: '+14.2%', sentiment: 'positive' },
+            { label: 'On-Time Delivery Forecast', value: '95.8%', trend: '+2.4%', sentiment: 'positive' },
+            { label: 'Avg Glass Yield', value: '93.1%', trend: '+1.9%', sentiment: 'positive' },
+            { label: 'Low-Stock Alerts', value: '3 SKUs', trend: '1 Critical', sentiment: 'warning' },
+          ],
+          insights: [
+            {
+              category: 'Commercial Growth',
+              title: 'AED 929.5K in contracts ready for e-signature & revenue recognition',
+              impact: '+AED 284.5K immediate backlog conversion',
+              action: 'Open Contracts & E-Sign',
+              route: '/sales',
+            },
+            {
+              category: 'Supply Chain Protection',
+              title: '6mm Low-E jumbo sheet cover below 5-day threshold',
+              impact: 'Protects 3 active curtain wall production orders',
+              action: 'Create Auto-Reorder PO',
+              route: '/purchasing',
+            },
+            {
+              category: 'Shop-Floor Efficiency',
+              title: 'Tempering batch resequencing unlocks +12.6% daily capacity',
+              impact: 'Saves 78 mins/day furnace changeover',
+              action: 'Review Production Plan',
+              route: '/planning',
+            },
+          ],
+          generatedAt: new Date().toISOString(),
+        });
+      }
+
+      if (pathname === '/api/v1/ai/recommendations' && method === 'GET') {
+        const mod = url.searchParams.get('module') ?? 'EXECUTIVE';
+        return makeJson({
+          moduleKey: mod,
+          recommendations: [
+            { title: 'Approve high-score Grade A leads with AI-009 scoring', impact: '+19% faster quote turnaround', priority: 'HIGH', actionLabel: 'Open CRM', route: '/crm' },
+            { title: 'Activate remnant-first nesting for 6mm & 10mm cutting runs', impact: 'AED 6,420/week material savings', priority: 'MEDIUM', actionLabel: 'Open Glass Engineering', route: '/glass-configurations' },
+            { title: 'Send automated reminders on 30+ day AR balances', impact: 'Improves cash conversion by 8 days', priority: 'HIGH', actionLabel: 'Open Finance', route: '/finance' },
+          ],
+        });
+      }
+
+      if (pathname === '/api/v1/ai/lead-score' && method === 'POST') {
+        const val = Number(body.estimatedValue ?? 180000);
+        const eng = Number(body.engagementCount ?? 4);
+        const score = Math.min(98, Math.max(30, Math.round(48 + Math.min(28, val / 10000) + eng * 4)));
+        const grade = score >= 85 ? 'A' : score >= 70 ? 'B' : score >= 55 ? 'C' : 'D';
+        const audit = logAiDecision(
+          'AI-009 Lead Scoring',
+          'yasrah-crm-xgb-v2.0',
+          'LEAD',
+          body.leadId ? String(body.leadId) : null,
+          0.9,
+          `Scored ${String(body.companyName ?? 'Lead')} at ${score}/100 (Grade ${grade})`,
+          'Prioritize technical estimation and site survey scheduling.'
+        );
+        return makeJson({
+          score,
+          grade,
+          winProbability: Math.round(score * 0.87),
+          signals: [`Deal value AED ${val.toLocaleString()}`, `${eng} verified technical touchpoints`, `Source: ${String(body.source ?? 'ARCHITECT')}`],
+          recommendedNextStep: score >= 80 ? 'Dispatch site survey engineer within 24h' : 'Send technical glazing specification & follow up in 48h',
+          auditDecisionId: audit.id,
+        });
+      }
+
+      if (pathname === '/api/v1/ai/audit-decisions' && method === 'GET') {
+        return makeJson(state.aiAuditDecisions.filter((a) => a.tenant_id === activeTenantId));
+      }
+
+      const aiOverrideMatch = pathname.match(/^\/api\/v1\/ai\/audit-decisions\/([^/]+)\/override$/);
+      if (aiOverrideMatch && method === 'POST') {
+        const decision = state.aiAuditDecisions.find((a) => a.id === aiOverrideMatch[1]);
+        if (!decision) return makeJson({ error: 'NOT_FOUND', message: 'AI decision not found' }, 404);
+        decision.humanOverridden = true;
+        decision.overrideReason = String(body.overrideReason ?? 'Manual operator override applied');
+        decision.overriddenBy = currentUser.full_name;
+        decision.overriddenAt = new Date().toISOString();
+        return makeJson(decision);
+      }
+
+      if (pathname === '/api/v1/ai/delay-forecast' && method === 'POST') {
+        return makeJson({
+          overallOnTimeForecastPct: 95.8,
+          confidence: 0.89,
+          atRiskOrders: [
+            {
+              orderId: state.orders[0]?.id ?? 'ord-1',
+              orderNo: state.orders[0]?.order_no ?? 'PO-2026-0118',
+              customerName: 'Al Noor Facades LLC',
+              delayProbabilityPct: 68,
+              expectedSlipDays: 2,
+              bottleneckStage: 'IGU Secondary Sealant Curing',
+              mitigation: 'Shift 18 units to IGU-02 line and authorize 2h Shift B overlap.',
+            },
+            {
+              orderId: state.orders[1]?.id ?? 'ord-2',
+              orderNo: state.orders[1]?.order_no ?? 'PO-2026-0122',
+              customerName: 'Emirates Horizon Contracting',
+              delayProbabilityPct: 31,
+              expectedSlipDays: 1,
+              bottleneckStage: 'Heat-Soak Test Oven (HST-01)',
+              mitigation: 'Combine HST cycle with batch #204 overnight to hold Friday dispatch.',
+            },
+          ],
+        });
+      }
+
+      if (pathname === '/api/v1/ai/defect-predict' && method === 'POST') {
+        const thickness = Number(body.thicknessMm ?? 10);
+        const glassType = String(body.glassType ?? 'LOW_E_TEMPERED');
+        const rate = thickness >= 12 ? 2.4 : 1.3;
+        return makeJson({
+          predictedDefectRatePct: rate,
+          riskLevel: rate > 2.0 ? 'MEDIUM' : 'LOW',
+          confidence: 0.91,
+          topDefectModes: [
+            { defectType: 'Edge Micro-Chipping', probabilityPct: 44, preventiveCheck: `Verify diamond arris wheel wear before ${thickness}mm ${glassType} cutting.` },
+            { defectType: 'Roller Wave Distortion', probabilityPct: 33, preventiveCheck: 'Check TMP-01 soak time and quench pressure uniformity.' },
+            { defectType: 'Coating Edge Deletion Residue', probabilityPct: 23, preventiveCheck: 'Calibrate Low-E edge-deletion wheel pressure to 1.8 bar.' },
+          ],
+        });
+      }
+
+      if (pathname === '/api/v1/ai/churn-risk' && method === 'POST') {
+        const tenantCusts = state.customers.filter((c) => c.tenant_id === activeTenantId);
+        const accounts = tenantCusts.map((c, idx) => {
+          const score = [18, 64, 34, 72][idx % 4];
+          const riskTier = score >= 65 ? 'HIGH' : score >= 35 ? 'MEDIUM' : 'LOW';
+          return {
+            customerId: c.id,
+            customerName: c.name,
+            churnRiskScore: score,
+            riskTier,
+            daysSinceLastOrder: [12, 58, 29, 76][idx % 4],
+            openTickets: state.crmTickets.filter((t) => t.customerId === c.id && t.status !== 'RESOLVED').length,
+            retentionAction:
+              riskTier === 'HIGH'
+                ? 'Schedule executive account review & offer Q1 priority furnace allocation.'
+                : riskTier === 'MEDIUM'
+                  ? 'Send updated Low-E rate card and check upcoming facade tender schedule.'
+                  : 'Maintain quarterly business review cadence.',
+          };
+        });
+        return makeJson({ portfolioRetentionPct: 92.4, accounts });
+      }
+
+      if (pathname === '/api/v1/ai/optimal-pricing' && method === 'POST') {
+        const baseCost = Math.max(100, Number(body.baseCost ?? 100000));
+        const targetMargin = Number(body.targetMarginPct ?? 26);
+        const tier = String(body.customerTier ?? 'ENTERPRISE');
+        const adjMargin = tier === 'ENTERPRISE' ? Math.max(18, targetMargin - 2) : targetMargin + 2;
+        const recommendedPrice = Math.round(baseCost / (1 - adjMargin / 100));
+        return makeJson({
+          recommendedPrice,
+          floorPrice: Math.round(baseCost / 0.84),
+          ceilingPrice: Math.round(baseCost / 0.65),
+          projectedMarginPct: adjMargin,
+          elasticityNote: `Optimal elasticity point for ${tier} architectural glazing bids balances ${adjMargin}% gross margin with 77% win likelihood.`,
+          confidence: 0.9,
+        });
+      }
+
+      if (pathname === '/api/v1/ai/assistant' && method === 'POST') {
+        const prompt = String(body.prompt ?? '').trim();
+        const lower = prompt.toLowerCase();
+        const openTicketsCount = state.crmTickets.filter((t) => t.status !== 'RESOLVED').length;
+        const signedContracts = state.salesContracts.filter((c) => c.status === 'SIGNED').length;
+        const pendingContracts = state.salesContracts.filter((c) => c.status === 'SENT_FOR_SIGNATURE').length;
+        let answer = `Yasrah ERP is running smoothly with ${state.orders.length} active production orders, ${state.quotations.length} sales quotations, ${openTicketsCount} open CRM support tickets, and ${pendingContracts} contract(s) awaiting e-signature.`;
+        let suggestedActions = [
+          { label: 'AI Intelligence Hub', route: '/ai-intelligence' },
+          { label: 'Commercial Readiness', route: '/commercial-readiness' },
+        ];
+        if (lower.includes('delay') || lower.includes('order') || lower.includes('production') || lower.includes('bottleneck')) {
+          answer = `Production bottleneck analysis shows TMP-01 Tempering Furnace at 89% utilization. AI-004 batching can save 78 mins/day (+12.6% throughput), and 1 order (PO-2026-0118) has a 68% IGU curing slip risk that can be mitigated by shifting 18 units to IGU-02.`;
+          suggestedActions = [
+            { label: 'Production Planning', route: '/planning' },
+            { label: 'Production Orders', route: '/orders' },
+          ];
+        } else if (lower.includes('sales') || lower.includes('quote') || lower.includes('contract') || lower.includes('revenue')) {
+          answer = `Commercial pipeline stands at AED 1.42M (weighted AED 908K, 68.5% expected win rate). You have ${signedContracts} signed contract(s) and ${pendingContracts} pending e-signature worth AED 284,500.`;
+          suggestedActions = [
+            { label: 'Sales & E-Sign', route: '/sales' },
+            { label: 'CRM Leads', route: '/crm' },
+          ];
+        } else if (lower.includes('stock') || lower.includes('reorder') || lower.includes('supplier') || lower.includes('procurement')) {
+          answer = `3 raw materials have triggered auto-reorder alerts, led by 6mm Low-E Jumbo Sheets (18 sheets left vs. 45 reorder threshold). Gulf Float Glass Industries leads supplier scorecards at 96.4% OTD and 98.8% quality pass rate.`;
+          suggestedActions = [
+            { label: 'Procurement & Reorder', route: '/purchasing' },
+            { label: 'Raw Material Stock', route: '/materials' },
+          ];
+        } else if (lower.includes('finance') || lower.includes('invoice') || lower.includes('vat') || lower.includes('cash') || lower.includes('aging')) {
+          answer = `Cash balance is AED 318,500 with AED 77,250 in receivables and AED 7,250 net VAT payable (UAE 5%). Multi-currency FX desk (AED/USD/EUR/SAR/GBP) and FY2026 budget tracking are live.`;
+          suggestedActions = [
+            { label: 'Finance & AR Aging', route: '/finance' },
+            { label: 'Executive Analytics', route: '/reports' },
+          ];
+        }
+        const audit = logAiDecision('AI-016 Operations Copilot', 'yasrah-copilot-v2.5', 'COPILOT_QUERY', null, 0.94, prompt.slice(0, 120), answer.slice(0, 140));
+        return makeJson({
+          answer,
+          highlights: [
+            { label: 'Active Orders', value: String(state.orders.length) },
+            { label: 'Open Tickets', value: String(openTicketsCount) },
+            { label: 'Pending E-Sign', value: String(pendingContracts) },
+            { label: 'Critical Reorders', value: '1 SKU' },
+          ],
+          suggestedActions,
+          confidence: 0.94,
+          auditDecisionId: audit.id,
+        });
+      }
+
+      if (pathname === '/api/v1/ai/cross-sell' && method === 'POST') {
+        return makeJson({
+          opportunities: [
+            {
+              customerName: 'Al Noor Facades LLC',
+              currentProduct: '28mm Double Low-E Tempered IGU',
+              recommendedUpsell: 'Warm-Edge Swisspacer + Argon 90% Upgrade + HST Certification Pack',
+              estimatedIncrementalValue: 94000,
+              currency: 'AED',
+              confidencePct: 86,
+              pitch: 'Improves facade U-value from 1.6 to 1.1 W/m²K for Estidama Pearl 3 compliance.',
+            },
+            {
+              customerName: 'Emirates Horizon Contracting',
+              currentProduct: '12.76mm Acoustic Laminated Glass',
+              recommendedUpsell: 'Switchable PDLC Smart Privacy Glass Executive Suite Add-on',
+              estimatedIncrementalValue: 118500,
+              currency: 'AED',
+              confidencePct: 79,
+              pitch: 'High-margin boardroom upgrade with 10-day factory lamination lead time.',
+            },
+          ],
+        });
+      }
+
+      if (pathname === '/api/v1/ai/nl-query' && method === 'POST') {
+        const q = String(body.query ?? '').trim();
+        const lower = q.toLowerCase();
+        if (lower.includes('supplier') || lower.includes('procurement') || lower.includes('vendor')) {
+          return makeJson({
+            interpretedIntent: 'Top suppliers ranked by on-time delivery & YTD spend',
+            sqlEquivalent: 'SELECT supplier_name, otd_pct, quality_pct, ytd_spend_aed FROM procurement_supplier_scorecards ORDER BY composite_score DESC LIMIT 5;',
+            summary: 'Gulf Float Glass Industries leads with 96.4% OTD and AED 942,000 YTD spend.',
+            columns: ['Supplier', 'OTD %', 'Quality %', 'Lead Time (d)', 'YTD Spend (AED)'],
+            rows: [
+              { Supplier: 'Gulf Float Glass Industries', 'OTD %': '96.4%', 'Quality %': '98.8%', 'Lead Time (d)': 5, 'YTD Spend (AED)': 942000 },
+              { Supplier: 'AluSpacer & Sealant Systems', 'OTD %': '92.1%', 'Quality %': '97.2%', 'Lead Time (d)': 7, 'YTD Spend (AED)': 389000 },
+              { Supplier: 'EuroPVB Interlayer Polymers', 'OTD %': '84.5%', 'Quality %': '94.0%', 'Lead Time (d)': 11, 'YTD Spend (AED)': 214500 },
+            ],
+            executionMs: 38,
+          });
+        }
+        if (lower.includes('lead') || lower.includes('crm') || lower.includes('customer')) {
+          return makeJson({
+            interpretedIntent: 'Active CRM leads ranked by AI-009 win probability',
+            sqlEquivalent: 'SELECT company_name, status, estimated_value, ai_lead_score FROM crm_leads ORDER BY ai_lead_score DESC LIMIT 10;',
+            summary: `Found ${state.leads.length} active leads in tenant pipeline.`,
+            columns: ['Lead / Company', 'Status', 'Source', 'Est. Value (AED)', 'AI Score'],
+            rows: state.leads.slice(0, 6).map((l, idx) => ({
+              'Lead / Company': String((l as Record<string, unknown>).company_name ?? (l as Record<string, unknown>).companyName ?? `Lead ${idx + 1}`),
+              Status: String((l as Record<string, unknown>).status ?? 'QUALIFIED'),
+              Source: String((l as Record<string, unknown>).source ?? 'ARCHITECT'),
+              'Est. Value (AED)': Number((l as Record<string, unknown>).estimated_value ?? (l as Record<string, unknown>).estimatedValue ?? 145000),
+              'AI Score': `${91 - idx * 7}/100`,
+            })),
+            executionMs: 29,
+          });
+        }
+        return makeJson({
+          interpretedIntent: 'Active commercial contracts & revenue pipeline summary',
+          sqlEquivalent: 'SELECT contract_no, customer_name, value_amount, status FROM sales_contracts ORDER BY value_amount DESC;',
+          summary: `Returned ${state.salesContracts.length} commercial contracts totaling AED ${state.salesContracts.reduce((s, c) => s + c.valueAmount, 0).toLocaleString()}.`,
+          columns: ['Contract No', 'Customer', 'Value (AED)', 'Status', 'Signed By'],
+          rows: state.salesContracts.map((c) => ({
+            'Contract No': c.contractNo,
+            Customer: c.customerName,
+            'Value (AED)': c.valueAmount,
+            Status: c.status,
+            'Signed By': c.signedBy ?? 'Pending E-Sign',
+          })),
+          executionMs: 31,
+        });
+      }
+
+      if (pathname === '/api/v1/ai/resource-schedule' && method === 'POST') {
+        return makeJson({
+          utilizationImprovementPct: 14.5,
+          overtimeReductionHours: 18,
+          assignments: [
+            { teamOrMachine: 'TMP-01 Tempering Crew A', shift: '06:00–14:00', assignedOrders: 4, utilizationPct: 92, recommendation: 'Optimal — batch 10mm & 12mm clear loads together' },
+            { teamOrMachine: 'IGU-01 Automated Sealing Line', shift: '06:00–14:00', assignedOrders: 5, utilizationPct: 96, recommendation: 'Shift 18 units to IGU-02 to avoid 2h overtime' },
+            { teamOrMachine: 'Site Installation Team Alpha', shift: '07:00–16:00', assignedOrders: 2, utilizationPct: 84, recommendation: 'Ready for Marina Bay Level 14 curtain wall glazing' },
+            { teamOrMachine: 'CNC Waterjet & Edging Line', shift: '14:00–22:00', assignedOrders: 3, utilizationPct: 79, recommendation: 'Available capacity for urgent laminated cutouts' },
+          ],
+        });
+      }
+
+      if (pathname === '/api/v1/ai/supply-chain-risk' && method === 'POST') {
+        return makeJson({
+          overallRiskIndex: 28,
+          riskLevel: 'LOW',
+          suppliers: [
+            {
+              supplierName: 'Gulf Float Glass Industries',
+              materialCategory: 'Jumbo Float & Low-E Glass',
+              riskScore: 18,
+              leadTimeVarianceDays: 0.8,
+              riskDrivers: ['High regional Q1 Low-E coating line demand'],
+              contingencyPlan: 'Maintain 10-day safety buffer on 6mm Low-E Solar Control stock.',
+            },
+            {
+              supplierName: 'EuroPVB Interlayer Polymers',
+              materialCategory: 'Acoustic PVB & SentryGlas',
+              riskScore: 47,
+              leadTimeVarianceDays: 3.4,
+              riskDrivers: ['Maritime port transit variance (Jebel Ali)', 'Single-source 1.52mm acoustic grade'],
+              contingencyPlan: 'Qualify secondary GCC stockist and lock 60-day consignment buffer.',
+            },
+            {
+              supplierName: 'AluSpacer & Sealant Systems FZCO',
+              materialCategory: 'Warm-Edge Spacers & Silicone',
+              riskScore: 22,
+              leadTimeVarianceDays: 1.1,
+              riskDrivers: ['Contract renewal due Jan 2027'],
+              contingencyPlan: 'Initiate annual rebate renewal negotiation 30 days ahead of expiry.',
+            },
+          ],
+        });
+      }
+    }
+
     // AUDIT LOGS (Tenant Auditor / Owner / Admin)
     if (pathname === '/api/v1/audit/logs' && method === 'GET') {
       if (!userHasModulePerm(currentUser, 'reporting:view') && !userHasModulePerm(currentUser, 'organization:manage')) {
         return deny(currentUser, activeTenantId, method, pathname, 403, 'FORBIDDEN', 'Audit log access denied');
       }
       return makeJson({ items: state.auditLogs.filter((l) => l.tenant_id === activeTenantId), total: state.auditLogs.length });
+    }
+
+    // DOCUMENT & EXPORT TEMPLATES (Bill, PDF, XLSX, CSV — Predefined & Custom)
+    if (pathname === '/api/v1/document-templates' && method === 'GET') {
+      const cat = url.searchParams.get('category');
+      const fmt = url.searchParams.get('format');
+      const filtered = state.documentTemplates.filter(
+        (t) => (!cat || t.category === cat) && (!fmt || t.format === fmt)
+      );
+      return makeJson(filtered);
+    }
+
+    if (pathname === '/api/v1/document-templates' && method === 'POST') {
+      const nowIso = new Date().toISOString();
+      const incoming = body as unknown as DocumentTemplate;
+      const newTpl: DocumentTemplate = {
+        ...incoming,
+        id: incoming.id || `tpl-custom-${Date.now()}`,
+        code: incoming.code || `CUST-${incoming.category}-${incoming.format}-${state.documentTemplates.length + 1}`,
+        origin: 'CUSTOM',
+        isActive: incoming.isActive !== false,
+        isDefault: Boolean(incoming.isDefault),
+        version: 1,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      };
+      if (newTpl.isDefault) {
+        state.documentTemplates.forEach((t) => {
+          if (t.category === newTpl.category && t.format === newTpl.format) t.isDefault = false;
+        });
+      }
+      state.documentTemplates.unshift(newTpl);
+      return makeJson(newTpl, 201);
+    }
+
+    const docTplMatch = pathname.match(/^\/api\/v1\/document-templates\/([^/]+)$/);
+    if (docTplMatch) {
+      const tplId = decodeURIComponent(docTplMatch[1]);
+      const idx = state.documentTemplates.findIndex((t) => t.id === tplId);
+      if (method === 'PUT') {
+        if (idx < 0) return makeJson({ error: 'NOT_FOUND', message: 'Template not found' }, 404);
+        const existing = state.documentTemplates[idx];
+        const incoming = body as unknown as Partial<DocumentTemplate>;
+        const updated: DocumentTemplate = {
+          ...existing,
+          ...incoming,
+          id: existing.id,
+          version: existing.version + 1,
+          updatedAt: new Date().toISOString(),
+        };
+        if (updated.isDefault) {
+          state.documentTemplates.forEach((t) => {
+            if (t.category === updated.category && t.format === updated.format && t.id !== updated.id) {
+              t.isDefault = false;
+            }
+          });
+        }
+        state.documentTemplates[idx] = updated;
+        return makeJson(updated);
+      }
+      if (method === 'DELETE') {
+        if (idx < 0) return makeJson({ error: 'NOT_FOUND', message: 'Template not found' }, 404);
+        if (state.documentTemplates[idx].origin !== 'CUSTOM') {
+          return makeJson({ error: 'FORBIDDEN', message: 'Predefined templates cannot be deleted; deactivate instead.' }, 400);
+        }
+        state.documentTemplates.splice(idx, 1);
+        return makeJson({ deleted: true, id: tplId });
+      }
     }
 
     // DENY-BY-DEFAULT FOR UNRECOGNIZED MUTATIONS; SCOPED READ FALLBACK ONLY FOR KNOWN DASHBOARD/PREVIEW ENDPOINTS
@@ -3744,24 +5327,25 @@ export function createMockApiHandler() {
   return { handleRequest, state };
 }
 
-function readJsonBody(req: IncomingMessage): Promise<JsonObject> {
+function readRawAndJsonBody(req: IncomingMessage): Promise<{ rawBody: string; body: JsonObject }> {
   return new Promise((resolve) => {
     const chunks: Buffer[] = [];
     req.on('data', (chunk: Buffer) => chunks.push(chunk));
     req.on('end', () => {
-      const raw = Buffer.concat(chunks).toString('utf8').trim();
-      if (!raw) {
-        resolve({});
+      const rawBody = Buffer.concat(chunks).toString('utf8');
+      const trimmed = rawBody.trim();
+      if (!trimmed) {
+        resolve({ rawBody: '', body: {} });
         return;
       }
       try {
-        const parsed: unknown = JSON.parse(raw);
-        resolve(typeof parsed === 'object' && parsed !== null ? (parsed as JsonObject) : {});
+        const parsed: unknown = JSON.parse(trimmed);
+        resolve({ rawBody, body: typeof parsed === 'object' && parsed !== null ? (parsed as JsonObject) : {} });
       } catch {
-        resolve({});
+        resolve({ rawBody, body: {} });
       }
     });
-    req.on('error', () => resolve({}));
+    req.on('error', () => resolve({ rawBody: '', body: {} }));
   });
 }
 
@@ -3776,7 +5360,7 @@ function createApiMiddleware() {
     }
 
     const method = (req.method ?? 'GET').toUpperCase();
-    const body = method === 'GET' || method === 'HEAD' ? {} : await readJsonBody(req);
+    const { rawBody, body } = method === 'GET' || method === 'HEAD' ? { rawBody: '', body: {} } : await readRawAndJsonBody(req);
     const headers: Record<string, string | undefined> = {};
     for (const [key, value] of Object.entries(req.headers)) {
       headers[key] = Array.isArray(value) ? value[0] : value;
@@ -3787,13 +5371,18 @@ function createApiMiddleware() {
       url: rawUrl,
       headers,
       body,
+      rawBody,
     });
 
     res.statusCode = result.status;
     for (const [k, v] of Object.entries(result.headers)) {
       res.setHeader(k, v);
     }
-    res.end(JSON.stringify(result.body));
+    if (result.rawBody !== undefined) {
+      res.end(result.rawBody);
+    } else {
+      res.end(JSON.stringify(result.body));
+    }
   };
 }
 

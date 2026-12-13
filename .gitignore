@@ -9,6 +9,12 @@ target/
 .expo/
 *.tsbuildinfo
 
+# Generated test and E2E artifacts
+e2e/reports-output/
+playwright-report/
+test-results/
+coverage/
+
 # Environment & Secrets
 .env
 .env.*

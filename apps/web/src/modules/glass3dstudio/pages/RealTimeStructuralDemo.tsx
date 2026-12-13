@@ -4,7 +4,8 @@ import { Download } from 'lucide-react';
 import { ordersApi } from '@/shared/api/endpoints';
 import { RealTimeStructuralViewer } from '../components/RealTimeStructuralViewer';
 import { calculateOpticalThermalMetrics } from '../engine/glassOptics';
-import { downloadBlobFile } from '../engine/glbExporter';
+import { generateTemplatedDownload, TemplateUnavailableError } from '../../../shared/templates';
+import { useAppToast } from '../../../App';
 import type { Glass3dLayer, ViewerMode } from '../types';
 
 type PresetKey = 'DOUBLE_IGU' | 'LAMINATED_SAFETY' | 'TRIPLE_LOWE';
@@ -124,6 +125,7 @@ const PRESET_LAYERS: Record<PresetKey, { title: string; layers: Glass3dLayer[] }
 };
 
 export const RealTimeStructuralDemo: React.FC = () => {
+  const toast = useAppToast();
   const [preset, setPreset] = useState<PresetKey>('DOUBLE_IGU');
   const [viewMode, setViewMode] = useState<ViewerMode>('exploded');
   const [explosionFactor, setExplosionFactor] = useState(1.0);
@@ -160,14 +162,41 @@ export const RealTimeStructuralDemo: React.FC = () => {
   );
 
   const handleExportCsv = () => {
-    const header = 'Sequence,LayerType,Label,ThicknessMm';
-    const rows = activePreset.layers.map((l) =>
-      [l.layerSequence, l.layerType, `"${l.label || ''}"`, l.thicknessMm].join(',')
-    );
-    downloadBlobFile(
-      new Blob([[header, ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' }),
-      `structural-telemetry-${preset.toLowerCase()}.csv`
-    );
+    try {
+      const { template, filename } = generateTemplatedDownload({
+        category: 'GLASS_SPEC',
+        format: 'CSV',
+        payload: {
+          filenameBase: `structural-telemetry-${preset.toLowerCase()}`,
+          title: `Structural Telemetry Stack — ${activePreset.title}`,
+          metadata: [
+            { label: 'Preset', value: String(preset) },
+            { label: 'Total Thickness', value: `${metrics.totalThicknessMm} mm` },
+            { label: 'Est. U-Value', value: `${metrics.uValueWm2K} W/m²K` },
+            { label: 'Est. SHGC', value: String(metrics.shgc) },
+          ],
+          columns: [
+            { key: 'Sequence', label: 'Sequence', align: 'right' },
+            { key: 'LayerType', label: 'LayerType' },
+            { key: 'Label', label: 'Label' },
+            { key: 'ThicknessMm', label: 'ThicknessMm', align: 'right' },
+          ],
+          rows: activePreset.layers.map((l) => ({
+            Sequence: l.layerSequence,
+            LayerType: l.layerType,
+            Label: l.label || '',
+            ThicknessMm: l.thicknessMm,
+          })),
+        },
+      });
+      toast.success('Telemetry Stack Exported', `${filename} (${template.name})`);
+    } catch (err) {
+      if (err instanceof TemplateUnavailableError) {
+        toast.error('Template Unavailable', err.reason);
+      } else {
+        toast.error('Export Failed', err instanceof Error ? err.message : 'Unable to export CSV');
+      }
+    }
   };
 
   return (

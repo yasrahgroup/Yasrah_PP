@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo } fro
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { featuresApi, type EffectiveFeatureItem, type EffectiveFeatureSetResponse } from '../../shared/api/endpoints';
 import { useAuth } from '../authentication/auth-context';
+import { ProviderErrorBoundary } from '../../shared/components/ProviderErrorBoundary';
 
 export type FeatureStatus = 'LOADING' | 'ENABLED' | 'DISABLED' | 'ERROR';
 
@@ -84,6 +85,36 @@ export function FeatureProvider({ children }: { children: React.ReactNode }) {
     >
       {children}
     </FeatureContext.Provider>
+  );
+}
+
+const DEGRADED_FEATURE_CONTEXT: FeatureContextValue = {
+  features: {},
+  details: [],
+  configVersion: 1,
+  isDemo: false,
+  capabilities: {},
+  isLoading: false,
+  isError: true,
+  status: 'ERROR',
+  isFeatureEnabled: (featureKey?: string) => !featureKey,
+  getFeatureStatus: (featureKey?: string) => (!featureKey ? 'ENABLED' : 'ERROR'),
+  refreshFeatures: async () => {},
+};
+
+export function IsolatedFeatureProvider({ children }: { children: React.ReactNode }) {
+  return (
+    <ProviderErrorBoundary
+      providerName="FeatureProvider"
+      renderProvider={(inner) => <FeatureProvider>{inner}</FeatureProvider>}
+      renderFallback={(fallbackChildren) => (
+        <FeatureContext.Provider value={DEGRADED_FEATURE_CONTEXT}>
+          {fallbackChildren}
+        </FeatureContext.Provider>
+      )}
+    >
+      {children}
+    </ProviderErrorBoundary>
   );
 }
 

@@ -61,11 +61,7 @@
     "preset": "jest-expo",
     "moduleDirectories": [
       "node_modules",
-      "../../node_modules",
-      "../../node_modules/.pnpm/@babel+runtime@7.29.15/node_modules",
-      "../../node_modules/.pnpm/@react-native+assets-registry@0.76.6/node_modules",
-      "../../node_modules/.pnpm/expo-modules-core@2.2.3/node_modules",
-      "../../node_modules/.pnpm/expo@52.0.49_@babel+core@7.29.13_@babel+preset-env@7.29.14_@babel+core@7.29.13__@expo+dom-web_fogbqrradwe2b5b2kuj3fmdare/node_modules"
+      "../../node_modules"
     ],
     "setupFilesAfterEnv": [
       "<rootDir>/jest.setup.ts"

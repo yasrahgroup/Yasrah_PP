@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Search, Bell, Menu, LogOut, Check, ArrowRight } from 'lucide-react';
+import { Search, Bell, Menu, LogOut, Check, ArrowRight, Sparkles, Sun, Moon } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import {
   NAVIGATION_CATEGORIES,
@@ -19,6 +19,7 @@ interface TopbarProps {
   onLogout: () => void;
   onOpenMobileMenu?: () => void;
   mobileMenuOpen?: boolean;
+  onOpenCopilot?: () => void;
 }
 
 const ROLE_LABELS: Record<string, string> = {
@@ -63,7 +64,7 @@ const ROLE_LABELS: Record<string, string> = {
   PLATFORM_AUDITOR: 'Platform Auditor',
 };
 
-export function Topbar({ user, onLogout, onOpenMobileMenu, mobileMenuOpen = false }: TopbarProps) {
+export function Topbar({ user, onLogout, onOpenMobileMenu, mobileMenuOpen = false, onOpenCopilot }: TopbarProps) {
   const location = useLocation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -72,6 +73,24 @@ export function Topbar({ user, onLogout, onOpenMobileMenu, mobileMenuOpen = fals
   const [searchOpen, setSearchOpen] = useState(false);
   const [selectedSearchIdx, setSelectedSearchIdx] = useState(0);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [isDarkTheme, setIsDarkTheme] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    const saved = window.localStorage.getItem('yasrah-theme');
+    return saved === 'dark';
+  });
+
+  useEffect(() => {
+    const root = document.documentElement;
+    if (isDarkTheme) {
+      root.dataset.theme = 'dark';
+      root.classList.add('dark');
+      window.localStorage.setItem('yasrah-theme', 'dark');
+    } else {
+      root.dataset.theme = 'light';
+      root.classList.remove('dark');
+      window.localStorage.setItem('yasrah-theme', 'light');
+    }
+  }, [isDarkTheme]);
 
   const searchContainerRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -321,6 +340,29 @@ export function Topbar({ user, onLogout, onOpenMobileMenu, mobileMenuOpen = fals
             </div>
           )}
         </div>
+
+        {onOpenCopilot && (
+          <button
+            type="button"
+            onClick={onOpenCopilot}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[var(--color-brand-primary-light)] text-[var(--color-brand-primary-text)] hover:opacity-90 text-xs font-semibold transition-opacity focus-ring"
+            aria-label="Open Yasrah AI Copilot"
+            title="Yasrah AI Copilot (AI-016)"
+          >
+            <Sparkles className="w-4 h-4" aria-hidden="true" />
+            <span className="hidden lg:inline">AI Copilot</span>
+          </button>
+        )}
+
+        <button
+          type="button"
+          onClick={() => setIsDarkTheme((prev) => !prev)}
+          className="p-2 text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-bg-primary)] rounded-lg transition-colors duration-[var(--transition-fast)] focus-ring"
+          aria-label={isDarkTheme ? 'Switch to light theme' : 'Switch to dark theme'}
+          title={isDarkTheme ? 'Switch to light mode' : 'Switch to dark mode'}
+        >
+          {isDarkTheme ? <Sun className="w-5 h-5" aria-hidden="true" /> : <Moon className="w-5 h-5" aria-hidden="true" />}
+        </button>
 
         <div ref={notifContainerRef} className="relative">
           <button

@@ -18,14 +18,69 @@ import { useAppToast } from '../../../App';
 import { Button } from '../../../shared/components/ui/Button';
 import { StatusBadge } from '../../../shared/components/ui/StatusBadge';
 import { getApiErrorMessage } from '../../../shared/utilities/errors';
+import type { SubscriptionWorkspaceSection } from './subscriptions/types';
+import {
+  AnalyticsSection,
+  OverviewSection,
+  ReportsExportsSection,
+} from './subscriptions/OverviewAndAnalyticsSections';
+import { PlansPricingSection } from './subscriptions/PlansPricingSection';
+import {
+  InvoicesSection,
+  PaymentsSection,
+  TrialsSection,
+} from './subscriptions/TrialsInvoicesPaymentsSections';
+import {
+  DunningSection,
+  GatewaysSection,
+} from './subscriptions/GatewaysDunningSections';
+import {
+  CouponsSection,
+  EntitlementsSection,
+  UsageQuotasSection,
+} from './subscriptions/EntitlementsUsageCouponsSections';
+import {
+  AuditHistorySection,
+  BillingSettingsSection,
+  CustomersProfilesSection,
+  NotificationsSection,
+  TaxComplianceSection,
+} from './subscriptions/CustomersTaxNotificationsSettingsAuditSections';
+
+const WORKSPACE_SECTIONS: Array<{
+  id: SubscriptionWorkspaceSection;
+  label: string;
+  group: 'Operations' | 'Billing' | 'Growth & Enforcement' | 'Governance';
+}> = [
+  { id: 'overview', label: 'Overview', group: 'Operations' },
+  { id: 'plans', label: 'Plans & Pricing', group: 'Operations' },
+  { id: 'subscriptions', label: 'Subscriptions', group: 'Operations' },
+  { id: 'trials', label: 'Trials', group: 'Operations' },
+  { id: 'invoices', label: 'Invoices', group: 'Billing' },
+  { id: 'payments', label: 'Payments', group: 'Billing' },
+  { id: 'gateways', label: 'Payment Gateways', group: 'Billing' },
+  { id: 'dunning', label: 'Dunning & Recovery', group: 'Billing' },
+  { id: 'customers', label: 'Customers & Billing Profiles', group: 'Billing' },
+  { id: 'entitlements', label: 'Entitlements', group: 'Growth & Enforcement' },
+  { id: 'usage', label: 'Usage & Quotas', group: 'Growth & Enforcement' },
+  { id: 'coupons', label: 'Coupons & Discounts', group: 'Growth & Enforcement' },
+  { id: 'analytics', label: 'Subscription Analytics', group: 'Growth & Enforcement' },
+  { id: 'reports', label: 'Reports & Exports', group: 'Growth & Enforcement' },
+  { id: 'notifications', label: 'Notifications', group: 'Governance' },
+  { id: 'tax', label: 'Tax & Compliance', group: 'Governance' },
+  { id: 'settings', label: 'Billing Settings', group: 'Governance' },
+  { id: 'audit', label: 'Audit History', group: 'Governance' },
+];
 
 interface SubscriptionsPanelProps {
   companies: CompanySummary[];
+  initialSection?: SubscriptionWorkspaceSection;
 }
 
-export function SubscriptionsPanel({ companies }: SubscriptionsPanelProps) {
+export function SubscriptionsPanel({ companies, initialSection = 'subscriptions' }: SubscriptionsPanelProps) {
   const toast = useAppToast();
   const queryClient = useQueryClient();
+  const [activeSection, setActiveSection] = useState<SubscriptionWorkspaceSection>(initialSection);
 
   const [selectedTenantId, setSelectedTenantId] = useState<string>(companies[0]?.id ?? '');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
@@ -169,6 +224,49 @@ export function SubscriptionsPanel({ companies }: SubscriptionsPanelProps) {
   };
 
   return (
+    <div className="space-y-5">
+      {/* 18-Module Subscription Management V2 Workspace Navigation */}
+      <nav aria-label="Subscription Management Modules" className="rounded-xl border border-slate-200 bg-white p-3">
+        <div className="flex flex-wrap gap-1.5">
+          {WORKSPACE_SECTIONS.map((sec) => {
+            const active = activeSection === sec.id;
+            return (
+              <button
+                key={sec.id}
+                type="button"
+                onClick={() => setActiveSection(sec.id)}
+                className={`rounded-md px-2.5 py-1.5 text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
+                  active
+                    ? 'bg-slate-900 text-white'
+                    : 'bg-slate-50 text-slate-700 hover:bg-slate-100 border border-slate-200'
+                }`}
+              >
+                {sec.label}
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+
+      {activeSection === 'overview' && <OverviewSection onNavigate={setActiveSection} />}
+      {activeSection === 'plans' && <PlansPricingSection />}
+      {activeSection === 'trials' && <TrialsSection companies={companies} />}
+      {activeSection === 'invoices' && <InvoicesSection companies={companies} />}
+      {activeSection === 'payments' && <PaymentsSection companies={companies} />}
+      {activeSection === 'gateways' && <GatewaysSection />}
+      {activeSection === 'entitlements' && <EntitlementsSection companies={companies} />}
+      {activeSection === 'usage' && <UsageQuotasSection companies={companies} />}
+      {activeSection === 'coupons' && <CouponsSection />}
+      {activeSection === 'dunning' && <DunningSection />}
+      {activeSection === 'customers' && <CustomersProfilesSection companies={companies} />}
+      {activeSection === 'analytics' && <AnalyticsSection />}
+      {activeSection === 'reports' && <ReportsExportsSection />}
+      {activeSection === 'notifications' && <NotificationsSection />}
+      {activeSection === 'tax' && <TaxComplianceSection />}
+      {activeSection === 'settings' && <BillingSettingsSection />}
+      {activeSection === 'audit' && <AuditHistorySection />}
+
+      {activeSection === 'subscriptions' && (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
       {/* Left: Tenant Subscription Directory */}
       <div className="lg:col-span-4 bg-white border border-slate-200 rounded-xl p-4 space-y-4">
@@ -448,15 +546,26 @@ export function SubscriptionsPanel({ companies }: SubscriptionsPanelProps) {
             )}
 
             {/* Quota Usage & Entitled Features */}
-            {selectedSub && (usage || entitlements) && (
+            {selectedSub && (usage || entitlements) && (() => {
+              const usageQuotas = Array.isArray(usage?.quotas) ? usage.quotas : [];
+              const rawEntitlements = entitlements as
+                | { entitled_features?: string[]; features?: string[] }
+                | undefined;
+              const entitledFeatures = Array.isArray(rawEntitlements?.entitled_features)
+                ? rawEntitlements.entitled_features
+                : Array.isArray(rawEntitlements?.features)
+                  ? rawEntitlements.features
+                  : [];
+
+              return (
               <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
                 <h4 className="text-sm font-semibold text-slate-900 flex items-center gap-2">
                   <ShieldCheck className="w-4 h-4 text-emerald-600" />
                   Entitlements & Quota Metering
                 </h4>
-                {usage && usage.quotas.length > 0 && (
+                {usageQuotas.length > 0 && (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {usage.quotas.map((q) => {
+                    {usageQuotas.map((q) => {
                       const pct =
                         !q.unlimited && q.limit && q.limit > 0
                           ? Math.min(100, Math.round((q.used / q.limit) * 100))
@@ -490,10 +599,10 @@ export function SubscriptionsPanel({ companies }: SubscriptionsPanelProps) {
                 {entitlements && (
                   <div>
                     <span className="text-xs font-medium text-slate-600 block mb-2">
-                      Entitled Features ({entitlements.entitled_features.length})
+                      Entitled Features ({entitledFeatures.length})
                     </span>
                     <div className="flex flex-wrap gap-1.5">
-                      {entitlements.entitled_features.map((f) => (
+                      {entitledFeatures.map((f) => (
                         <span
                           key={f}
                           className="px-2 py-0.5 text-[11px] bg-slate-100 text-slate-700 rounded-md border border-slate-200"
@@ -505,7 +614,8 @@ export function SubscriptionsPanel({ companies }: SubscriptionsPanelProps) {
                   </div>
                 )}
               </div>
-            )}
+              );
+            })()}
 
             {/* Subscription Payments Capture & Refunds */}
             {selectedSub && (
@@ -659,6 +769,8 @@ export function SubscriptionsPanel({ companies }: SubscriptionsPanelProps) {
           </>
         )}
       </div>
+    </div>
+      )}
     </div>
   );
 }

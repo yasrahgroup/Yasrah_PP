@@ -16,8 +16,10 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.yasrah.mes",
+      "buildNumber": "1",
       "infoPlist": {
-        "NSCameraUsageDescription": "YasrahPP uses the camera to scan Job Card QR codes on the production floor."
+        "NSCameraUsageDescription": "YasrahPP uses the camera to scan Job Card QR codes on the production floor.",
+        "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
@@ -26,6 +28,7 @@
         "backgroundColor": "#0F172A"
       },
       "package": "com.yasrah.mes",
+      "versionCode": 1,
       "permissions": [
         "android.permission.CAMERA",
         "android.permission.RECEIVE_BOOT_COMPLETED",

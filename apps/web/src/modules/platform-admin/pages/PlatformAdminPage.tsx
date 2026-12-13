@@ -36,6 +36,11 @@ import { useAppToast } from '../../../App';
 import { Button } from '../../../shared/components/ui/Button';
 import { StatusBadge } from '../../../shared/components/ui/StatusBadge';
 import { getApiErrorMessage } from '../../../shared/utilities/errors';
+import {
+  generateTemplatedDownload,
+  parseCsvToStructuredData,
+  TemplateUnavailableError,
+} from '../../../shared/templates';
 
 export type TabId =
   | 'overview'
@@ -300,18 +305,34 @@ export function PlatformAdminPage() {
         limit: 500,
       }),
     onSuccess: (csvText) => {
-      const blob = new Blob([typeof csvText === 'string' ? csvText : String(csvText)], {
-        type: 'text/csv;charset=utf-8;',
-      });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `platform-audit-logs-${new Date().toISOString().slice(0, 10)}.csv`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-      toast.success('Audit log CSV exported');
+      try {
+        const raw = typeof csvText === 'string' ? csvText : String(csvText);
+        const { columns, rows } = parseCsvToStructuredData(raw);
+        const { template, filename } = generateTemplatedDownload({
+          category: 'AUDIT_LOG',
+          format: 'CSV',
+          payload: {
+            filenameBase: 'platform-audit-logs',
+            title: 'Platform Governance & Security Audit Log',
+            subtitle: 'Immutable Platform Super-Admin & Cross-Tenant Audit Register',
+            metadata: [
+              { label: 'Company Filter', value: auditFilters.companyId || 'All Companies' },
+              { label: 'Event Filter', value: auditFilters.eventType || 'All Events' },
+              { label: 'Outcome Filter', value: auditFilters.outcome || 'All Outcomes' },
+              { label: 'Rows', value: String(rows.length) },
+            ],
+            columns,
+            rows,
+          },
+        });
+        toast.success('Audit log CSV exported', `${filename} (${template.name})`);
+      } catch (err) {
+        if (err instanceof TemplateUnavailableError) {
+          toast.error('Template Unavailable', err.reason);
+        } else {
+          toast.error('CSV export failed', getApiErrorMessage(err));
+        }
+      }
     },
     onError: (err) => toast.error('CSV export failed', getApiErrorMessage(err)),
   });

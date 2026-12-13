@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../authentication/auth-context';
 import { useFeatures } from '../features/FeatureContext';
 import { authzApi } from '../../shared/api/endpoints';
+import { ProviderErrorBoundary } from '../../shared/components/ProviderErrorBoundary';
 import { backendCodesForModulePermission, type ModulePermission } from './permissions';
 import {
   evaluateMakerChecker,
@@ -265,6 +266,41 @@ export function PermissionProvider({ children }: { children: ReactNode }) {
     <PermissionContext.Provider value={value}>
       {children}
     </PermissionContext.Provider>
+  );
+}
+
+const DEGRADED_PERMISSION_CONTEXT: PermissionContextValue = {
+  userPermissions: new Set<string>(),
+  userRole: null,
+  userId: null,
+  tenantId: null,
+  isPlatformRole: false,
+  isPlatformSuperAdmin: false,
+  isLoading: false,
+  isDegraded: true,
+  error: 'Permissions provider degraded',
+  hasPermission: () => false,
+  hasAnyPermission: () => false,
+  hasAllPermissions: () => false,
+  checkModulePermission: () => false,
+  canApproveOperation: () => ({ allowed: false, reason: 'Permissions service temporarily unavailable' }),
+  canAccessRecord: () => false,
+  refreshPermissions: async () => {},
+};
+
+export function IsolatedPermissionProvider({ children }: { children: ReactNode }) {
+  return (
+    <ProviderErrorBoundary
+      providerName="PermissionProvider"
+      renderProvider={(inner) => <PermissionProvider>{inner}</PermissionProvider>}
+      renderFallback={(fallbackChildren) => (
+        <PermissionContext.Provider value={DEGRADED_PERMISSION_CONTEXT}>
+          {fallbackChildren}
+        </PermissionContext.Provider>
+      )}
+    >
+      {children}
+    </ProviderErrorBoundary>
   );
 }
 

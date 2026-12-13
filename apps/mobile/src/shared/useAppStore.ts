@@ -61,7 +61,7 @@ export const useAppStore = create<AppState>((set, get) => {
     async restoreSession() {
       set({ isRestoring: true });
       try {
-        await getDatabase();
+        await getDatabase().catch(() => null);
         const [token, cachedUser] = await Promise.all([
           secureStorage.getAccessToken(),
           secureStorage.getUser(),
@@ -81,7 +81,7 @@ export const useAppStore = create<AppState>((set, get) => {
           await secureStorage.setUser(meRes.data);
           set({ user: meRes.data, isAuthenticated: true });
           void pushNotificationsService.registerDevice().catch(() => { });
-          void syncManager.syncNow(false);
+          void syncManager.syncNow(false).catch(() => { });
         } catch {
           // Remain authenticated offline if a valid cached user profile exists
           if (!cachedUser) {
@@ -90,28 +90,31 @@ export const useAppStore = create<AppState>((set, get) => {
           }
         }
 
-        await get().refreshSyncStats();
+        await get().refreshSyncStats().catch(() => { });
       } finally {
         set({ isRestoring: false });
       }
     },
 
     async login(username: string, password: string) {
-      await getDatabase();
       const deviceId = await secureStorage.getOrCreateDeviceId();
       const res = await mesApi.auth.login({ username, password, device_id: deviceId });
       const { access_token, refresh_token, user } = res.data;
       await secureStorage.setTokens(access_token, refresh_token);
       await secureStorage.setUser(user);
       set({ user, isAuthenticated: true });
+      // Initialize local SQLite cache, push notifications, and offline sync asynchronously
+      // so a failure in any non-auth subsystem never interrupts login.
+      void getDatabase()
+        .then(() => syncManager.syncNow(true))
+        .catch(() => { });
       void pushNotificationsService.registerDevice().catch(() => { });
-      void syncManager.syncNow(true);
     },
 
     async logout() {
       try {
         const refreshToken = await secureStorage.getRefreshToken();
-        await pushNotificationsService.unregisterCurrentDevice();
+        await pushNotificationsService.unregisterCurrentDevice().catch(() => { });
         await mesApi.auth.logout(refreshToken).catch(() => { });
       } finally {
         await secureStorage.clearSession();

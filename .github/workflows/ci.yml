@@ -59,15 +59,21 @@ jobs:
         run: pnpm run validate:glb
       - name: Audit repository boundaries and module ownership
         run: pnpm run audit:boundaries
+      - name: Run workspace quality checks
+        run: pnpm run quality:check
       - name: Build shared packages and regenerate OpenAPI client
         run: pnpm run build:packages
       - name: Verify OpenAPI client has no uncommitted drift
         run: git diff --exit-code packages/api-client/src/generated/openapi.ts
       - name: Validate Design Tokens (CSS ↔ TypeScript sync)
         run: pnpm --filter @yasrah/design-system validate:tokens
-      - name: Test React web app
-        run: pnpm run test:web
+      - name: Typecheck, lint, test, and build React web app
+        run: |
+          pnpm run typecheck
+          pnpm run lint
+          pnpm run test:web
+          pnpm run build:web
       - name: Typecheck and test Expo React Native mobile app
         run: |
           pnpm --filter @yasrah/mobile typecheck
-          pnpm run test:mobile
+          pnpm --filter @yasrah/mobile test

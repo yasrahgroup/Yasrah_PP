@@ -116,7 +116,7 @@ public class GlobalExceptionHandler {
         boolean crossTenant = isCrossTenantAccessDenied(ex);
         HttpStatus status = crossTenant ? HttpStatus.NOT_FOUND : HttpStatus.FORBIDDEN;
         String detail = crossTenant ? "RESOURCE_NOT_FOUND" : "FORBIDDEN";
-        String message = crossTenant ? "Insufficient permissions for this operation" : "Insufficient permissions for this operation";
+        String message = crossTenant ? "Resource not found" : "Insufficient permissions for this operation";
         return buildError(status, detail, message, null);
     }
 

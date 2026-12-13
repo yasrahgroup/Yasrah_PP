@@ -8,6 +8,9 @@ import { hasModulePermission, isPlatformRoleName, resolveUserEffectiveRole, type
 export const PATH_PERMISSIONS: Record<string, ModulePermission> = {
   // Workspace
   '/dashboard': 'dashboard:view',
+  '/ai-intelligence': 'dashboard:view',
+  '/commercial-readiness': 'dashboard:view',
+  '/templates': 'dashboard:view',
   '/notifications': 'dashboard:view',
 
   // Business Operations
@@ -84,6 +87,7 @@ export const PATH_PERMISSIONS: Record<string, ModulePermission> = {
   '/settings': 'organization:manage',
   '/projects': 'projects:manage',
   '/finance': 'finance:read',
+  '/billing': 'finance:read',
   '/audit': 'reporting:view',
 };
 
@@ -198,6 +202,20 @@ export function canAccessPath(
     if (tab === 'users') {
       return ['ADMIN', 'MANAGER', 'COMPANY_OWNER', 'COMPANY_SUPER_ADMIN', 'COMPANY_ADMIN', 'HR_MANAGER', 'DEPARTMENT_MANAGER'].includes(effective);
     }
+  }
+
+  // Customer self-service billing portal: strictly restricted to tenant owner, admin, and finance managers
+  if (cleanPath === '/billing') {
+    return [
+      'ADMIN',
+      'COMPANY_OWNER',
+      'COMPANY_SUPER_ADMIN',
+      'COMPANY_ADMIN',
+      'TENANT_ADMIN',
+      'TENANT_OWNER',
+      'FINANCE_MANAGER',
+      'FINANCE_ADMIN',
+    ].includes(effective);
   }
 
   const permission = getRequiredPermission(path);

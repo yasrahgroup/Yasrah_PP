@@ -104,7 +104,13 @@ public class H2DatabaseInitializer implements ApplicationRunner {
                     "CREATE ALIAS IF NOT EXISTS resolve_login_user_tenant_id FOR \"com.project.H2DatabaseInitializer.resolveLoginUserTenantId\""
             );
             jdbcTemplate.execute(
-                    "CREATE ALIAS IF NOT EXISTS set_config FOR \"setConfig\""
+                    "CREATE ALIAS IF NOT EXISTS resolve_user_tenant_id_by_id FOR \"com.project.H2DatabaseInitializer.resolveUserTenantIdById\""
+            );
+            jdbcTemplate.execute(
+                    "CREATE ALIAS IF NOT EXISTS resolve_active_user_tenant_id FOR \"com.project.H2DatabaseInitializer.resolveActiveUserTenantId\""
+            );
+            jdbcTemplate.execute(
+                    "CREATE ALIAS IF NOT EXISTS set_config FOR \"com.project.H2DatabaseInitializer.setConfig\""
             );
         } catch (Exception ignored) {
             // Aliases may already exist from a previous test run; idempotent
@@ -116,6 +122,38 @@ public class H2DatabaseInitializer implements ApplicationRunner {
         try (java.sql.PreparedStatement ps = conn.prepareStatement(
                 "SELECT tenant_id FROM users WHERE LOWER(username) = LOWER(?) LIMIT 1")) {
             ps.setString(1, username);
+            try (java.sql.ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    Object val = rs.getObject(1);
+                    if (val == null) return null;
+                    return val instanceof UUID u ? u : UUID.fromString(val.toString());
+                }
+            }
+        }
+        return null;
+    }
+
+    public static UUID resolveUserTenantIdById(Connection conn, UUID userId) throws java.sql.SQLException {
+        if (userId == null) return null;
+        try (java.sql.PreparedStatement ps = conn.prepareStatement(
+                "SELECT tenant_id FROM users WHERE id = ? LIMIT 1")) {
+            ps.setObject(1, userId);
+            try (java.sql.ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    Object val = rs.getObject(1);
+                    if (val == null) return null;
+                    return val instanceof UUID u ? u : UUID.fromString(val.toString());
+                }
+            }
+        }
+        return null;
+    }
+
+    public static UUID resolveActiveUserTenantId(Connection conn, UUID userId) throws java.sql.SQLException {
+        if (userId == null) return null;
+        try (java.sql.PreparedStatement ps = conn.prepareStatement(
+                "SELECT tenant_id FROM users WHERE id = ? AND active = TRUE LIMIT 1")) {
+            ps.setObject(1, userId);
             try (java.sql.ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
                     Object val = rs.getObject(1);

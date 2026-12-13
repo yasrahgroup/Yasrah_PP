@@ -1,6 +1,7 @@
 package com.project.modules.subscriptionmanagement.domain.model;
 
 import jakarta.persistence.*;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -25,6 +26,18 @@ public class SubscriptionPlanQuotaEntity {
     @Column(length = 255)
     private String description;
 
+    @Column(name = "warning_threshold_pct", nullable = false)
+    private int warningThresholdPct = 80;
+
+    @Column(name = "enforcement_policy", nullable = false, length = 20)
+    private String enforcementPolicy = "HARD_BLOCK";
+
+    @Column(name = "overage_unit_price", precision = 12, scale = 4)
+    private BigDecimal overageUnitPrice;
+
+    @Column(name = "reset_period", nullable = false, length = 20)
+    private String resetPeriod = "NONE";
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
@@ -44,6 +57,14 @@ public class SubscriptionPlanQuotaEntity {
     public void setQuotaLimit(Long quotaLimit) { this.quotaLimit = quotaLimit; }
     public String getDescription() { return description; }
     public void setDescription(String description) { this.description = description; }
+    public int getWarningThresholdPct() { return warningThresholdPct; }
+    public void setWarningThresholdPct(int warningThresholdPct) { this.warningThresholdPct = warningThresholdPct; }
+    public String getEnforcementPolicy() { return enforcementPolicy; }
+    public void setEnforcementPolicy(String enforcementPolicy) { this.enforcementPolicy = enforcementPolicy; }
+    public BigDecimal getOverageUnitPrice() { return overageUnitPrice; }
+    public void setOverageUnitPrice(BigDecimal overageUnitPrice) { this.overageUnitPrice = overageUnitPrice; }
+    public String getResetPeriod() { return resetPeriod; }
+    public void setResetPeriod(String resetPeriod) { this.resetPeriod = resetPeriod; }
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
 }

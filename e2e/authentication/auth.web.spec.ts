@@ -5,7 +5,15 @@ test.describe('Authentication & Session UI (Web)', () => {
   test('logs in via login form, stores token, and redirects to dashboard', async ({ page, uiLogin }) => {
     await uiLogin(page, E2E_ENV.users.owner, E2E_ENV.defaultPassword);
     await expect(page).toHaveURL(/\/dashboard/);
-    const storedToken = await page.evaluate(() => localStorage.getItem('yasrah_token') || sessionStorage.getItem('yasrah_token') || Object.values(localStorage).find((v) => v?.startsWith('eyJ')));
+    const storedToken = await page.evaluate(
+      () =>
+        sessionStorage.getItem('access_token') ||
+        localStorage.getItem('access_token') ||
+        localStorage.getItem('yasrah_token') ||
+        sessionStorage.getItem('yasrah_token') ||
+        Object.values(sessionStorage).find((v) => v?.startsWith('eyJ')) ||
+        Object.values(localStorage).find((v) => v?.startsWith('eyJ'))
+    );
     expect(storedToken).toBeTruthy();
   });
 

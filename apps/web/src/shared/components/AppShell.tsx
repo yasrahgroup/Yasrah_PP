@@ -3,6 +3,7 @@ import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { ShieldAlert, RefreshCw } from 'lucide-react';
 import { Sidebar } from './Sidebar';
 import { Topbar } from './Topbar';
+import { AiCopilotDrawer } from './AiCopilotDrawer';
 import { ModuleErrorBoundary } from './ModuleErrorBoundary';
 import { useAuth } from '../../platform/authentication/auth-context';
 import { usePermissions } from '../../platform/authorization/PermissionContext';
@@ -21,6 +22,7 @@ export function AppShell() {
   const navigate = useNavigate();
   const location = useLocation();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [copilotOpen, setCopilotOpen] = useState(false);
 
   const handleLogout = () => {
     logout();
@@ -35,19 +37,32 @@ export function AppShell() {
       >
         Skip to main content
       </a>
-      <Sidebar
-        user={user}
-        onLogout={handleLogout}
-        mobileOpen={mobileNavOpen}
-        onMobileClose={() => setMobileNavOpen(false)}
-      />
-      <div className="flex-1 flex flex-col min-w-0 relative">
-        <Topbar
+      <ModuleErrorBoundary
+        moduleName="Navigation"
+        resetKey={location.pathname}
+        onNavigateHome={() => navigate('/dashboard')}
+      >
+        <Sidebar
           user={user}
           onLogout={handleLogout}
-          onOpenMobileMenu={() => setMobileNavOpen(true)}
-          mobileMenuOpen={mobileNavOpen}
+          mobileOpen={mobileNavOpen}
+          onMobileClose={() => setMobileNavOpen(false)}
         />
+      </ModuleErrorBoundary>
+      <div className="flex-1 flex flex-col min-w-0 relative">
+        <ModuleErrorBoundary
+          moduleName="Header"
+          resetKey={location.pathname}
+          onNavigateHome={() => navigate('/dashboard')}
+        >
+          <Topbar
+            user={user}
+            onLogout={handleLogout}
+            onOpenMobileMenu={() => setMobileNavOpen(true)}
+            mobileMenuOpen={mobileNavOpen}
+            onOpenCopilot={() => setCopilotOpen(true)}
+          />
+        </ModuleErrorBoundary>
         <main id="main-content" tabIndex={-1} className="flex-1 sm:p-[var(--space-6)] outline-none relative z-[var(--z-base)]">
           {permissionsDegraded && (
             <div
@@ -80,6 +95,11 @@ export function AppShell() {
           </ModuleErrorBoundary>
         </main>
       </div>
+      <AiCopilotDrawer
+        isOpen={copilotOpen}
+        onClose={() => setCopilotOpen(false)}
+        contextModule={deriveModuleLabel(location.pathname)}
+      />
     </div>
   );
 }

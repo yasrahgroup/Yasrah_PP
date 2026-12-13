@@ -3,7 +3,7 @@ import { createBrowserRouter, RouterProvider, Route, createRoutesFromElements, N
 import { AppShell } from '../../shared/components/AppShell';
 import { Loading } from '../../shared/components/Loading';
 import { LoginPage } from '../../platform/authentication/LoginPage';
-import { procurementRoutes } from '../../modules/procurement';
+import { procurementRoutes } from '../../modules/procurement/routes/procurementRoutes';
 import { useAuth } from '../../platform/authentication/auth-context';
 import { AuthGuard, PlatformAdminGuard, PermissionRouteGuard } from './guards';
 import { isPlatformRoleName } from '../../platform/authorization/permissions';
@@ -11,6 +11,9 @@ import { isPlatformRoleName } from '../../platform/authorization/permissions';
 // Lazy-load business modules so a failure in any business module bundle cannot prevent
 // /login or unaffected modules from loading.
 const DashboardPage = lazy(() => import('../../modules/dashboard/pages/DashboardPage').then((m) => ({ default: m.DashboardPage })));
+const AiIntelligencePage = lazy(() => import('../../modules/ai/pages/AiIntelligencePage').then((m) => ({ default: m.AiIntelligencePage })));
+const CommercialReadinessPage = lazy(() => import('../../modules/dashboard/pages/CommercialReadinessPage').then((m) => ({ default: m.CommercialReadinessPage })));
+const DocumentTemplatesPage = lazy(() => import('../../modules/templates/pages/DocumentTemplatesPage').then((m) => ({ default: m.DocumentTemplatesPage })));
 const CrmPage = lazy(() => import('../../modules/crm/pages/CrmPage').then((m) => ({ default: m.CrmPage })));
 const SalesManagementPage = lazy(() => import('../../modules/sales/pages/SalesManagementPage').then((m) => ({ default: m.SalesManagementPage })));
 const SiteSurveyPage = lazy(() => import('../../modules/sitesurvey/pages/SiteSurveyPage').then((m) => ({ default: m.SiteSurveyPage })));
@@ -46,6 +49,7 @@ const WorkCenterDowntimePage = lazy(() => import('../../modules/production/pages
 const PlatformAdminPage = lazy(() => import('../../modules/platform-admin/pages/PlatformAdminPage').then((m) => ({ default: m.PlatformAdminPage })));
 const ProjectsPage = lazy(() => import('../../modules/projects/pages/ProjectsPage').then((m) => ({ default: m.ProjectsPage })));
 const FinancePage = lazy(() => import('../../modules/finance/pages/FinancePage').then((m) => ({ default: m.FinancePage })));
+const BillingPortalPage = lazy(() => import('../../modules/billing/pages/BillingPortalPage').then((m) => ({ default: m.BillingPortalPage })));
 const ProductionWorkflowPage = lazy(() => import('../../modules/production/components/production-workflow/ProductionWorkflowPage').then((m) => ({ default: m.ProductionWorkflowPage })));
 
 const ProductCatalogue = lazy(() => import('../../modules/glass3dstudio/pages/ProductCatalogue'));
@@ -80,6 +84,9 @@ const router = createBrowserRouter(
         <Route path="/" element={<AppShell />}>
           <Route index element={<RootIndexRedirect />} />
           <Route path="dashboard" element={<PermissionRouteGuard path="/dashboard"><LazyRoute><DashboardPage /></LazyRoute></PermissionRouteGuard>} />
+          <Route path="ai-intelligence" element={<PermissionRouteGuard path="/ai-intelligence"><LazyRoute><AiIntelligencePage /></LazyRoute></PermissionRouteGuard>} />
+          <Route path="commercial-readiness" element={<PermissionRouteGuard path="/commercial-readiness"><LazyRoute><CommercialReadinessPage /></LazyRoute></PermissionRouteGuard>} />
+          <Route path="templates" element={<PermissionRouteGuard path="/templates"><LazyRoute><DocumentTemplatesPage /></LazyRoute></PermissionRouteGuard>} />
 
           {/* Sales & Customers */}
           <Route path="crm" element={<PermissionRouteGuard path="/crm" featureKey="CRM"><LazyRoute><CrmPage /></LazyRoute></PermissionRouteGuard>} />
@@ -131,6 +138,7 @@ const router = createBrowserRouter(
           <Route path="packing" element={<PermissionRouteGuard path="/packing" featureKey="PACKING.RACK_MANAGEMENT"><LazyRoute><PackingPage /></LazyRoute></PermissionRouteGuard>} />
           <Route path="projects" element={<PermissionRouteGuard path="/projects" featureKey="PROJECTS"><LazyRoute><ProjectsPage /></LazyRoute></PermissionRouteGuard>} />
           <Route path="finance" element={<PermissionRouteGuard path="/finance" featureKey="FINANCE"><LazyRoute><FinancePage /></LazyRoute></PermissionRouteGuard>} />
+          <Route path="billing" element={<PermissionRouteGuard path="/billing"><LazyRoute><BillingPortalPage /></LazyRoute></PermissionRouteGuard>} />
           <Route path="audit" element={<PermissionRouteGuard path="/audit" featureKey="REPORTS"><LazyRoute><AuditPage /></LazyRoute></PermissionRouteGuard>} />
           <Route path="platform-admin" element={<PlatformAdminGuard><LazyRoute><PlatformAdminPage /></LazyRoute></PlatformAdminGuard>} />
 

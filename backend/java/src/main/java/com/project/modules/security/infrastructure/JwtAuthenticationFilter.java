@@ -102,6 +102,18 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         this.tokenRevocationService = tokenRevocationService;
     }
 
+    private static final Set<String> PUBLIC_AUTH_PATHS = Set.of(
+            "/api/v1/auth/login",
+            "/api/v1/auth/refresh",
+            "/api/v1/auth/health"
+    );
+
+    @Override
+    protected boolean shouldNotFilter(@NonNull HttpServletRequest request) {
+        String path = request.getRequestURI();
+        return path != null && PUBLIC_AUTH_PATHS.contains(path);
+    }
+
     @Override
     protected void doFilterInternal(
             @NonNull HttpServletRequest request,

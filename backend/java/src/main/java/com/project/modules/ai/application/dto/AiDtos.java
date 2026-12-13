@@ -138,4 +138,171 @@ public final class AiDtos {
             Instant overrideAt,
             Instant createdAt
     ) {}
+
+    // AI-009: Lead Scoring
+    public record LeadScoreRequest(
+            String companyName,
+            String classification,
+            BigDecimal estimatedValue,
+            String status,
+            int interactionCount
+    ) {}
+
+    public record LeadScoreResponse(
+            UUID decisionId,
+            int score,
+            String tier,
+            List<String> factors,
+            String nextBestAction,
+            BigDecimal confidenceScore
+    ) {}
+
+    // AI-012: Predictive Production Delay Forecasting
+    public record DelayForecastRequest(
+            String jobCardNo,
+            int pendingSteps,
+            BigDecimal furnaceUtilizationPct,
+            int openReworkCount,
+            int daysUntilDue
+    ) {}
+
+    public record DelayForecastResponse(
+            UUID decisionId,
+            BigDecimal delayProbabilityPct,
+            BigDecimal estimatedDelayHours,
+            String riskLevel,
+            List<String> mitigationSteps,
+            BigDecimal confidenceScore
+    ) {}
+
+    // AI-013: Quality Defect Predictive Modeling
+    public record DefectPredictionRequest(
+            String glassType,
+            BigDecimal thicknessMm,
+            BigDecimal furnaceTempC,
+            BigDecimal historicalDefectRatePct
+    ) {}
+
+    public record DefectPredictionResponse(
+            UUID decisionId,
+            BigDecimal predictedDefectRatePct,
+            String riskBand,
+            List<String> primaryDefectDrivers,
+            List<String> preventiveControls,
+            BigDecimal confidenceScore
+    ) {}
+
+    // AI-014: Customer Churn Risk Scoring
+    public record ChurnRiskRequest(
+            String customerName,
+            int daysSinceLastOrder,
+            int openSupportTickets,
+            BigDecimal overdueBalanceAed,
+            int orderCountLast12Months
+    ) {}
+
+    public record ChurnRiskResponse(
+            UUID decisionId,
+            int churnRiskScore,
+            String riskTier,
+            List<String> riskSignals,
+            List<String> retentionPlaybook,
+            BigDecimal confidenceScore
+    ) {}
+
+    // AI-015: Optimal Pricing Optimization
+    public record OptimalPricingRequest(
+            String glassType,
+            BigDecimal areaM2,
+            BigDecimal baseCostPerM2,
+            BigDecimal competitorAvgPricePerM2,
+            BigDecimal demandIndex
+    ) {}
+
+    public record OptimalPricingResponse(
+            UUID decisionId,
+            BigDecimal optimalUnitPrice,
+            BigDecimal expectedMarginPct,
+            BigDecimal projectedWinRatePct,
+            String pricingStrategy,
+            BigDecimal confidenceScore
+    ) {}
+
+    // AI-016: AI Operations Copilot / Virtual Assistant
+    public record AssistantQueryRequest(
+            String message,
+            String activeModule
+    ) {}
+
+    public record AssistantQueryResponse(
+            UUID decisionId,
+            String reply,
+            List<String> suggestedActions,
+            List<String> relatedRoutes,
+            BigDecimal confidenceScore
+    ) {}
+
+    // AI-017: Cross-Sell / Up-Sell Recommendations
+    public record CrossSellRequest(
+            String customerClassification,
+            String currentGlassType,
+            BigDecimal orderValueAed
+    ) {}
+
+    public record CrossSellOffer(
+            String productName,
+            String rationale,
+            BigDecimal estimatedUpliftPct
+    ) {}
+
+    public record CrossSellResponse(
+            UUID decisionId,
+            List<CrossSellOffer> offers,
+            BigDecimal totalPotentialUpliftAed,
+            BigDecimal confidenceScore
+    ) {}
+
+    // AI-018: Natural Language Dashboard Querying
+    public record NaturalLanguageQueryRequest(String query) {}
+
+    public record NaturalLanguageQueryResponse(
+            UUID decisionId,
+            String interpretedIntent,
+            String answerSummary,
+            List<java.util.Map<String, Object>> rows,
+            BigDecimal confidenceScore
+    ) {}
+
+    // AI-019: Resource Optimization Scheduling
+    public record ResourceScheduleRequest(
+            int totalShifts,
+            int activeOperators,
+            int pendingOrders,
+            BigDecimal targetOeePct
+    ) {}
+
+    public record ResourceScheduleResponse(
+            UUID decisionId,
+            BigDecimal projectedOeePct,
+            int recommendedShiftAllocations,
+            List<String> scheduleRecommendations,
+            BigDecimal confidenceScore
+    ) {}
+
+    // AI-020: Supply Chain Disruption Prediction
+    public record SupplyChainRiskRequest(
+            String supplierName,
+            BigDecimal onTimeDeliveryPct,
+            int avgLeadTimeDays,
+            BigDecimal currentStockDaysCover
+    ) {}
+
+    public record SupplyChainRiskResponse(
+            UUID decisionId,
+            int disruptionRiskScore,
+            String riskLevel,
+            int recommendedSafetyStockDays,
+            List<String> contingencyActions,
+            BigDecimal confidenceScore
+    ) {}
 }

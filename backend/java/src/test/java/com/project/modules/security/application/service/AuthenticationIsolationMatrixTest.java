@@ -23,6 +23,10 @@ import com.project.modules.security.infrastructure.repository.RefreshTokenReposi
 import com.project.modules.tenancy.api.TenantContext;
 import com.project.modules.tenancy.domain.model.TenantEntity;
 import com.project.modules.tenancy.infrastructure.TenantFilter;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.project.modules.featuremanagement.web.controller.FeatureAndBoundaryInterceptor;
+import com.project.modules.subscriptionmanagement.application.service.SubscriptionValidationService;
+import com.project.modules.tenancy.infrastructure.repository.CrossCompanyAccessGrantRepository;
 import com.project.modules.tenancy.infrastructure.repository.TenantRepository;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.Query;
@@ -449,5 +453,61 @@ class AuthenticationIsolationMatrixTest {
         // Authenticated session and unaffected module permission remain intact
         assertTrue(SecurityContextHolder.getContext().getAuthentication().isAuthenticated());
         assertTrue(evaluator.hasPermission(auth, "INVENTORY.READ"));
+    }
+
+    @Test
+    void staleOrRevokedBearerHeaderDoesNotBlockLoginOrRefreshEndpoints() throws Exception {
+        TokenRevocationService revocationService = mock(TokenRevocationService.class);
+        when(revocationService.isRevoked(anyString())).thenReturn(true);
+
+        JwtAuthenticationFilter filter = new JwtAuthenticationFilter(
+                jwtService,
+                mockUserRepository(),
+                mock(PermissionService.class),
+                null,
+                revocationService
+        );
+
+        String revokedToken = jwtService.createAccessToken(USER_ID, "OPERATIONS_MANAGER", "ops_manager");
+
+        for (String publicAuthPath : List.of("/api/v1/auth/login", "/api/v1/auth/refresh", "/api/v1/auth/health")) {
+            MockHttpServletRequest req = new MockHttpServletRequest("POST", publicAuthPath);
+            req.addHeader("Authorization", "Bearer " + revokedToken);
+            MockHttpServletResponse res = new MockHttpServletResponse();
+            FilterChain chain = mock(FilterChain.class);
+
+            filter.doFilter(req, res, chain);
+
+            verify(chain).doFilter(req, res);
+            assertEquals(200, res.getStatus(), "Stale/revoked Bearer token must not reject " + publicAuthPath);
+        }
+        verify(revocationService, never()).isRevoked(anyString());
+    }
+
+    @Test
+    void featureInterceptorExemptsExactAuthAndSubscriptionPathsWhenSubscriptionIsInactive() throws Exception {
+        FeatureAccessService failingFeatureAccess = mock(FeatureAccessService.class);
+        when(failingFeatureAccess.getConfigVersion(any())).thenThrow(new RuntimeException("Feature store down"));
+
+        @SuppressWarnings("unchecked")
+        ObjectProvider<SubscriptionValidationService> subProvider = mock(ObjectProvider.class);
+        SubscriptionValidationService inactiveSub = mock(SubscriptionValidationService.class);
+        when(inactiveSub.isActive()).thenReturn(false);
+        when(subProvider.getIfAvailable()).thenReturn(inactiveSub);
+
+        FeatureAndBoundaryInterceptor interceptor = new FeatureAndBoundaryInterceptor(
+                failingFeatureAccess,
+                mock(CrossCompanyAccessGrantRepository.class),
+                mock(SecurityAuditService.class),
+                subProvider,
+                new ObjectMapper()
+        );
+
+        for (String exemptedPath : List.of("/api/v1/auth/login", "/api/v1/subscriptions", "/api/v1/features", "/api/v1/authz")) {
+            MockHttpServletRequest req = new MockHttpServletRequest("GET", exemptedPath);
+            MockHttpServletResponse res = new MockHttpServletResponse();
+            assertTrue(interceptor.preHandle(req, res, new Object()),
+                    "Path must bypass feature/subscription gating: " + exemptedPath);
+        }
     }
 }

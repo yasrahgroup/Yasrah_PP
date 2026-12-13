@@ -18,8 +18,9 @@
     "lint": "npm run lint --workspace=@yasrah/web",
     "lint:web": "npm run lint --workspace=@yasrah/web",
     "typecheck": "npm run typecheck --workspace=@yasrah/web",
-    "dev:mobile": "npm run start --workspace=apps/mobile",
-    "test:mobile": "npm run test --workspace=apps/mobile",
+    "typecheck:mobile": "npm --prefix apps/mobile run typecheck",
+    "dev:mobile": "npm --prefix apps/mobile run start",
+    "test:mobile": "npm --prefix apps/mobile run test",
     "typecheck:packages": "npm run typecheck --workspaces --if-present",
     "build:packages": "npm run build --workspace=@yasrah/api-client && npm run build --workspace=@yasrah/configuration && npm run build --workspace=@yasrah/design-system && npm run build --workspace=@yasrah/ui && npm run build --workspace=@yasrah/utilities && npm run build --workspace=@yasrah/validation",
     "dev:backend": "cd backend/java && ./mvnw spring-boot:run",
@@ -31,7 +32,7 @@
     "test:e2e": "node e2e/scripts/run-e2e.mjs all",
     "test:e2e:web": "node e2e/scripts/run-e2e.mjs web",
     "test:e2e:api": "node e2e/scripts/run-e2e.mjs api",
-    "test:e2e:mobile": "npm run test --workspace=apps/mobile",
+    "test:e2e:mobile": "npm --prefix apps/mobile run test",
     "test:e2e:security": "node e2e/scripts/run-e2e.mjs security",
     "test:e2e:security:extended": "node e2e/scripts/run-e2e.mjs security-extended",
     "test:e2e:performance": "k6 run e2e/performance/k6-load-test.js",
@@ -43,5 +44,10 @@
     "gltf-validator": "2.0.0-dev.3.10",
     "jsdom": "^31.0.1",
     "turbo": "^2.4.0"
+  },
+  "dependencies": {
+    "jspdf": "^4.2.1",
+    "jspdf-autotable": "^5.0.9",
+    "xlsx": "^0.18.5"
   }
 }

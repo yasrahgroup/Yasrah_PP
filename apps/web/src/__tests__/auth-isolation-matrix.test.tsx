@@ -15,6 +15,7 @@ import { FeatureProvider } from '../platform/features/FeatureContext';
 import { PermissionProvider, usePermissions } from '../platform/authorization/PermissionContext';
 import { AuthGuard, PermissionRouteGuard } from '../app/router/guards';
 import { ModuleErrorBoundary } from '../shared/components/ModuleErrorBoundary';
+import { ProviderErrorBoundary } from '../shared/components/ProviderErrorBoundary';
 import { authApi, authzApi, featuresApi } from '../shared/api/endpoints';
 import { isAuthRejectionError, SESSION_EXPIRED_EVENT } from '../shared/api/client';
 
@@ -361,5 +362,43 @@ describe('P0 Authentication & Module Failure-Isolation Matrix (Web)', () => {
     });
     await waitFor(() => expect(screen.getByTestId('session-token')).toHaveTextContent('cleared'));
     expect(sessionStorage.getItem('access_token')).toBeNull();
+  });
+
+  it('keeps login accessible via ProviderErrorBoundary even when a non-auth provider throws during render', async () => {
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    function CrashingProvider({ children }: { children: React.ReactNode }): React.ReactElement {
+      void children;
+      throw new Error('Non-auth provider crash');
+    }
+
+    const FallbackContext = React.createContext({ degraded: false });
+
+    function LoginProbe() {
+      const ctx = React.useContext(FallbackContext);
+      return (
+        <div>
+          <span data-testid="login-ready">Login Ready</span>
+          <span data-testid="provider-degraded">{String(ctx.degraded)}</span>
+        </div>
+      );
+    }
+
+    render(
+      <ProviderErrorBoundary
+        providerName="TestNonAuthProvider"
+        renderProvider={(inner) => <CrashingProvider>{inner}</CrashingProvider>}
+        renderFallback={(children) => (
+          <FallbackContext.Provider value={{ degraded: true }}>{children}</FallbackContext.Provider>
+        )}
+      >
+        <LoginProbe />
+      </ProviderErrorBoundary>
+    );
+
+    await waitFor(() => expect(screen.getByTestId('login-ready')).toHaveTextContent('Login Ready'));
+    expect(screen.getByTestId('provider-degraded')).toHaveTextContent('true');
+
+    consoleErrorSpy.mockRestore();
   });
 });

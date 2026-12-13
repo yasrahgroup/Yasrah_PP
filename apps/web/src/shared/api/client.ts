@@ -1,6 +1,27 @@
 import axios, { type AxiosRequestConfig, type InternalAxiosRequestConfig } from 'axios';
 
-const baseURL = import.meta.env.VITE_API_URL || '';
+function resolveApiBaseUrl(): string {
+  const raw = (import.meta.env.VITE_API_URL || '').trim();
+  if (!raw || !/^https?:\/\//i.test(raw)) {
+    return '';
+  }
+  try {
+    const parsed = new URL(raw);
+    if (typeof window !== 'undefined') {
+      const pageHost = window.location.hostname;
+      const isPageLocal = pageHost === 'localhost' || pageHost === '127.0.0.1';
+      const isTargetLocal = parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1';
+      if (!isPageLocal && isTargetLocal) {
+        return '';
+      }
+    }
+    return raw.replace(/\/+$/, '');
+  } catch {
+    return '';
+  }
+}
+
+const baseURL = resolveApiBaseUrl();
 
 export const SESSION_EXPIRED_EVENT = 'auth:session-expired';
 

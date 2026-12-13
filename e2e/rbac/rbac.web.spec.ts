@@ -7,7 +7,7 @@ test.describe('RBAC UI Route & Navigation Enforcement (Web)', () => {
 
     // Direct URL access to finance should show Access Denied
     await page.goto(`${E2E_ENV.webUrl}/finance`);
-    await expect(page.locator('text=/Access Denied|not have permission/i')).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByRole('heading', { name: /Access Denied/i })).toBeVisible({ timeout: 10_000 });
 
     // Direct URL access to /platform-admin should redirect to /dashboard
     await page.goto(`${E2E_ENV.webUrl}/platform-admin`);

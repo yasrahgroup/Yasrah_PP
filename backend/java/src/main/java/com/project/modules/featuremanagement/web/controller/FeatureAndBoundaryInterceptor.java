@@ -132,10 +132,12 @@ public class FeatureAndBoundaryInterceptor implements HandlerInterceptor {
             return true;
         }
         // Auth endpoints must never depend on feature-config or tenant-repository availability
-        if (path.startsWith("/api/v1/auth/")) {
+        if (path.equals("/api/v1/auth") || path.startsWith("/api/v1/auth/")) {
             return true;
         }
-        if (path.startsWith("/api/v1/features/") || path.startsWith("/api/v1/subscriptions/") || path.startsWith("/api/v1/authz/")) {
+        if (path.equals("/api/v1/features") || path.startsWith("/api/v1/features/")
+                || path.equals("/api/v1/subscriptions") || path.startsWith("/api/v1/subscriptions/")
+                || path.equals("/api/v1/authz") || path.startsWith("/api/v1/authz/")) {
             attachConfigVersionHeaderSafely(response);
             return true;
         }

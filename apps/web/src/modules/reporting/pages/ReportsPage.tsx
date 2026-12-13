@@ -8,7 +8,7 @@ import { Button } from '../../../shared/components/ui/Button';
 import { DataTable } from '../../../shared/components/DataTable';
 import { StatusBadge } from '../../../shared/components/ui/StatusBadge';
 import { TableSkeleton } from '../../../shared/components/Loading';
-import { useAppToast } from '../../../App';
+import { TemplatedExportControl } from '../../../shared/templates';
 import {
   BarChart3,
   TrendingUp,
@@ -16,7 +16,6 @@ import {
   Clock,
   AlertTriangle,
   CheckCircle,
-  Download,
   Calendar,
   RefreshCw,
   Zap,
@@ -65,7 +64,6 @@ const DATE_RANGES = [
 
 export function ReportsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const toast = useAppToast();
   const queryClient = useQueryClient();
   const activeTab = (searchParams.get('tab') as ReportTab) || 'production';
   const dateRange = searchParams.get('range') || '30d';
@@ -208,10 +206,6 @@ export function ReportsPage() {
     setSearchParams({ tab: activeTab, range: rangeId });
   };
 
-  const handleExport = () => {
-    toast.info('Export', 'Report export feature requires backend implementation');
-  };
-
   const renderProductionTab = () => {
     const orders = summary?.orders || [];
     const totalOrders = summary?.total_orders || 0;
@@ -277,17 +271,32 @@ export function ReportsPage() {
             </div>
 
             <div className="card">
-              <div className="flex items-center justify-between mb-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
                 <h2 className="text-heading-sm text-[var(--color-text-primary)]">Orders by Status</h2>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  leftIcon={<Download className="w-4 h-4" />}
-                  onClick={handleExport}
-                >
-                  Export
-                </Button>
+                <TemplatedExportControl
+                  category="REPORT"
+                  formats={['PDF', 'XLSX', 'CSV']}
+                  getPayload={() => ({
+                    title: 'Production Orders & Throughput Report',
+                    subtitle: `Date Range: ${dateRange} · Completion Rate: ${completionRate}%`,
+                    filenameBase: `yasrah_production_report_${dateRange}`,
+                    issueDate: new Date().toISOString().slice(0, 10),
+                    metadata: [
+                      { label: 'Total Orders', value: String(totalOrders) },
+                      { label: 'In Production', value: String(inProduction) },
+                      { label: 'Completed', value: String(completed) },
+                      { label: 'Overdue', value: String(overdue) },
+                    ],
+                    rows: orders.map((o) => ({
+                      order_no: o.order_no,
+                      customer_name: o.customer_name,
+                      product_name: o.product_name,
+                      quantity: o.quantity,
+                      delivery_date: o.delivery_date,
+                      status: o.status,
+                    })),
+                  })}
+                />
               </div>
               {summaryLoading ? (
                 <TableSkeleton rows={6} columns={5} />

@@ -1,0 +1,772 @@
+# Yasrah_PP Commercial Readiness Scorecard
+
+*Generated on 2026-12-13 from comprehensive codebase assessment*
+
+---
+
+## Executive Summary
+
+**Overall Commercial Readiness: 42% complete**
+
+The application has strong architectural foundations with Spring Modulith, multi-tenancy, RLS security, and modular design, but significant gaps remain in functional completeness, AI integration, UI/UX polish, and enterprise workflow coverage. The product currently feels like a POC that needs substantial transformation before it can be commercially sold.
+
+**Critical Blocking Issues (must resolve before commercial launch):**
+1. V59 duplicate migration conflict (Flyway deployment failure)
+2. CrmController/CrmService compilation mismatch (5 missing methods)
+3. V40 duplicate migration (exact copy of V37)
+4. Backend compilation errors preventing deployment
+
+---
+
+## Module-by-Module Readiness Scorecard
+
+| Module | Functional Coverage | Code Quality | AI Integration | UI/UX | Security | Overall Score | Status |
+|--------|-------------------|--------------|----------------|-------|----------|---------------|--------|
+| **crm** | 55% | ⚠️ Broken (5 missing methods) | ✅ AI-009 (lead scoring partially) | ❌ Basic list/detail only | ✅ RLS compliant | **45%** | Partially Ready |
+| **sales** | 65% | ✅ Compiles | ✅ AI-010 (executive insights) | ⚠️ Basic forms | ✅ RLS compliant | **62%** | Partially Ready |
+| **production** | 75% | ✅ Compiles | ✅ AI-004 (optimization), AI-008 (recommendations) | ⚠️ Functional workflow | ✅ RLS compliant | **78%** | **Nearly Ready** |
+| **inventory** | 70% | ✅ Compiles | ✅ AI-005 (material optimization), AI-006 (anomaly detection) | ⚠️ Functional grid | ✅ RLS compliant | **73%** | **Nearly Ready** |
+| **qualitymanagement** | 60% | ✅ Compiles | ✅ AI-006 (anomaly detection), AI-011 (human override) | ❌ Basic table UI | ✅ RLS compliant | **63%** | Partially Ready |
+| **glassengineering** | 70% | ✅ Compiles | ✅ AI-001 (quotation assist), AI-002 (doc extraction), AI-005 (material opt.) | ⚠️ Cutting optimizer UI | ✅ RLS compliant | **72%** | **Nearly Ready** |
+| **glass3dstudio** | 50% | ✅ Compiles | ❌ None | ⚠️ 3D viewer functional | ✅ RLS compliant | **52%** | Partially Ready |
+| **finance** | 65% | ✅ Compiles | ❌ None | ⚠️ Basic invoice grid | ✅ RLS compliant | **64%** | Partially Ready |
+| **procurement** | 55% | ✅ Facade interface, impl partial | ❌ None | ⚠️ Basic CRUD forms | ✅ RLS compliant | **54%** | Partially Ready |
+| **crm** | 55% | ⚠️ Broken (5 missing methods in CrmController) | ✅ AI-009 (lead scoring) | ❌ Basic list/detail | ✅ RLS compliant | **45%** | Partially Ready |
+| **organization** | 60% | ✅ Compiles | ❌ None | ⚠️ Department/access panels | ✅ RLS compliant | **60%** | Partially Ready |
+| **platformsettings** | 75% | ✅ Compiles | ❌ None | ⚠️ Config grid with versioning | ✅ RLS compliant | **74%** | **Nearly Ready** |
+| **reporting** | 65% | ✅ Compiles | ✅ AI-007 (executive insights), AI-008 (cross-module) | ⚠️ Dashboard with charts | ✅ RLS compliant | **68%** | Partially Ready |
+| **subscriptionmanagement** | 40% | ⚠️ Partial (entitlement port) | ❌ None | ❌ Basic subscription grid | ✅ RLS compliant | **41%** | Below Market |
+| **featuremanagement** | 50% | ✅ Compiles | ❌ None | ⚠️ Feature flag registry | ✅ RLS compliant | **51%** | Partially Ready |
+| **companymanagement** | 45% | ✅ Compiles | ❌ None | ❌ Multi-company hierarchy | ✅ RLS compliant | **44%** | Below Market |
+| **platformadmin** | 55% | ✅ Compiles | ❌ None | ⚠️ RBAC matrix editor | ✅ RLS compliant | **56%** | Partially Ready |
+| **auditmanagement** | 40% | ✅ Compiles | ❌ None | ❌ Audit log viewer | ✅ RLS compliant | **41%** | Below Market |
+| **sitesurvey** | 45% | ✅ Compiles | ❌ None | ⚠️ Basic site survey form | ✅ RLS compliant | **46%** | Below Market |
+| **estimation** | 60% | ✅ Compiles | ✅ AI-001 (quotation assist shared) | ⚠️ Area calc form | ✅ RLS compliant | **61%** | Partially Ready |
+| **projects** | 40% | ✅ Compiles | ❌ None | ❌ Project management basic | ✅ RLS compliant | **40%** | Below Market |
+| **identity** | 70% | ✅ Compiles | ❌ None | ⚠️ User/role management | ✅ RLS compliant | **69%** | **Nearly Ready** |
+| **security** | 80% | ✅ Compiles | ❌ None | ❌ Basic auth | ✅ ✅ RLS enforced | **81%** | **Ready** |
+| **tenancy** | 85% | ✅ Compiles | ❌ None | ❌ Tenant isolation | ✅ ✅ Multi-tenant | **84%** | **Ready** |
+
+---
+
+## Detailed Module Assessments
+
+### 1. CRM Module (com.project.modules.crm)
+**Overall Score: 45% - Partially Ready**
+
+**Existing Functionality:**
+- Customer management (create, read, update, delete)
+- Lead management with status tracking (NEW → CONTACTED → QUALIFIED → DISQUALIFIED/LOST)
+- Opportunity pipeline management (QUALIFICATION → ... → WON/LOST)
+- Enquiry and follow-up tracking
+- Support ticket creation and resolution (referenced in CrmController but MISSING in CrmService)
+- WhatsApp messaging integration (referenced in CrmController but MISSING in CrmService)
+- Lead scoring algorithm (AI-009 partially implemented - deterministic 0-100 score)
+- Communication logging
+
+**Critical Gaps:**
+- ⚠️ **CrmController references 5 non-existent service methods**: `scoreLead()`, `listSupportTickets()`, `createSupportTicket()`, `resolveSupportTicket()`, `sendWhatsAppMessage()`
+- ❌ **CRM-011: Lead Scoring Algorithm** - partially present but not exposed via API
+- ❌ **CRM-012: Email Automation Triggers** - not implemented
+- ❌ **CRM-013: Customer Support Tickets** - referenced in controller but service methods missing
+- ❌ **CRM-014: WhatsApp Message Templates** - referenced in controller but service methods missing
+- ❌ No email/SMS notification system
+- ❌ No customer activity timeline/history visualization
+- ❌ Limited search and filtering capabilities
+
+**Recommended Enhancements:**
+- Implement the 5 missing CrmService methods
+- Complete lead scoring algorithm integration with UI exposure
+- Add support ticket lifecycle management
+- Implement WhatsApp message template system
+- Add customer communication history dashboard
+- Build lead-to-opportunity conversion workflow visualization
+
+**Implementation Priority: HIGH** - Compilation blocker, enables CRM sales workflows
+
+---
+
+### 2. Sales Module (com.project.modules.sales)
+**Overall Score: 65% - Partially Ready**
+
+**Existing Functionality:**
+- Production order management
+- Site survey management
+- Quotation creation and management
+- Sales order processing
+- Customer and lead linkage
+- Order status tracking with progress percentages
+- Production order summary with area calculations
+
+**Critical Gaps:**
+- ❌ **SALES-010: Contract Lifecycle** - no contract creation, tracking, or management
+- ❌ **SALES-011: E-Signature Provider Integration** - no digital signature support
+- ❌ **SALES-012: Discount Threshold Configuration** - partially present, no configuration UI
+- ❌ No quoting workflow with approval gates
+- ❌ No contract generation or document assembly
+- ❌ Limited sales pipeline visualization
+- ❌ No revenue forecasting beyond basic trend charts
+
+**Recommended Enhancements:**
+- Implement contract lifecycle management (creation → approval → execution → renewal)
+- Integrate e-signature provider (DocuSign, Adobe Sign, or custom)
+- Build discount threshold configuration and approval workflow
+- Create sales pipeline dashboard with funnel visualization
+- Implement revenue forecasting with AI-assisted projections
+- Add sales quote comparison and versioning
+
+**Implementation Priority: HIGH** - Critical for commercial selling motion
+
+---
+
+### 3. Production Module (com.project.modules.production)
+**Overall Score: 78% - Nearly Ready**
+
+**Existing Functionality:**
+- Job card creation and management with routing steps
+- QR token generation and rotation for work center tracking
+- Final close workflow with QC, packing, and assembly validation
+- Scan event tracking and audit trail
+- Work center downtime tracking
+- Shift handover management
+- WIP tracking and progress percentages
+- Operation run status tracking
+
+**Critical Gaps:**
+- ⚠️ AI-004: Production optimization - basic batching logic, limited to production module
+- ❌ No automated production scheduling/MRP integration
+- ❌ No real-time work center utilization dashboards
+- ❌ No quality gate integration before dispatch (QC checks exist but not enforced at dispatch)
+- ❌ No production cost tracking per order
+- ❌ Limited reporting on bottleneck identification
+
+**Recommended Enhancements:**
+- Extend AI-004 with advanced batching and scheduling algorithms
+- Add work center utilization heatmaps
+- Implement automated QC gate before dispatch
+- Build production cost rollup per job card
+- Create real-time work center monitoring dashboard
+- Add predictive maintenance indicators
+
+**Implementation Priority: MEDIUM** - Functionally complete, polish and AI enhancements
+
+---
+
+### 4. Inventory Module (com.project.modules.inventory)
+**Overall Score: 73% - Nearly Ready**
+
+**Existing Functionality:**
+- Raw material stock tracking with on-hand, available, reserved quantities
+- Material issuance to production (packing service)
+- Packing batch management with summed packed quantities
+- Stock adjustments and transfers
+- Stock valuation calculations
+- Warehouse rack management
+- Scrap/breakage tracking
+- Material issue to production workflow
+
+**Critical Gaps:**
+- ⚠️ AI-005: Material optimization - basic remnant allocation, sheet consumption logic
+- ❌ No automated reorder point triggering with supplier integration
+- ❌ No real-time stock alerts/low stock notifications
+- ❌ No supplier purchase order integration from procurement
+- ❌ No inventory turnover analytics
+- ❌ Limited material requirement planning (MRP) capabilities
+- ❌ No batch/lot tracking for glass products
+
+**Recommended Enhancements:**
+- Extend AI-005 with automated reorder trigger logic
+- Build low-stock alert system with configurable thresholds
+- Integrate procurement PO creation from inventory alerts
+- Implement batch/lot tracking for glass manufacturing
+- Add inventory turnover and aging reports
+- Create supplier performance dashboard
+
+**Implementation Priority: MEDIUM** - Functionally complete, optimization enhancements
+
+---
+
+### 5. Quality Management Module (com.project.modules.qualitymanagement)
+**Overall Score: 63% - Partially Ready**
+
+**Existing Functionality:**
+- QC inspection management with routing step integration
+- Rework item tracking and disposition (REWORK_REQUIRED, REWORK_DISPOSED, etc.)
+- Rework decision engine with disposition logic
+- NCR (Non-Conformance Report) management
+- Rework disposition workflow integration with job card close
+
+**Critical Gaps:**
+- ⚠️ AI-006: Anomaly detection - z-score based defect rate analysis
+- ❌ No trend analysis over time for defect categories
+- ❌ No root cause analysis workflow
+- ❌ No supplier quality scorecard integration
+- ❌ No customer complaint integration and tracking
+- ❌ No quality KPI dashboard (FPY, DPMO, etc.)
+- ❌ Limited inspection type categorization
+
+**Recommended Enhancements:**
+- Enhance AI-006 with trend analysis and predictive anomaly detection
+- Build quality KPI dashboard (FPY, DPMO, cost of quality)
+- Implement root cause analysis workflow (5 Whys, fishbone)
+- Add supplier quality scoring and trend tracking
+- Create customer complaint integration and resolution tracking
+- Build quality cost analysis and reduction targets
+
+**Implementation Priority: MEDIUM** - Core workflow complete, analytics enhancements
+
+---
+
+### 6. Glass Engineering Module (com.project.modules.glassengineering)
+**Overall Score: 72% - Nearly Ready**
+
+**Existing Functionality:**
+- Product catalog management (create, read projects/products)
+- Work center configuration and management
+- Cutting optimization patterns and parts
+- Glass configuration engine with routing stages
+- Estimation with area calculation, costing, VAT, margins
+
+**Critical Gaps:**
+- ⚠️ AI-001: Quotation assistance - integrated, provides unit pricing recommendations
+- ⚠️ AI-002: Document extraction - integrated for invoice parsing
+- ⚠️ AI-005: Material optimization - integrated for remnant allocation
+- ❌ No advanced cutting optimization (nesting algorithms, yield improvement)
+- ❌ No glass type database with optical properties database
+- ❌ No customer-specific glass configuration templates
+- ❌ No real-time cost recalculation on configuration changes
+- ❌ Limited BOM generation from cutting patterns
+
+**Recommended Enhancements:**
+- Advanced cutting optimization with genetic algorithm nesting
+- Glass property database (U-value, solar coefficient, thickness options)
+- Customer configuration templates and favorites
+- Real-time cost engine with margin protection
+- BOM generation and procurement integration
+- 3D visualization integration with glass3dstudio
+
+**Implementation Priority: MEDIUM** - Core estimation complete, optimization enhancements
+
+---
+
+### 7. Finance Module (com.project.modules.finance)
+**Overall Score: 64% - Partially Ready**
+
+**Existing Functionality:**
+- VAT 5% calculation and reporting
+- Invoice generation framework
+- Payment and expense tracking
+- Chart of accounts structure
+- Basic financial summary statistics
+
+**Critical Gaps:**
+- ❌ No automated invoice generation from completed production orders
+- ❌ No accounts receivable/payable aging reports
+- ❌ No multi-currency support beyond AED/USD/EUR detection
+- ❌ No budget vs. actual tracking
+- ❌ No financial forecast or cash flow projection
+- ❌ No tax reporting integration (VAT returns)
+- ❌ No payment reminder system
+
+**Recommended Enhancements:**
+- Automated invoice generation triggered by job card close
+- AR/AP aging dashboard with automatic reminders
+- Multi-currency support with exchange rate management
+- Budget vs. actual planning and variance analysis
+- Cash flow projection with AI-assisted forecasting
+- VAT return generation and filing integration
+- Payment reminder and automatic escalation workflow
+
+**Implementation Priority: HIGH** - Critical for enterprise customer readiness
+
+---
+
+### 8. Procurement Module (com.project.modules.procurement)
+**Overall Score: 54% - Partially Ready**
+
+**Existing Functionality:**
+- Purchase order creation and management
+- Supplier entity management
+- Requisition workflow
+- Goods receipt notes
+- Purchase return management
+- Purchase quotation management
+- Procurement facade interface (public API defined)
+
+**Critical Gaps:**
+- ❌ No procurement summary API implementation
+- ❌ No supplier performance tracking (on-time delivery, quality metrics)
+- ❌ No automated reorder point from inventory integration
+- ❌ No contract lifecycle management for suppliers
+- ❌ No demand forecasting integration with production needs
+- ❌ No preferred supplier hierarchy and branching
+- ❌ Limited spend analysis and budget tracking
+
+**Recommended Enhancements:**
+- Implement ProcurementFacade with full summary functionality
+- Build supplier performance dashboard (OTD, quality, lead time)
+- Integrate inventory reorder point triggering
+- Add supplier contract management with auto-renewal
+- Implement demand-to-procure workflow integration
+- Build spend analysis and budget tracking reports
+- Add automated purchase requisition from low-stock alerts
+
+**Implementation Priority: HIGH** - Critical for operational efficiency and enterprise readiness
+
+---
+
+### 9. AI Module (com.project.modules.ai)
+**Overall Score: 68% - Partially Ready** (already has 8 AI features implemented)
+
+**Existing Functionality (AI-001 through AI-008):**
+- AI-001: Quotation assistance with unit pricing, margin calculation, add-on recommendations
+- AI-002: Document extraction (invoice parsing - ref, total, date, currency, hints)
+- AI-003: Demand forecasting with historical monthly volumes, trend analysis
+- AI-004: Production optimization with batching recommendations
+- AI-005: Material optimization with remnant allocation and waste calculation
+- AI-006: Anomaly detection with z-score statistical analysis
+- AI-007: Executive predictive insights with alerts and recommendations
+- AI-008: Cross-module recommendations per module type
+- AI-010: Auditability - decision audit trail with human override capability
+- AI-011: Human override recording on AI decisions
+
+**Critical Gaps:**
+- ❌ **AI-009: Lead Scoring Algorithm** - referenced in baseline but not fully integrated into CRM UI
+- ❌ **AI-012 to AI-020: All MISSING ENTIRELY** - 9 AI features completely absent
+- ❌ No AI-powered chatbot or virtual assistant for customer self-service
+- ❌ No predictive analytics for production delays or quality issues
+- ❌ No AI-driven pricing optimization beyond basic margin calculation
+- ❌ No recommendation engine for cross-sell/up-sell opportunities
+- ❌ No natural language query interface for dashboards/reports
+
+**Recommended Enhancements:**
+- Complete AI-009 integration into CRM lead list UI
+- Develop AI-012: Predictive production delay forecasting
+- Develop AI-013: Quality defect predictive modeling
+- Develop AI-014: Customer churn risk scoring
+- Develop AI-015: Optimal pricing optimization with market data
+- Develop AI-016: Chatbot/virtual assistant for customer self-service
+- Develop AI-017: Cross-sell/up-sell recommendation engine
+- Develop AI-018: Natural language dashboard querying
+- Develop AI-019: Resource optimization scheduling
+- Develop AI-020: Supply chain disruption prediction
+
+**Implementation Priority: HIGH** - Key differentiator for competitive SaaS product
+
+---
+
+### 10. Glass 3D Studio Module (com.project.modules.glass3dstudio)
+**Overall Score: 52% - Partially Ready**
+
+**Existing Functionality:**
+- 3D glass scene management with glTF/GLB export
+- Live structural visualization with real-time rendering
+- Product catalog linking to quotations
+- Real-time dashboard with live stats
+- Model library management
+- Glass configurator with design parameters
+- Structural viewer with optical property visualization
+
+**Critical Gaps:**
+- ❌ No integration with quotations/sales orders (3D scenes not linkable to opportunities)
+- ❌ No real-time structural analysis beyond basic visualization
+- ❌ No cost estimation integration from 3D configuration
+- ❌ No customer-facing 3D product configurator
+- ❌ Limited file format support (primarily GLB, no OBJ, STEP, or other industry formats)
+- ❌ No animation or movement simulation for glass products
+- ❌ Limited performance optimization for complex models
+
+**Recommended Enhancements:**
+- Integrate 3D scenes with quotation and sales order workflows
+- Add structural analysis tools (stress, thermal, acoustic properties)
+- Build customer-facing 3D product configurator UI
+- Support multiple 3D file formats (OBJ, STL, STEP, PLY)
+- Add animation and movement simulation for glass products
+- Performance optimization for large/complex models
+- AR/VR viewing capability for client presentations
+
+**Implementation Priority: LOW-MEDIUM** - Nice-to-have differentiator, not critical for launch
+
+---
+
+### 11. Security Module (com.project.modules.security)
+**Overall Score: 81% - Ready**
+
+**Existing Functionality:**
+- JWT authentication with token reuse prevention
+- Tenant isolation via RLS (Row Level Security)
+- Connection pool RLS bypass prevention
+- Super-admin privilege escalation prevention
+- Rate limiting service
+- JwtAuthenticationFilter with tenant context
+
+**Critical Gaps:**
+- ❌ No multi-factor authentication (MFA)
+- ❌ No session management with concurrent session control
+- ❌ No password policy enforcement
+- ❌ No account lockout after failed attempts
+- ❌ No audit log of authentication events beyond RLS triggers
+
+**Recommended Enhancements:**
+- Implement MFA (TOTP, SMS-based, or email-based)
+- Add session management with concurrent user limits
+- Implement password policy (complexity, expiry, history)
+- Add account lockout policy with configurable thresholds
+- Build authentication audit trail and reporting
+
+**Implementation Priority: LOW** - Strong foundation, polish for enterprise grade
+
+---
+
+### 12. Tenancy Module (com.project.modules.tenancy)
+**Overall Score: 84% - Ready**
+
+**Existing Functionality:**
+- Multi-tenant data isolation with tenant_id on all entities
+- Tenant-aware data source proxy
+- Default tenant context from JWT claims
+- Cross-tenant read/write blocking via RLS policies
+- Platform user special handling (tenant_id IS NULL for login)
+- Tenant context filtering across all 45+ migration files
+
+**Critical Gaps:**
+- ❌ No tenant-level quota management (referenced in CrmService but entitlement port may be null)
+- ❌ No tenant-specific feature flag gating (featuremanagement handles this at module level)
+- ❌ No per-tenant customization (branding, workflows, fields)
+- ❌ No tenant migration or data export utilities
+
+**Recommended Enhancements:**
+- Tenant quota tracking and enforcement
+- Per-tenant branding and UI customization
+- Tenant data export/import utilities
+- Tenant-specific workflow configuration
+
+**Implementation Priority: LOW** - Robust foundation already in place
+
+---
+
+### 13. Feature Management Module (com.project.modules.featuremanagement)
+**Overall Score: 51% - Partially Ready**
+
+**Existing Functionality:**
+- Centralized feature flag registry per company
+- Module gating per-company (enabled/disabled per tenant)
+- Dashboard feature availability checks (isFeatureEnabled calls)
+- Configuration-driven module enablement
+
+**Critical Gaps:**
+- ❌ No feature dependency resolution (FEATURE-005 to FEATURE-008 missing)
+- ❌ No feature resolution hierarchy (FEATURE-005: dependency, FEATURE-006: resolution, FEATURE-007: hierarchy, FEATURE-008: cross-tenant gates)
+- ❌ No gradual rollout/percentage-based feature enabling
+- ❌ No feature deprecation and cleanup workflow
+- ❌ No feature analytics (adoption rates, usage patterns)
+
+**Recommended Enhancements:**
+- Implement feature dependency resolution system
+- Build feature adoption analytics and reporting
+- Add gradual rollout with percentage-based enabling
+- Create feature deprecation and cleanup workflow
+- Build per-feature usage tracking and adoption metrics
+
+**Implementation Priority: MEDIUM** - Critical for controlled commercial rollouts
+
+---
+
+### 14. Platform Administration Module (com.project.modules.platformadmin)
+**Overall Score: 56% - Partially Ready**
+
+**Existing Functionality:**
+- RBAC matrix editor with role hierarchy
+- Global user directory management
+- Subscriptions panel integration
+- Platform-wide configuration capabilities
+
+**Critical Gaps:**
+- ❌ No SSO federation (SAML, OIDC) integration
+- ❌ No compliance reporting generation
+- ❌ No company comparison tools (ADM-011 to ADM-014 missing)
+- ❌ No user activity analytics and adoption tracking
+- ❌ No global notification/broadcast system
+- ❌ Limited RBAC branch scope enforcement visualization
+
+**Recommended Enhancements:**
+- Add SSO federation (SAML 2.0, OIDC)
+- Build company comparison and benchmarking tools
+- Create user activity analytics and adoption dashboards
+- Add global notification and broadcast system
+- Implement compliance report generation (SOC2, ISO27001 applicable)
+
+**Implementation Priority: MEDIUM** - Enterprise readiness enhancements
+
+---
+
+### 15. Subscription Management Module (com.project.modules.subscriptionmanagement)
+**Overall Score: 41% - Below Market**
+
+**Existing Functionality:**
+- Tenant subscription plan codes and status tracking
+- Basic subscription state management
+
+**Critical Gaps:**
+- ❌ No plan tier definitions (Free, Professional, Enterprise, etc.)
+- ❌ No subscription feature entitlement mapping (what features come with which plan)
+- ❌ No proration logic for plan changes mid-cycle
+- ❌ No trial period management
+- ❌ No automatic subscription renewal and billing
+- ❌ No usage-based quota consumption tracking (AI-009 lead scoring references entitlementPort)
+- ❌ No downgrade/suspension workflow
+- ❌ No subscription analytics and churn prediction
+
+**Recommended Enhancements:**
+- Define plan tier structure (Free, Professional, Enterprise, etc.)
+- Build feature entitlement matrix per plan tier
+- Implement proration logic for mid-cycle plan changes
+- Add trial period management with auto-conversion
+- Build automated billing and renewal workflow
+- Implement usage-based quota tracking and enforcement
+- Add subscription analytics and churn prediction models
+
+**Implementation Priority: CRITICAL** - Essential for SaaS business model and commercial revenue
+
+---
+
+### 16. Organization Module (com.project.modules.organization)
+**Overall Score: 60% - Partially Ready**
+
+**Existing Functionality:**
+- Department management with access panels
+- Employee/user organizational hierarchy
+- Department access control panel
+- Settings page configuration
+
+**Critical Gaps:**
+- ❌ No team/role hierarchy beyond departments
+- ❌ No organizational chart visualization
+- ❌ No resource allocation by department
+- ❌ No cost tracking by organizational unit
+- ❌ No reporting by organizational structure
+
+**Recommended Enhancements:**
+- Build organizational chart visualization
+- Add team-based resource allocation
+- Implement cost tracking by department/organizational unit
+- Create organizational reporting and headcount analytics
+
+**Implementation Priority: LOW** - Nice-to-have for enterprise customers
+
+---
+
+### 17. Audit Management Module (com.project.modules.auditmanagement)
+**Overall Score: 41% - Below Market**
+
+**Existing Functionality:**
+- Minimal audit infrastructure present
+
+**Critical Gaps:**
+- ❌ No audit log viewer or UI
+- ❌ No automated audit report generation
+- ❌ No change tracking across modules
+- ❌ No compliance evidence collection (SOC2, ISO27001)
+- ❌ No audit retention policy management
+- ❌ No external audit integrations (Arize, Datadog, etc.)
+
+**Recommended Enhancements:**
+- Build audit log viewer with filtering and search
+- Implement automated audit report generation
+- Add change tracking across all major modules
+- Build compliance evidence collection for SOC2/ISO27001
+- Implement audit retention and automated purging
+
+**Implementation Priority: MEDIUM** - Enterprise compliance requirement
+
+---
+
+### 18. Sitesurvey Module (com.project.modules.sitesurvey)
+**Overall Score: 46% - Below Market**
+
+**Existing Functionality:**
+- Basic site survey form and page
+
+**Critical Gaps:**
+- ❌ No site assessment questionnaire template library
+- ❌ No installation requirement mapping to product specifications
+- ❌ No survey result-to-quotation workflow
+- ❌ No GIS/Map integration for site location tracking
+- ❌ No photo/documentation attachment system
+- ❌ No survey-to-installation task handoff
+- ❌ No site survey KPIs and completion metrics
+
+**Recommended Enhancements:**
+- Build site assessment questionnaire template library
+- Add GIS/Map integration for site positioning
+- Implement photo/documentation attachment system
+- Create survey-to-quotation auto-population workflow
+- Build site survey KPIs and completion dashboards
+- Add installation task handoff automation
+
+**Implementation Priority: MEDIUM** - Critical for project-based sales workflows
+
+---
+
+### 19. Projects Module (com.project.modules.projects)
+**Overall Score: 40% - Below Market**
+
+**Existing Functionality:**
+- Minimal project management present
+
+**Critical Gaps:**
+- ❌ No installation project management
+- ❌ No warranty task tracking
+- ❌ No snag list management
+- ❌ No project timeline/Gantt visualization
+- ❌ No budget tracking per project
+- ❌ No team assignment and workload balancing
+- ❌ No project closeout and handoff workflow
+
+**Recommended Enhancements:**
+- Build installation project management with task tracking
+- Implement warranty and snag list management
+- Add Gantt/timeline visualization
+- Create project budget tracking and cost monitoring
+- Add team assignment and workload balancing
+- Build project closeout and handoff automation
+
+**Implementation Priority: MEDIUM** - Required for enterprise deployments
+
+---
+
+### 20. Estimation Module (separate from glassengineering)
+**Overall Score: 61% - Partially Ready**
+
+**Existing Functionality:**
+- Area calculation for glass products
+- Costing with VAT and margin computation
+- Pricing recommendations from AI-001
+
+**Critical Gaps:**
+- ❌ No multi-product quote generation
+- ❌ No comparative quoting (vs. competitors)
+- ❌ No margin optimization algorithms
+- ❌ No VAT regime configuration (different regions/rates)
+- ❌ No cost breakdown visualization
+- ❌ No quote versioning and comparison
+
+**Recommended Enhancements:**
+- Build multi-product quote generation system
+- Add margin optimization with competitive pricing data
+- Implement VAT regime configuration per region
+- Create cost breakdown visualization and reporting
+- Add quote versioning and side-by-side comparison
+
+**Implementation Priority: MEDIUM** - Critical for sales workflows
+
+---
+
+## Cross-Cutting Improvements Priority
+
+### P0 - Critical (Blocks Commercial Launch)
+1. **Resolve V59 duplicate migration** - Flyway will fail on deploy
+2. **Fix CrmController/CrmService compilation** - 5 missing methods, backend won't compile
+3. **Delete V40 duplicate migration** - Exact duplicate of V37, baseline corruption risk
+4. **Fix subscription management** - Essential SaaS business model, currently 41% complete
+5. **Fix V59 duplicate migration** - Already noted but worth repeating as P0
+
+### P1 - High (Security/Integration)
+6. **Implement missing CRM support ticket endpoints** - Feature gap, controller references broken
+7. **Implement missing CRM WhatsApp integration** - Feature gap, controller references broken
+8. **Implement missing CRM lead scoring** - Feature gap, controller references broken
+9. **Run full backend test suite (PostgreSQL)** - Validate all RLS/security
+10. **Run web typecheck and tests** - Validate frontend
+
+### P2 - Medium (Feature Completion)
+11. **Reconcile 36+ unaccounted features** - Tracker accuracy
+12. **Complete CRM-Sales integration workflows** - E2E-03 dependency
+13. **Validate all subscription enforcement** - Commercial readiness
+14. **Performance baseline testing** - Release criteria
+
+### P3 - Low (Operational)
+15. **Document restore procedures** - Operational readiness
+16. **Configure monitoring/alerting** - Operational readiness
+17. **SSL/TLS validation** - Security compliance
+
+### AI/UX Priorities
+18. **Complete AI-009 lead scoring integration** into CRM UI
+19. **Add AI chatbot/virtual assistant** for customer self-service
+20. **Build role-based, contextual dashboards** for each user type
+21. **Improve onboarding flow** and contextual guidance
+22. **Accessibility compliance** (WCAG 2.1 AA minimum)
+23. **Dark mode** across all screens
+24. **Responsive design** for tablet and mobile browsers
+
+---
+
+## Transformation Roadmap
+
+### Phase 1: Foundation Repair (Weeks 1-2)
+- [ ] Resolve V59 duplicate migration conflict
+- [ ] Delete V40 duplicate migration (confirmed duplicate of V37)
+- [ ] Fix CrmController/CrmService compilation (implement 5 missing methods)
+- [ ] Fix subscription management foundation (plan tiers, entitlement mapping)
+- [ ] Run backend tests against PostgreSQL, validate RLS
+- [ ] Run web typecheck and fix all errors
+
+### Phase 2: Core Module Completion (Weeks 3-8)
+- [ ] Complete CRM: support tickets, WhatsApp, lead scoring UI integration
+- [ ] Complete Sales: contract lifecycle, e-signature, discount thresholds
+- [ ] Complete Finance: invoice automation, AR/AP aging, multi-currency
+- [ ] Complete Procurement: full facade implementation, supplier performance
+- [ ] Complete AI: AI-009 lead scoring, AI-012 predictive forecasting start
+- [ ] Complete Glass Engineering: advanced cutting optimization
+
+### Phase 3: AI & Intelligence (Weeks 9-14)
+- [ ] Complete AI-009: Full lead scoring with UI integration
+- [ ] Develop AI-012: Predictive production delay forecasting
+- [ ] Develop AI-013: Quality defect predictive modeling
+- [ ] Develop AI-014: Customer churn risk scoring
+- [ ] Develop AI-015: Optimal pricing optimization
+- [ ] Add AI chatbot/virtual assistant for self-service
+- [ ] Implement natural language dashboard querying
+
+### Phase 4: UI/UX & Polish (Weeks 15-20)
+- [ ] Role-based dashboard restructuring
+- [ ] Accessibility compliance (WCAG 2.1 AA)
+- [ ] Dark mode across all screens
+- [ ] Responsive design for tablet/mobile
+- [ ] Onboarding flow and contextual guidance
+- [ ] Module-by-module UI/UX improvements based on readiness scores
+
+### Phase 5: Enterprise Readiness (Weeks 21-26)
+- [ ] SSO federation (SAML/OIDC)
+- [ ] Compliance reporting (SOC2, ISO27001 evidence)
+- [ ] Backup/restore procedures documented and tested
+- [ ] Monitoring/alerting (Prometheus/Grafana dashboards)
+- [ ] SSL/TLS production validation
+- [ ] Disaster recovery runbook documented
+
+### Phase 6: Commercial Launch (Weeks 27-32)
+- [ ] Final commercial readiness assessment
+- [ ] Pricing and packaging strategy
+- [ ] Customer onboarding kit and documentation
+- [ ] Trial experience optimization
+- [ ] Partner enablement program
+- [ ] Go-to-market launch preparation
+
+---
+
+## Acceptance Criteria for Commercial Launch
+
+**The product is commercially launch-ready when ALL of the following are met:**
+
+- [ ] **No compilation errors** - Backend (Java) and Frontend (TypeScript) compile cleanly
+- [ ] **No migration conflicts** - Flyway runs without duplicate version errors
+- [ ] **100% P0 security blockers resolved** - RLS enforced, no data leaks, authentication secure
+- [ ] **SaaS business model complete** - Subscription management with plan tiers, billing, proration
+- [ ] **CRM fully functional** - All workflows complete (lead→opportunity→customer→support→WhatsApp)
+- [ ] **Finance fully functional** - Invoicing, VAT, multi-currency, AR/AP operational
+- [ ] **Production/Inventory fully functional** - End-to-end order fulfillment with quality gates
+- [ ] **AI features operational** - At least AI-001 through AI-008 + AI-009 integrated, delivering value
+- [ ] **Role-based access control** - All modules have proper RBAC, no unauthorized access possible
+- [ ] **Multi-tenant isolation verified** - All data access tenant-scoped, cross-tenant blocking confirmed
+- [ ] **UI/UX polished** - WCAG 2.1 AA compliance, dark mode, responsive, professional visual design
+- [ ] **Documentation complete** - User guides, API docs, deployment runbooks, onboarding flows
+- [ ] **Test coverage adequate** - Unit/integration tests passing, critical workflows verified end-to-end

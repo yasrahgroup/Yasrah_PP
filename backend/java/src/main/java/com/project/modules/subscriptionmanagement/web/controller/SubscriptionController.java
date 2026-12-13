@@ -198,8 +198,15 @@ public class SubscriptionController {
         return switch (action) {
             case "RENEW" -> lifecycleService.renew(tenantId, actorId, actorName, request.reason());
             case "CHANGE_PLAN" -> lifecycleService.changePlan(tenantId, request.planCode(), actorId, actorName, request.reason());
+            case "SCHEDULE_PLAN_CHANGE" -> lifecycleService.schedulePlanChange(tenantId, request.planCode(), actorId, actorName, request.reason());
+            case "CANCEL_AT_PERIOD_END" -> lifecycleService.scheduleCancelAtPeriodEnd(tenantId, actorId, actorName, request.reason());
+            case "EXTEND_TRIAL" -> lifecycleService.extendTrial(tenantId, 7, actorId, actorName, request.reason());
+            case "CONVERT_TRIAL" -> lifecycleService.convertTrial(tenantId, request.planCode(), actorId, actorName, request.reason());
             case "PROVISION" -> lifecycleService.createSubscription(tenantId,
-                    new CreateSubscriptionRequest(request.planCode(), "ACTIVE", false, false, null, request.reason()),
+                    new CreateSubscriptionRequest(request.planCode(), "ACTIVE", false, true, null, request.reason()),
+                    actorId, actorName);
+            case "PROVISION_TRIAL" -> lifecycleService.createSubscription(tenantId,
+                    new CreateSubscriptionRequest(request.planCode(), "TRIAL", true, false, null, request.reason()),
                     actorId, actorName);
             case "SUSPEND", "REACTIVATE", "MARK_PAST_DUE", "EXPIRE", "CANCEL" ->
                     lifecycleService.transition(tenantId, mapActionToStatus(action), actorId, actorName, request.reason());

@@ -1,0 +1,567 @@
+# **Yasrah Glass ERP/MES — Global Commercial Readiness Audit**
+
+**Audit date:** 13 December 2026\
+**Repository:** `yasrahgroup/Yasrah_PP`\
+**Release target:** Global commercial deployment, including web, iOS and Android.
+
+NO-GO — Not commercially ready
+
+iOS / Android release unverified
+
+CI failing
+
+I inspected the current `main` branch, mobile configuration and source, GitHub Actions, documentation inventory, open issues, migrations and release configuration.
+
+**My conclusion: Yasrah has a substantial ERP/MES foundation, but it is not ready for global commercial release.** The biggest blockers are not simply missing screens. They include failing automated pipelines, unfinished commercial workflows, missing mobile release verification, and insufficient release governance.
+
+I would not recommend selling this as a fully production-ready global ERP/MES product yet.
+
+## **1. Repository and branch assessment**
+
+| Item             | Current finding                                |
+| ---------------- | ---------------------------------------------- |
+| Repository       | `yasrahgroup/Yasrah_PP`                        |
+| Default branch   | `main`                                         |
+| Main commit      | `7d8e43b81fa5ee28b1cc0be02d60ded3887ccf7a`     |
+| Main source tree | 1,802 entries                                  |
+| Backend          | Java 17, Spring Boot, Spring Modulith          |
+| Web              | React, TypeScript, Vite                        |
+| Mobile           | Expo / React Native                            |
+| Database         | PostgreSQL, Flyway                             |
+| E2E              | Playwright, k6 and partial Maestro integration |
+| Markdown files   | 90                                             |
+| Open P1 issues   | 3                                              |
+| GitHub releases  | No published releases found                    |
+
+### **Branch status**
+
+The `commercial-readiness/orchestration` branch is behind `main` by two commits and has no unique commits ahead of `main`.
+
+That means it is not the appropriate release baseline. Use the current `main` commit as the source of truth, then create a dedicated release-candidate branch from it.
+
+All four branches returned as unprotected in the repository branch listing. Mainline protection and mandatory review checks should be established before release.
+
+Sources: [Main branch](https://github.com/yasrahgroup/Yasrah_PP/tree/main?utm_source=chatgpt.com) · [Commercial-readiness branch](https://github.com/yasrahgroup/Yasrah_PP/tree/commercial-readiness/orchestration?utm_source=chatgpt.com)
+
+## **2. Critical findings — why the application is not ready**
+
+P0 — Release blockers
+
+\| No. | Finding | Evidence | Required action |\
+\|---:|---|---|---|\
+\| 1 | Current backend CI fails | Main commit's backend test job failed. | Resolve failures and run the complete PostgreSQL-backed test suite. |\
+\| 2 | Web CI fails | Current web unit-test job failed. | Fix failures and prove the production build. |\
+\| 3 | Mobile CI fails | Current mobile typecheck/test job failed. | Fix and verify mobile CI independently. |\
+\| 4 | E2E pipeline does not pass | E2E quality gate failed because prerequisite jobs failed; dependent E2E jobs were skipped. | Repair prerequisites and require actual E2E execution. |\
+\| 5 | Mobile E2E is disabled | Maestro execution is guarded by `if: false`. | Enable real Android and iOS device/emulator testing. |\
+\| 6 | Mobile build is not a release gate | Workflow runs an Android preview build with `|| true`, allowing failure without failing the workflow. | Remove failure suppression and require successful signed builds. |\
+\| 7 | No verified iOS distribution | No iOS build or TestFlight evidence found in the inspected workflow. | Build, sign and test an iOS release candidate. |\
+\| 8 | Mobile production API endpoint is a placeholder | EAS production profile contains `https://api.yasrah-mes.example.com`. | Configure and verify the real production endpoint. |\
+\| 9 | Subscription and billing incomplete | Open P1 issue #3. | Complete plan, entitlement, billing, renewal and suspension lifecycle. |\
+\| 10 | ERP/MES integration incomplete | Open P1 issue #2. | Complete and reconcile core commercial and operational workflows. |\
+\| 11 | CRM lifecycle incomplete | Open P1 issue #1. | Complete lead-to-order workflow and tenant-safe data integrity. |
+
+**Live CI evidence from the current main commit:**
+
+**Master Monorepo CI — Run #14**
+
+FAILURE
+
+- Backend test job: failed.
+- Monorepo validation: skipped because its dependency failed.
+
+[View Master CI run](https://github.com/yasrahgroup/Yasrah_PP/actions/runs/49063416963?utm_source=chatgpt.com)
+
+**E2E Test Suite — Run #25**
+
+FAILURE
+
+- Backend unit/integration: failed.
+- Web unit tests: failed.
+- Mobile unit tests: failed.
+- E2E quality gate: failed.
+- API, web, security, mobile and performance E2E jobs: skipped.
+
+[View E2E CI run](https://github.com/yasrahgroup/Yasrah_PP/actions/runs/49063417000?utm_source=chatgpt.com)
+
+These runs are associated with the current main commit. They are stronger release-readiness evidence than old documents reporting successful tests on earlier commits.
+
+### **Open commercial blockers**
+
+These three P1 issues remain open in GitHub:
+
+1. [CRM commercial workflows and tenant-safe data integrity](https://github.com/yasrahgroup/Yasrah_PP/issues/1?utm_source=chatgpt.com)
+2. [ERP/MES cross-module workflows and financial controls](https://github.com/yasrahgroup/Yasrah_PP/issues/2?utm_source=chatgpt.com)
+3. [Commercial subscription, entitlement and billing lifecycle](https://github.com/yasrahgroup/Yasrah_PP/issues/3?utm_source=chatgpt.com)
+
+They should be closed only after implementation and acceptance testing, not simply after documentation updates.
+
+### **Important migration correction**
+
+The current `main` tree contains 71 Flyway migration files and no duplicate migration versions in the inventory I inspected. The earlier duplicate V59 finding applied to the older commercial-readiness branch, not this current main snapshot.
+
+That issue should therefore not be carried forward as a confirmed current-main defect. Actual migration execution and upgrade testing are still required.
+
+## **3. Mobile application — iOS and Android**
+
+Not ready for store release
+
+There is a meaningful mobile application already present. This is not just a blank Expo project.
+
+### **What is implemented**
+
+| Capability             | Source evidence                             | Assessment             |
+| ---------------------- | ------------------------------------------- | ---------------------- |
+| Login                  | Login screen and authentication store       | Implemented foundation |
+| Secure token storage   | Expo SecureStore                            | Implemented foundation |
+| Dashboard              | Dashboard screens and tabs                  | Implemented            |
+| Inventory              | Inventory screens, API and local repository | Partial                |
+| Dispatch               | Dispatch screen                             | Partial                |
+| QR scanning            | Expo Camera integration                     | Partial                |
+| Quality control        | QC screen and role access                   | Partial                |
+| Site survey            | Survey screen                               | Partial                |
+| Offline storage        | SQLite and local repositories               | Implemented foundation |
+| Offline queue          | Push/pull services and queue manager        | Partial                |
+| Conflict resolution    | Conflict resolver and UI                    | Partial                |
+| Notifications          | Expo Notifications integration              | Partial                |
+| iOS signed release     | No build evidence                           | Unverified             |
+| Android signed release | No accepted production build evidence       | Unverified             |
+| Store submission       | No verified App Store or Play Store release | Missing evidence       |
+
+### **Specific mobile release problems**
+
+**1. Expo SDK is outdated**
+
+The application currently declares:
+
+- Expo SDK `~52.0.25`
+- React Native `0.76.6`
+- React `18.3.1`
+
+Expo's current SDK reference lists SDK 58, released in October 2026, with React Native 0.88. SDK 52 dates from November 2024. This is a significant platform compatibility gap.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://docs.expo.dev\&sz=32)
+
+Expo documentation+1
+
+
+
+Do not upgrade dependencies independently. Plan a tested Expo SDK migration with compatible React Native, Expo modules, native build tooling and shared packages.
+
+**2. Android Play Store requirements**
+
+Google Play requires new apps and updates to target Android 16 / API 36 or higher from 31 August 2026.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://support.google.com\&sz=32)
+
+Play Console Help
+
+
+
+The existing SDK 52 project does not provide evidence that this requirement is met. Upgrade the mobile framework and verify the generated Android artifact's actual target SDK.
+
+**3. Apple App Store requirements**
+
+Apple requires App Store submissions to use Xcode 26 or later with the iOS 26 SDK from 28 April 2026.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://developer.apple.com\&sz=32)
+
+Apple Developer+1
+
+
+
+The repository has no verified iOS build workflow, signed IPA or TestFlight result. The Expo configuration includes an iOS bundle identifier, but that is not proof of a compliant iOS release.
+
+**4. Production API configuration**
+
+The EAS configuration contains:
+
+- Development: `http://10.0.2.2:8000`
+- Preview: `https://staging-api.yasrah-mes.example.com`
+- Production: `https://api.yasrah-mes.example.com`
+
+These are development or placeholder values. The real production API, TLS configuration, environment secrets and tenant routing must be provisioned and tested before distribution.
+
+**5. Mobile automated testing is insufficient**
+
+The mobile test suite exists, but current CI fails. Maestro is disabled and the E2E workflow attempts only an Android preview build, suppressing build failure.
+
+### **Required mobile release outcome**
+
+**Android**
+
+Not verified
+
+- Production-signed Android App Bundle.
+- Target API 36 or later.
+- Real-device testing across supported Android versions.
+- Google Play internal testing, closed testing and production review.
+- Camera, QR, offline sync, push notifications and background behaviour verified.
+
+  **iOS**
+
+  Not verified
+- Production-signed iOS archive.
+- Xcode 26 or later with the required iOS SDK.
+- iPhone and iPad layout/device testing.
+- TestFlight internal and external testing.
+- Camera, secure storage, notifications, offline sync and background behaviour verified.
+
+The lack of committed `ios/` and `android/` native directories is not itself a defect: Expo managed projects can generate native builds through EAS. The defect is the lack of verified release builds, testing and distribution evidence.
+
+Sources: [Mobile source](https://github.com/yasrahgroup/Yasrah_PP/tree/main/apps/mobile?utm_source=chatgpt.com) · [EAS configuration](https://github.com/yasrahgroup/Yasrah_PP/blob/main/apps/mobile/eas.json?utm_source=chatgpt.com) · [Mobile CI workflow](https://github.com/yasrahgroup/Yasrah_PP/blob/main/.github/workflows/e2e.yml?utm_source=chatgpt.com)
+
+## **4. Documentation cleanup — professional reference library**
+
+Cleanup required
+
+The current main branch contains **90 Markdown files**.
+
+The most obvious problem is not the existence of Markdown itself. It is the mixing of:
+
+- Canonical architecture documentation.
+- Feature inventories and gap analyses.
+- Repeated implementation reports.
+- Historical remediation reports.
+- Generated E2E artifacts.
+- Internal planning material.
+- Actual operational references.
+
+### **What should be removed from the production source tree**
+
+There are **44 generated Markdown files** inside:
+
+`e2e/reports-output/html/data/`
+
+These are generated test-report data, not product documentation. They should not be committed as permanent documentation. Keep test reports as CI artifacts with retention policies instead.
+
+The current `.gitignore` does not exclude `e2e/reports-output/`, which helps explain why these files are present in Git.
+
+### **Recommended professional documentation structure**
+
+I recommend consolidating the product's reference documentation into one authoritative library.
+
+## **Yasrah Glass — Professional Documentation**
+
+Recommended target structure
+
+**README.md**
+
+Product overview, supported platforms, architecture summary and quick start.
+
+**docs/architecture/**
+
+- SYSTEM_ARCHITECTURE.md
+- MODULE_CATALOG.md
+- MODULE_DEPENDENCY_MATRIX.md
+- ADRs (preserved as architectural decision records)
+
+**docs/security/**
+
+- SECURITY_ARCHITECTURE.md
+- RBAC_AND_PERMISSION_MATRIX.md
+- TENANT_ISOLATION.md
+- SECURITY_OPERATIONS.md
+
+**docs/engineering/**
+
+- API_AND_INTEGRATION_REFERENCE.md
+- DATABASE_AND_MIGRATION_GUIDE.md
+- MOBILE_ARCHITECTURE_AND_OFFLINE_SYNC.md
+
+**docs/operations/**
+
+- DEPLOYMENT_AND_ENVIRONMENT_GUIDE.md
+- BACKUP_AND_DISASTER_RECOVERY.md
+- MONITORING_AND_INCIDENT_RUNBOOK.md
+- RELEASE_AND_ROLLBACK_PROCEDURE.md
+
+**docs/product/**
+
+- USER_GUIDE.md
+- ADMINISTRATOR_GUIDE.md
+- MOBILE_USER_GUIDE.md
+- MODULE_WORKFLOW_GUIDE.md
+
+### **Keep, consolidate, archive or remove**
+
+| Existing content                                    | Action                                                                          |
+| --------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `README.md`                                         | Keep and professionally rewrite                                                 |
+| `CONTRIBUTING.md`                                   | Keep for engineering contributors                                               |
+| `ARCHITECTURE_BASELINE.md`                          | Consolidate into architecture reference                                         |
+| `FEATURE_REGISTRY.md`                               | Retain as internal controlled engineering registry; do not ship as a user guide |
+| `SECURITY_BASELINE.md`                              | Consolidate into security architecture                                          |
+| `COMMERCIAL_READINESS_REPORT.md`                    | Archive internally; maintain only the current release assessment                |
+| `IMPLEMENTATION_STATUS_AND_COMMERCIAL_READINESS.md` | Archive historical version; replace with a canonical tracker                    |
+| `REMEDIATION_*` documents                           | Archive historical reports                                                      |
+| Multiple gap analysis documents                     | Consolidate into one controlled module catalogue                                |
+| `docs/yasrah-intelligence/*`                        | Review for authoritative content and consolidate                                |
+| `docs/adr/*`                                        | Retain; these preserve architectural decisions                                  |
+| `e2e/reports-output/html/data/*.md`                 | Remove from tracked source; store generated reports as CI artifacts             |
+| Tiny placeholder README files                       | Replace with useful instructions or remove if the directory is self-explanatory |
+
+**Documentation rule:** one authoritative document per subject. No conflicting feature counts, old readiness scores or multiple documents claiming different implementation states.
+
+I have not deleted any files in this audit. Deleting historical evidence without reviewing its unique information could lose useful engineering decisions. The cleanup should be done on a separate branch, preserving necessary history and verifying all internal links before merging.
+
+## **5. What a global commercial product must meet**
+
+Yasrah should be treated as an international enterprise ERP/MES product, not merely a working web application.
+
+### **A. Enterprise platform standards**
+
+| Area           | Required commercial standard                                                                   |
+| -------------- | ---------------------------------------------------------------------------------------------- |
+| Architecture   | Defined module boundaries, documented APIs, stable contracts and versioned migrations          |
+| Authentication | Independent, reliable authentication, MFA, session lifecycle and account recovery              |
+| Authorization  | Backend-enforced RBAC, least privilege, tenant and record-level access                         |
+| Multi-tenancy  | PostgreSQL RLS, tenant-safe relationships and automated cross-tenant attack tests              |
+| Database       | Integrity constraints, migration validation, backups, restore tests and performance indexes    |
+| API            | Versioning, validation, idempotency, rate limiting and consistent error contracts              |
+| Frontend       | Responsive corporate UI, accessibility and consistent design system                            |
+| Mobile         | Supported native platform versions, secure storage, reliable offline sync and store compliance |
+| Observability  | Structured logs, metrics, traces, alerts, dashboards and incident response                     |
+| Reliability    | Defined availability and recovery objectives                                                   |
+| Scalability    | Load-tested database, application, background jobs and multi-instance operation                |
+| Support        | Customer onboarding, support SLA, release management and upgrade procedures                    |
+
+### **B. Security and compliance**
+
+Use recognized standards as measurable engineering and operational controls:
+
+- **ISO/IEC 27001:2022** — information security management system.&#x20;
+
+  [image](https://www.google.com/s2/favicons?domain=https://www.iso.org\&sz=32)
+
+  Information security management systems
+
+- **OWASP MASVS and MASTG** — mobile security requirements and testing across storage, cryptography, authentication, networking, platform integration and privacy.&#x20;
+
+  [image](https://www.google.com/s2/favicons?domain=https://mas.owasp.org\&sz=32)
+
+  OWASP Mobile Application Security+1
+
+- **ISA/IEC 62443** — relevant when integrating industrial automation and control systems, plant networks or OT gateways.&#x20;
+
+  [image](https://www.google.com/s2/favicons?domain=https://www.isa.org\&sz=32)
+
+  isa.org
+
+
+
+For global markets, also establish:
+
+- GDPR and applicable regional privacy requirements.
+- Data-processing agreements and subprocessors register.
+- Data residency and international data transfer policies.
+- Retention, deletion and data subject request procedures.
+- Local tax, invoice and electronic invoicing requirements.
+- Currency, number format, date, timezone and language support.
+- Contractual terms, licensing, acceptable use and support policies.
+
+These are not all mandatory certifications for every ERP product. Their applicability depends on the customers, countries, deployment model and data processed. Certification must only be claimed after an appropriate independent assessment.
+
+### **C. Industrial and manufacturing standards**
+
+Yasrah is intended for glass manufacturing, so its industrial readiness needs its own acceptance criteria.
+
+| Domain                | Required validation                                                                 |
+| --------------------- | ----------------------------------------------------------------------------------- |
+| Production planning   | Finite capacity, resource scheduling, shift calendars and production priorities     |
+| Glass engineering     | Accurate glass specifications, BOMs, cutting plans and engineering revision control |
+| CNC integration       | Machine-specific adapters, job validation and safe retry behaviour                  |
+| Shop-floor operations | QR/barcode traceability and reliable operator workflows                             |
+| Inventory             | Lot, batch, sheet, remnant, scrap and stock reconciliation                          |
+| Quality               | Inspection plans, defect classification, non-conformance and corrective actions     |
+| Dispatch              | Packing, loading, delivery and customer traceability                                |
+| IoT/OT                | Secure edge gateways, network segmentation and controlled machine connectivity      |
+| Recovery              | Offline operations, duplicate prevention, reconciliation and disaster recovery      |
+
+An ERP/MES must never silently lose or duplicate production, stock or financial transactions. Machine-control and safety-critical operations must remain within properly engineered industrial control boundaries.
+
+## **6. Procedure to make Yasrah globally commercial**
+
+This is the recommended execution sequence. Do not start by redesigning screens or upgrading every library. Fix the release foundation first.
+
+1. **Phase 0 — Establish the release baseline**
+   - Create a release-candidate branch from current `main`.
+   - Freeze the baseline commit.
+   - Capture all open P0/P1 issues.
+   - Reconcile the feature inventory.
+   - Establish reproducible backend, web and mobile builds.
+
+   **Exit:** a reproducible baseline with one source of truth.
+2. **Phase 1 — Stabilize the platform foundation**
+   - Resolve backend and web CI failures.
+   - Resolve mobile CI failures.
+   - Verify database migrations on clean and upgraded PostgreSQL databases.
+   - Complete authentication isolation.
+   - Verify RBAC, tenant isolation and subscription enforcement.
+   - Validate error handling and recovery.
+
+   **Exit:** all foundation tests pass, with no critical security defects.
+3. **Phase 2 — Complete business workflows**
+   - CRM to quotation to sales order.
+   - Estimation to engineering release.
+   - Procurement to goods receipt.
+   - Inventory allocation to production.
+   - Production to quality inspection.
+   - Dispatch to installation.
+   - Invoice to receipt and financial reconciliation.
+
+   **Exit:** every critical workflow completes using persisted, reconciled data.
+4. **Phase 3 — Complete the mobile applications**
+   - Migrate Expo SDK 52 through supported SDK upgrades to a supported production SDK.
+   - Verify Android API 36+.
+   - Verify the Apple Xcode 26+ / iOS 26 SDK build requirement.
+   - Fix production API configuration.
+   - Implement and test mobile permissions and session handling.
+   - Complete offline queue, retry, conflict and duplicate prevention.
+   - Execute real-device tests on iPhone, iPad and representative Android devices.
+
+   **Exit:** accepted signed Android and iOS release candidates.
+5. **Phase 4 — Security certification readiness**
+   - Independent penetration test.
+   - OWASP API security assessment.
+   - OWASP MASVS mobile assessment.
+   - Multi-tenant penetration testing.
+   - Dependency and container vulnerability scanning.
+   - Secrets and cryptographic key review.
+   - Incident response and disaster recovery exercises.
+
+   **Exit:** no open critical/high security findings and all required remediation retested.
+6. **Phase 5 — Industrial validation**
+   - Validate machine integrations with real equipment or representative test environments.
+   - Test CNC job delivery and production traceability.
+   - Test production interruptions, retries and recovery.
+   - Reconcile all material and output quantities.
+   - Validate quality certificates and dispatch traceability.
+   - Test offline shop-floor operations.
+
+   **Exit:** successful pilot in a real glass manufacturing environment.
+7. **Phase 6 — Global market readiness**
+   - Localization and internationalization.
+   - Multi-currency and tax handling.
+   - Regional privacy and data residency.
+   - Customer onboarding and migration procedures.
+   - Licensing, subscription and billing.
+   - User and administrator documentation.
+   - Customer support and service-level agreements.
+
+   **Exit:** legal, operational and commercial approval for each launch market.
+8. **Phase 7 — Production release**
+   - Production infrastructure and secrets.
+   - Database backup and restore.
+   - Monitoring, alerting and incident runbooks.
+   - Load and resilience testing.
+   - iOS TestFlight acceptance.
+   - Android Play Console testing.
+   - Controlled customer pilot.
+   - General availability approval.
+
+   **Exit:** signed release approval with traceable test evidence.
+
+## **7. Zero-defect release policy**
+
+There is no credible way to guarantee that a complex ERP/MES application will contain literally zero defects. The correct professional goal is **zero known critical defects at release, zero known tenant-isolation vulnerabilities, zero data-loss defects and zero unresolved critical workflow failures**.
+
+I recommend the following release gates:
+
+| Measure                            | Release requirement                        |
+| ---------------------------------- | ------------------------------------------ |
+| Open Sev-0 defects                 | 0                                          |
+| Open Sev-1 defects                 | 0                                          |
+| Known cross-tenant data leakage    | 0                                          |
+| Unbalanced financial postings      | 0                                          |
+| Unreconciled stock movements       | 0                                          |
+| Critical workflow acceptance tests | 100% pass                                  |
+| Required backend/web/mobile CI     | 100% pass                                  |
+| Required E2E suites                | 100% pass                                  |
+| Security assessment                | No unresolved critical/high findings       |
+| Database backup restoration        | Successful                                 |
+| Mobile production builds           | Both platforms verified                    |
+| Crash-free mobile sessions         | Defined target met during pilot            |
+| Performance and availability       | Defined SLOs met under representative load |
+| Documentation and runbooks         | Complete and approved                      |
+
+The team should also track defect escape rate, mean time to recovery, failed transaction rate and production incident frequency after launch.
+
+## **8. My recommended release order**
+
+Do not launch the entire platform in one uncontrolled release.
+
+| Release | Scope                     | Approval condition                                                            |
+| ------- | ------------------------- | ----------------------------------------------------------------------------- |
+| R0      | Platform foundation       | Authentication, tenancy, RBAC and migrations verified                         |
+| R1      | Commercial ERP            | CRM, Sales, Estimation, Procurement, Inventory and Finance workflows verified |
+| R2      | Manufacturing MES         | Engineering, Production, Quality, Dispatch and traceability verified          |
+| R3      | Mobile                    | Android and iOS production builds and field tests accepted                    |
+| R4      | Global commercial release | Security, legal, performance, support and deployment gates passed             |
+
+This gives you a controlled path to market without pretending unfinished modules are commercially complete.
+
+## **9. Final audit decision**
+
+# **NO-GO**
+
+**Yasrah Glass ERP/MES is not yet globally commercially deployable.**
+
+The codebase has a meaningful foundation, but the current main commit has failing CI, the open commercial workflow issues remain unresolved, and iOS/Android store readiness is not verified.
+
+### **Work that should happen first**
+
+1. Fix all three failing CI areas: backend, web and mobile.
+2. Fix the E2E workflow so that failed builds cannot be hidden and tests cannot be silently skipped.
+3. Complete the three open P1 issues.
+4. Upgrade and release-test mobile for both platforms.
+5. Consolidate the documentation and remove generated test-report Markdown from Git.
+6. Complete security, industrial and global compliance validation.
+
+**Audit scope limitation:** I inspected the GitHub repository and CI evidence. I did not execute a fresh local build, run a live PostgreSQL environment, build signed iOS/Android artifacts, or submit either app to a store. This report is therefore a repository-based release assessment, not an independent certification.
+
+The next practical deliverable should be a single controlled **Global Commercial Release Programme** that carries out these changes in dependency order, creates the documentation cleanup commit, and requires evidence for every release gate. I would keep it on a dedicated release branch and protect `main` rather than making uncontrolled changes directly to production code.
+
+### **Key official references**
+
+- [Expo SDK versions and platform support](https://docs.expo.dev/versions/latest/?utm_source=chatgpt.com)&#x20;
+
+  [image](https://www.google.com/s2/favicons?domain=https://docs.expo.dev\&sz=32)
+
+  Expo documentation+1
+
+- [Google Play target API requirements](https://support.google.com/googleplay/android-developer/answer/11926878?utm_source=chatgpt.com)&#x20;
+
+  [image](https://www.google.com/s2/favicons?domain=https://support.google.com\&sz=32)
+
+  Play Console Help
+
+- [Apple App Store SDK requirements](https://developer.apple.com/support/upcoming-requirements/?utm_source=chatgpt.com)&#x20;
+
+  [image](https://www.google.com/s2/favicons?domain=https://developer.apple.com\&sz=32)
+
+  Apple Developer
+
+- [Apple App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/?utm_source=chatgpt.com)&#x20;
+
+  [image](https://www.google.com/s2/favicons?domain=https://developer.apple.com\&sz=32)
+
+  Apple Developer
+
+- [OWASP MASVS](https://mas.owasp.org/MASVS/?utm_source=chatgpt.com)&#x20;
+
+  [image](https://www.google.com/s2/favicons?domain=https://mas.owasp.org\&sz=32)
+
+  OWASP Mobile Application Security
+
+- [ISO/IEC 27001](https://www.iso.org/standard/27001?utm_source=chatgpt.com)&#x20;
+
+  [image](https://www.google.com/s2/favicons?domain=https://www.iso.org\&sz=32)
+
+  Information security management systems
+
+- [ISA/IEC 62443](https://www.isa.org/standards/isa-62443-series-of-standards?utm_source=chatgpt.com)&#x20;
+
+  [image](https://www.google.com/s2/favicons?domain=https://www.isa.org\&sz=32)
+
+  isa.org
