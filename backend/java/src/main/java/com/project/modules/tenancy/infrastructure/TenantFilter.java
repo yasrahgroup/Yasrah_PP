@@ -48,7 +48,15 @@ public class TenantFilter extends OncePerRequestFilter {
             "/openapi.json",
             "/api/v1/auth/login",
             "/api/v1/auth/refresh",
-            "/api/v1/auth/logout"
+            "/api/v1/auth/logout",
+            "/api/v1/auth/health"
+    );
+
+    private static final List<String> AUTH_BOOTSTRAP_PATHS = List.of(
+            "/api/v1/auth/login",
+            "/api/v1/auth/refresh",
+            "/api/v1/auth/logout",
+            "/api/v1/auth/health"
     );
 
     private static final List<String> PUBLIC_PATH_PREFIXES = List.of(
@@ -87,22 +95,33 @@ public class TenantFilter extends OncePerRequestFilter {
             }
         }
 
-        // Domain-based tenant resolution (Host header / X-Forwarded-Host)
-        if (tenantId == null && tenantRepository != null) {
+        // Domain-based tenant resolution (Host header / X-Forwarded-Host).
+        // Skip for auth bootstrap endpoints so authentication resolves the user's authoritative tenant
+        // via AuthTenantResolver without failing on tenancy-module domain lookup outages.
+        boolean isAuthBootstrap = isAuthBootstrapRequest(request);
+        if (tenantId == null && tenantRepository != null && !isAuthBootstrap) {
             String host = request.getHeader("X-Forwarded-Host");
             if (host == null || host.isBlank()) {
                 host = request.getHeader("Host");
             }
             if (host != null && !host.isBlank()) {
-                String cleanHost = host.split(":")[0].trim().toLowerCase();
-                Optional<TenantEntity> byDomain = tenantRepository.findByCustomDomainIgnoreCase(cleanHost);
-                if (byDomain.isPresent()) {
-                    tenantId = byDomain.get().getId();
-                } else if (cleanHost.contains(".")) {
-                    String sub = cleanHost.split("\\.")[0];
-                    Optional<TenantEntity> bySlug = tenantRepository.findBySlug(sub);
-                    if (bySlug.isPresent()) {
-                        tenantId = bySlug.get().getId();
+                try {
+                    String cleanHost = host.split(":")[0].trim().toLowerCase();
+                    Optional<TenantEntity> byDomain = tenantRepository.findByCustomDomainIgnoreCase(cleanHost);
+                    if (byDomain.isPresent()) {
+                        tenantId = byDomain.get().getId();
+                    } else if (cleanHost.contains(".")) {
+                        String sub = cleanHost.split("\\.")[0];
+                        Optional<TenantEntity> bySlug = tenantRepository.findBySlug(sub);
+                        if (bySlug.isPresent()) {
+                            tenantId = bySlug.get().getId();
+                        }
+                    }
+                } catch (RuntimeException ex) {
+                    if (!isPublicBootstrapRequest(request) && !hasBearerAuthorization(request)) {
+                        response.sendError(HttpServletResponse.SC_SERVICE_UNAVAILABLE,
+                                "Tenant resolution temporarily unavailable");
+                        return;
                     }
                 }
             }
@@ -134,6 +153,11 @@ public class TenantFilter extends OncePerRequestFilter {
             TenantContext.clear();
             MDC.remove("tenantId");
         }
+    }
+
+    static boolean isAuthBootstrapRequest(HttpServletRequest request) {
+        String path = request.getRequestURI();
+        return path != null && AUTH_BOOTSTRAP_PATHS.contains(path);
     }
 
     static boolean isPublicBootstrapRequest(HttpServletRequest request) {

@@ -26,9 +26,18 @@ export class ErrorBoundary extends React.Component<
     };
   }
 
+  private handleRetry = () => {
+    this.setState({ hasError: false, message: '' });
+  };
+
   private handleReset = () => {
     this.setState({ hasError: false, message: '' });
     window.location.assign('/');
+  };
+
+  private handleGoToLogin = () => {
+    this.setState({ hasError: false, message: '' });
+    window.location.assign('/login');
   };
 
   render() {
@@ -39,10 +48,18 @@ export class ErrorBoundary extends React.Component<
             <AlertTriangle className="w-10 h-10 text-red-500 mx-auto" />
             <h1 className="text-lg font-bold text-gray-900">Something went wrong</h1>
             <p className="text-sm text-gray-600">{this.state.message}</p>
-            <button type="button" onClick={this.handleReset} className="btn-primary mx-auto">
-              <RotateCcw className="w-4 h-4" />
-              Return to Dashboard
-            </button>
+            <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+              <button type="button" onClick={this.handleRetry} className="btn-primary">
+                <RotateCcw className="w-4 h-4" />
+                Try Again
+              </button>
+              <button type="button" onClick={this.handleReset} className="btn-secondary">
+                Return to Dashboard
+              </button>
+              <button type="button" onClick={this.handleGoToLogin} className="btn-secondary">
+                Sign In
+              </button>
+            </div>
           </div>
         </div>
       );

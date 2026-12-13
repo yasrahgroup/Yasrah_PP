@@ -45,8 +45,8 @@ public class TenantFeatureEntity {
     @Column(name = "enabled", nullable = false)
     private boolean enabled;
 
-    @Column(name = "availability_status", length = 20)
-    private String availabilityStatus;
+    @Column(name = "availability_status", nullable = false, length = 30)
+    private String availabilityStatus = "ACTIVE";
 
     @Column(name = "effective_from")
     private Instant effectiveFrom;
@@ -60,21 +60,12 @@ public class TenantFeatureEntity {
     @Column(name = "updated_by", columnDefinition = "uuid")
     private UUID updatedBy;
 
-    @Column(name = "created_at", nullable = false)
-    private Instant createdAt;
-
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
     @PrePersist
-    void onCreate() {
-        Instant now = Instant.now();
-        if (createdAt == null) createdAt = now;
-        if (updatedAt == null) updatedAt = now;
-    }
-
     @PreUpdate
-    void onUpdate() {
+    void onSave() {
         updatedAt = Instant.now();
     }
 
@@ -94,8 +85,6 @@ public class TenantFeatureEntity {
     public void setConfigJson(String configJson) { this.configJson = configJson; }
     public UUID getUpdatedBy() { return updatedBy; }
     public void setUpdatedBy(UUID updatedBy) { this.updatedBy = updatedBy; }
-    public Instant getCreatedAt() { return createdAt; }
-    public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(Instant updatedAt) { this.updatedAt = updatedAt; }
 }

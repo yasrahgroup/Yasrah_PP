@@ -6,7 +6,8 @@ import { glass3dApi } from '../api';
 import { StructuralViewer, type StructuralViewerHandle } from '../components/StructuralViewer';
 import { buildDefaultLayersForConfig } from '../engine/glassGeometry';
 import { calculateOpticalThermalMetrics, formatDimension } from '../engine/glassOptics';
-import { downloadBlobFile } from '../engine/glbExporter';
+import { generateTemplatedDownload, TemplateUnavailableError } from '../../../shared/templates';
+import { useAppToast } from '../../../App';
 import type {
   CustomShapePreset,
   EdgeType,
@@ -28,6 +29,7 @@ type AssemblyPreset = 'LAMINATED' | 'DOUBLE_GLAZED' | 'TRIPLE_GLAZED' | 'LAMINAT
 export const StructuralVisualizer: React.FC = () => {
   const [searchParams] = useSearchParams();
   const viewerRef = useRef<StructuralViewerHandle>(null);
+  const toast = useAppToast();
 
   const [loadedConfigId, setLoadedConfigId] = useState<string>('');
   const [loadedConfigLayers, setLoadedConfigLayers] = useState<Glass3dLayer[] | null>(null);
@@ -408,23 +410,49 @@ export const StructuralVisualizer: React.FC = () => {
   };
 
   const handleExportLayerCsv = () => {
-    const header = 'Sequence,LayerType,Label,ThicknessMm,GlassType,Interlayer,Spacer,GasFill';
-    const rows = layers.map((l) =>
-      [
-        l.layerSequence,
-        l.layerType,
-        `"${(l.label || '').replace(/"/g, '""')}"`,
-        l.thicknessMm,
-        l.glassType || '',
-        l.interlayerType || '',
-        l.spacerMaterial || '',
-        l.gasFill || '',
-      ].join(',')
-    );
-    downloadBlobFile(
-      new Blob([[header, ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' }),
-      `structural-stack-${assembly.toLowerCase()}.csv`
-    );
+    try {
+      const { template, filename } = generateTemplatedDownload({
+        category: 'GLASS_SPEC',
+        format: 'CSV',
+        payload: {
+          filenameBase: `structural-stack-${assembly.toLowerCase()}`,
+          title: `Structural Glass Layer Stack — ${assembly}`,
+          metadata: [
+            { label: 'Assembly', value: String(assembly) },
+            { label: 'Shape', value: String(shape) },
+            { label: 'Glass Type', value: String(glassType) },
+            { label: 'Layer Count', value: String(layers.length) },
+          ],
+          columns: [
+            { key: 'Sequence', label: 'Sequence', align: 'right' },
+            { key: 'LayerType', label: 'LayerType' },
+            { key: 'Label', label: 'Label' },
+            { key: 'ThicknessMm', label: 'ThicknessMm', align: 'right' },
+            { key: 'GlassType', label: 'GlassType' },
+            { key: 'Interlayer', label: 'Interlayer' },
+            { key: 'Spacer', label: 'Spacer' },
+            { key: 'GasFill', label: 'GasFill' },
+          ],
+          rows: layers.map((l) => ({
+            Sequence: l.layerSequence,
+            LayerType: l.layerType,
+            Label: l.label || '',
+            ThicknessMm: l.thicknessMm,
+            GlassType: l.glassType || '',
+            Interlayer: l.interlayerType || '',
+            Spacer: l.spacerMaterial || '',
+            GasFill: l.gasFill || '',
+          })),
+        },
+      });
+      toast.success('Layer Stack Exported', `${filename} (${template.name})`);
+    } catch (err) {
+      if (err instanceof TemplateUnavailableError) {
+        toast.error('Template Unavailable', err.reason);
+      } else {
+        toast.error('Export Failed', err instanceof Error ? err.message : 'Unable to export CSV');
+      }
+    }
   };
 
   return (

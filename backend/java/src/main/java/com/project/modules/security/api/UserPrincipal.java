@@ -22,12 +22,17 @@ public class UserPrincipal implements UserDetails {
     private final String department;
     private final String branch;
     private final Set<String> permissions;
+    private final boolean permissionsDegraded;
 
     public UserPrincipal(UserEntity user) {
-        this(user, Set.of());
+        this(user, Set.of(), false);
     }
 
     public UserPrincipal(UserEntity user, Set<String> permissions) {
+        this(user, permissions, false);
+    }
+
+    public UserPrincipal(UserEntity user, Set<String> permissions, boolean permissionsDegraded) {
         this.id = user.getId();
         this.tenantId = user.getTenantId();
         this.username = user.getUsername();
@@ -37,7 +42,8 @@ public class UserPrincipal implements UserDetails {
         this.active = user.isActive();
         this.department = user.getDepartment();
         this.branch = user.getBranch();
-        this.permissions = permissions != null ? Set.copyOf(permissions) : Set.of();
+        this.permissionsDegraded = permissionsDegraded;
+        this.permissions = (!permissionsDegraded && permissions != null) ? Set.copyOf(permissions) : Set.of();
     }
 
     public UUID getId() { return id; }
@@ -47,11 +53,12 @@ public class UserPrincipal implements UserDetails {
     public String getDepartment() { return department; }
     public String getBranch() { return branch; }
     public Set<String> getPermissions() { return permissions; }
+    public boolean isPermissionsDegraded() { return permissionsDegraded; }
     public boolean isPlatformSuperAdmin() { return role == UserRole.PLATFORM_SUPER_ADMIN; }
     public boolean isPlatformRole() { return role.isPlatformRole(); }
 
     public boolean hasPermissionCode(String code) {
-        if (code == null || code.isBlank()) {
+        if (permissionsDegraded || code == null || code.isBlank()) {
             return false;
         }
         String normalized = code.trim().toUpperCase();

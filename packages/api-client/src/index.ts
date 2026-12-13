@@ -68,6 +68,18 @@ interface RetryableRequestConfig extends InternalAxiosRequestConfig {
   _retry?: boolean;
 }
 
+const PUBLIC_AUTH_PATHS = ['/auth/login', '/auth/refresh', '/auth/health', '/auth/mfa/verify', '/auth/password-reset'];
+
+function isPublicAuthPath(url?: string): boolean {
+  if (!url) return false;
+  return PUBLIC_AUTH_PATHS.some((path) => url.includes(path));
+}
+
+export function isAuthRejectionError(err: unknown): boolean {
+  const status = (err as AxiosError | undefined)?.response?.status;
+  return status === 401 || status === 403;
+}
+
 export function createApiClient(config: ApiClientConfig): AxiosInstance {
   const client = axios.create({
     baseURL: config.baseURL,
@@ -80,9 +92,11 @@ export function createApiClient(config: ApiClientConfig): AxiosInstance {
   let refreshPromise: Promise<TokenResponse | null> | null = null;
 
   client.interceptors.request.use(async (reqConfig) => {
-    const token = await config.getAccessToken();
-    if (token) {
-      reqConfig.headers.Authorization = `Bearer ${token}`;
+    if (!isPublicAuthPath(reqConfig.url)) {
+      const token = await config.getAccessToken();
+      if (token) {
+        reqConfig.headers.Authorization = `Bearer ${token}`;
+      }
     }
     return reqConfig;
   });
@@ -93,9 +107,10 @@ export function createApiClient(config: ApiClientConfig): AxiosInstance {
       const original = err.config as RetryableRequestConfig | undefined;
       const status = err.response?.status;
       const isAuthEndpoint =
-        original?.url?.includes('/auth/login') ||
-        original?.url?.includes('/auth/refresh') ||
-        original?.url?.includes('/auth/logout');
+        isPublicAuthPath(original?.url) ||
+        Boolean(original?.url?.includes('/auth/logout'));
+
+      let shouldTriggerUnauthorized = status === 401 && !isPublicAuthPath(original?.url);
 
       if (status === 401 && original && !original._retry && !isAuthEndpoint && config.getRefreshToken) {
         original._retry = true;
@@ -118,12 +133,16 @@ export function createApiClient(config: ApiClientConfig): AxiosInstance {
             original.headers.Authorization = `Bearer ${tokens.access_token}`;
             return client(original);
           }
-        } catch {
-          // Fall through to unauthorized callback
+          // No refresh token available -> session cannot be renewed
+          shouldTriggerUnauthorized = true;
+        } catch (refreshErr) {
+          // Only clear session on explicit 401/403 auth rejection from refresh endpoint.
+          // Preserve session on transient 5xx / network errors so outages do not log users out.
+          shouldTriggerUnauthorized = isAuthRejectionError(refreshErr);
         }
       }
 
-      if (status === 401 && !original?.url?.includes('/auth/login')) {
+      if (shouldTriggerUnauthorized) {
         await config.onUnauthorized?.();
       }
       return Promise.reject(err);

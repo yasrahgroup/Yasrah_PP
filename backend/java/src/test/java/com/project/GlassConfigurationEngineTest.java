@@ -62,6 +62,7 @@ class GlassConfigurationEngineTest {
     @Autowired private TestDataHelper helper;
     @Autowired private FeatureAccessService featureAccessService;
     @Autowired private TenantRepository tenantRepository;
+    @Autowired private com.project.modules.subscriptionmanagement.application.service.SubscriptionValidationService subscriptionValidationService;
     @Autowired private UserRepository userRepository;
     @Autowired private GlassConfigurationEngine engine;
 
@@ -165,12 +166,14 @@ class GlassConfigurationEngineTest {
         mockMvc.perform(get("/api/v1/glass-configurations"))
                 .andExpect(status().isUnauthorized());
         mockMvc.perform(get("/api/v1/glass-configurations")
+                        .header("X-Tenant-Id", TENANT_A.toString())
                         .with(authentication(tenantAReadOnlyAuth)))
                 .andExpect(status().isForbidden());
 
         // 1. Add custom operation + rule (SILK_SCREEN for shape RECTANGULAR)
         String customOpCode = "OP_SILK_" + UUID.randomUUID().toString().substring(0, 4).toUpperCase();
         mockMvc.perform(post("/api/v1/glass-configurations/operations")
+                        .header("X-Tenant-Id", TENANT_A.toString())
                         .with(authentication(tenantAAuth))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -190,6 +193,7 @@ class GlassConfigurationEngineTest {
 
         String customRuleCode = "R-CUSTOM-" + UUID.randomUUID().toString().substring(0, 4).toUpperCase();
         mockMvc.perform(post("/api/v1/glass-configurations/rules")
+                        .header("X-Tenant-Id", TENANT_A.toString())
                         .with(authentication(tenantAAuth))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -213,6 +217,7 @@ class GlassConfigurationEngineTest {
 
         // 2. Create Double IGU configuration in Tenant A
         MvcResult createRes = mockMvc.perform(post("/api/v1/glass-configurations")
+                        .header("X-Tenant-Id", TENANT_A.toString())
                         .with(authentication(tenantAAuth))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -245,11 +250,13 @@ class GlassConfigurationEngineTest {
 
         // 3. Validate & generate dynamic BOM/Routing
         mockMvc.perform(post("/api/v1/glass-configurations/" + configId + "/validate")
+                        .header("X-Tenant-Id", TENANT_A.toString())
                         .with(authentication(tenantAAuth)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.valid").value(true));
 
         MvcResult bomRes = mockMvc.perform(post("/api/v1/glass-configurations/" + configId + "/generate-bom-routing")
+                        .header("X-Tenant-Id", TENANT_A.toString())
                         .with(authentication(tenantAAuth)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.bom.length()").value(org.hamcrest.Matchers.greaterThanOrEqualTo(5)))
@@ -265,6 +272,7 @@ class GlassConfigurationEngineTest {
 
         // 4. Stale @Version conflict -> HTTP 409
         mockMvc.perform(put("/api/v1/glass-configurations/" + configId)
+                        .header("X-Tenant-Id", TENANT_A.toString())
                         .with(authentication(tenantAAuth))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -277,6 +285,7 @@ class GlassConfigurationEngineTest {
 
         // 5. Approve & verify immutability
         mockMvc.perform(post("/api/v1/glass-configurations/" + configId + "/approve")
+                        .header("X-Tenant-Id", TENANT_A.toString())
                         .with(authentication(tenantAAuth))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -288,6 +297,7 @@ class GlassConfigurationEngineTest {
                 .andExpect(jsonPath("$.status").value("APPROVED"));
 
         mockMvc.perform(put("/api/v1/glass-configurations/" + configId)
+                        .header("X-Tenant-Id", TENANT_A.toString())
                         .with(authentication(tenantAAuth))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"Blocked After Approval\"}"))
@@ -295,6 +305,7 @@ class GlassConfigurationEngineTest {
 
         // 6. Cross-tenant isolation: Tenant B cannot read Tenant A's configuration
         mockMvc.perform(get("/api/v1/glass-configurations/" + configId)
+                        .header("X-Tenant-Id", TENANT_B.toString())
                         .with(authentication(tenantBAuth)))
                 .andExpect(status().isNotFound());
     }
@@ -353,6 +364,14 @@ class GlassConfigurationEngineTest {
             t.setSubscriptionTier("ENTERPRISE");
             tenantRepository.saveAndFlush(t);
         }
+        subscriptionValidationService.upsertSubscription(
+                id,
+                new com.project.modules.subscriptionmanagement.application.service.SubscriptionValidationService.UpsertSubscriptionRequest(
+                        "ENTERPRISE", "ACTIVE", 50,
+                        java.time.Instant.now().plus(30, java.time.temporal.ChronoUnit.DAYS),
+                        "MONTHLY", BigDecimal.ZERO, "AED", true, "Test subscription"
+                )
+        );
     }
 
     private Authentication authFor(UserEntity user, Set<String> permissions) {

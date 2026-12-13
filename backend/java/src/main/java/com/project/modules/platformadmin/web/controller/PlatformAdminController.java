@@ -23,7 +23,7 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/v1/platform")
-@PreAuthorize("hasAnyRole('PLATFORM_SUPER_ADMIN','PLATFORM_ADMIN','PLATFORM_SUPPORT')")
+@PreAuthorize("hasAnyRole('PLATFORM_SUPER_ADMIN','PLATFORM_ADMIN','PLATFORM_SUPPORT','PLATFORM_SUPPORT_ADMIN','PLATFORM_FINANCE_ADMIN','PLATFORM_OPERATIONS_ADMIN','PLATFORM_AUDITOR')")
 public class PlatformAdminController {
 
     private final PlatformAdminService platformAdminService;
@@ -132,6 +132,24 @@ public class PlatformAdminController {
             @RequestParam(defaultValue = "50") int limit
     ) {
         return platformAdminService.listPlatformAuditLogs(companyId, eventType, outcome, limit);
+    }
+
+    @GetMapping(value = "/audit-logs/export", produces = "text/csv; charset=utf-8")
+    public ResponseEntity<String> exportAuditLogsCsv(
+            @RequestParam(required = false) UUID companyId,
+            @RequestParam(required = false) String eventType,
+            @RequestParam(required = false) String outcome,
+            @RequestParam(defaultValue = "200") int limit
+    ) {
+        String csv = platformAdminService.exportAuditLogsCsv(companyId, eventType, outcome, limit);
+        return ResponseEntity.ok()
+                .header("Content-Disposition", "attachment; filename=\"platform-audit-logs.csv\"")
+                .body(csv);
+    }
+
+    @GetMapping("/system-health")
+    public Map<String, Object> getSystemHealth() {
+        return platformAdminService.getSystemHealth();
     }
 
     @PostMapping("/cross-company-access")

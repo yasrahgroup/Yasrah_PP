@@ -1,9 +1,10 @@
-import { useState, useEffect, useCallback, type ReactNode } from 'react';
+import { useState, useEffect, useCallback, useRef, type ReactNode } from 'react';
 import type { UserResponse } from '@yasrah/api-client';
 import { authApi } from '../../shared/api/endpoints';
+import { isAuthRejectionError, SESSION_EXPIRED_EVENT } from '../../shared/api/client';
 import { AuthContext } from './auth-context';
 
-// Clear all session data on logout or token refresh failure
+// Clear all session data on explicit logout or server-confirmed credential rejection
 function clearSessionStorage(): void {
   sessionStorage.removeItem('access_token');
   sessionStorage.removeItem('refresh_token');
@@ -15,7 +16,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [token, setToken] = useState<string | null>(null);
   const [refreshToken, setRefreshToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [refreshPromise, setRefreshPromise] = useState<Promise<boolean> | null>(null);
+  const refreshPromiseRef = useRef<Promise<boolean> | null>(null);
 
   useEffect(() => {
     const savedToken = sessionStorage.getItem('access_token');
@@ -36,6 +37,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setIsLoading(false);
   }, []);
 
+  useEffect(() => {
+    const onSessionExpired = () => {
+      clearSessionStorage();
+      setToken(null);
+      setRefreshToken(null);
+      setUser(null);
+    };
+    window.addEventListener(SESSION_EXPIRED_EVENT, onSessionExpired);
+    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, onSessionExpired);
+  }, []);
+
   const logout = useCallback(() => {
     const currentRefresh = sessionStorage.getItem('refresh_token');
     if (sessionStorage.getItem('access_token')) {
@@ -48,8 +60,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const refreshAccessToken = useCallback(async (): Promise<boolean> => {
-    if (refreshPromise) {
-      return refreshPromise;
+    if (refreshPromiseRef.current) {
+      return refreshPromiseRef.current;
     }
 
     const currentRefreshToken = sessionStorage.getItem('refresh_token');
@@ -62,6 +74,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const response = await authApi.refresh(currentRefreshToken);
         const { access_token, refresh_token: rotatedRefresh } = response;
 
+        if (!access_token) {
+          clearSessionStorage();
+          setToken(null);
+          setRefreshToken(null);
+          setUser(null);
+          return false;
+        }
+
         sessionStorage.setItem('access_token', access_token);
         setToken(access_token);
 
@@ -71,20 +91,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
 
         return true;
-      } catch {
-        clearSessionStorage();
-        setToken(null);
-        setRefreshToken(null);
-        setUser(null);
+      } catch (err: unknown) {
+        // Only destroy the session when the server explicitly rejects the refresh token (401/403).
+        // Preserve tokens on transient network or 5xx outages so temporary disruptions do not log users out.
+        if (isAuthRejectionError(err)) {
+          clearSessionStorage();
+          setToken(null);
+          setRefreshToken(null);
+          setUser(null);
+        }
         return false;
       } finally {
-        setRefreshPromise(null);
+        refreshPromiseRef.current = null;
       }
     })();
 
-    setRefreshPromise(promise);
+    refreshPromiseRef.current = promise;
     return promise;
-  }, [refreshPromise]);
+  }, []);
 
   const login = useCallback(async (username: string, password: string) => {
     const response = await authApi.login(username, password);

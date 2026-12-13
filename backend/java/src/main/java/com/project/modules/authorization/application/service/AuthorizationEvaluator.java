@@ -107,29 +107,43 @@ public class AuthorizationEvaluator {
         }
 
         // Company is active (ACTIVE or TRIAL)
-        TenantEntity tenant = tenantRepository.findById(tenantId).orElse(null);
-        if (tenant != null) {
-            String status = tenant.getStatus();
-            if ("SUSPENDED".equalsIgnoreCase(status) || "DEACTIVATED".equalsIgnoreCase(status)) {
+        try {
+            TenantEntity tenant = tenantRepository.findById(tenantId).orElse(null);
+            if (tenant != null) {
+                String status = tenant.getStatus();
+                if ("SUSPENDED".equalsIgnoreCase(status) || "DEACTIVATED".equalsIgnoreCase(status)) {
+                    return false;
+                }
+            }
+        } catch (RuntimeException ex) {
+            return false;
+        }
+
+        // Subscription must be active for non-platform business operations
+        if (!principal.isPlatformRole() && subscriptionValidationService != null) {
+            try {
+                if (!subscriptionValidationService.isActive()) {
+                    return false;
+                }
+            } catch (RuntimeException ex) {
                 return false;
             }
         }
 
-        // Subscription must be active for non-platform business operations
-        if (!principal.isPlatformRole() && subscriptionValidationService != null && !subscriptionValidationService.isActive()) {
-            return false;
-        }
-
         // Requested feature is enabled for that company
         if (featureKey != null && !featureKey.isBlank()) {
-            return featureAccessService.isEnabledForTenant(tenantId, featureKey);
+            try {
+                return featureAccessService.isEnabledForTenant(tenantId, featureKey);
+            } catch (RuntimeException ex) {
+                return false;
+            }
         }
 
         return true;
     }
 
     /**
-     * Granular permission check with caching (fail-closed on null/blank permission codes).
+     * Granular permission check with caching (fail-closed on degraded permissions or null/blank permission codes).
      */
     public boolean hasPermission(Authentication authentication, String permissionCode) {
         if (authentication == null || !authentication.isAuthenticated()) {
@@ -138,7 +152,7 @@ public class AuthorizationEvaluator {
         if (!(authentication.getPrincipal() instanceof UserPrincipal principal)) {
             return false;
         }
-        if (!principal.isEnabled()) {
+        if (!principal.isEnabled() || principal.isPermissionsDegraded()) {
             return false;
         }
         if (permissionCode == null || permissionCode.isBlank()) {

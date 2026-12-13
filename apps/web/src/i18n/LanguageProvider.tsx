@@ -4,6 +4,7 @@ import i18n, { setLanguage } from './loader';
 import { languageApi } from '../shared/api/endpoints';
 import { useAuth } from '../platform/authentication/auth-context';
 import { useFeatures } from '../platform/features/FeatureContext';
+import { ProviderErrorBoundary } from '../shared/components/ProviderErrorBoundary';
 
 export type SupportedLanguage = 'en' | 'ar';
 
@@ -70,6 +71,29 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
         {children}
       </LanguageContext.Provider>
     </I18nextProvider>
+  );
+}
+
+const FALLBACK_LANGUAGE_CONTEXT: LanguageContextValue = {
+  language: 'en',
+  direction: 'ltr',
+  isLoading: false,
+  setTenantLanguage: async () => {},
+};
+
+export function IsolatedLanguageProvider({ children }: { children: React.ReactNode }) {
+  return (
+    <ProviderErrorBoundary
+      providerName="LanguageProvider"
+      renderProvider={(inner) => <LanguageProvider>{inner}</LanguageProvider>}
+      renderFallback={(fallbackChildren) => (
+        <LanguageContext.Provider value={FALLBACK_LANGUAGE_CONTEXT}>
+          {fallbackChildren}
+        </LanguageContext.Provider>
+      )}
+    >
+      {children}
+    </ProviderErrorBoundary>
   );
 }
 

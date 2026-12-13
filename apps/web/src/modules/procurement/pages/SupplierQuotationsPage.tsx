@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { FileText, Plus, RefreshCw, Search, Eye, Check, X } from 'lucide-react';
+import { FileText, Plus, RefreshCw, Search, Eye, Check, X, Trash2 } from 'lucide-react';
 import { useAppToast } from '../../../App';
 import { Button } from '../../../shared/components/ui/Button';
 import { Input } from '../../../shared/components/ui/Input';
@@ -15,6 +15,26 @@ import {
   useReviewSupplierQuotation,
 } from '../queries/useProcurementQueries';
 
+interface QuotationItemDraft {
+  id: string;
+  material_code: string;
+  description: string;
+  unit_of_measure: string;
+  quoted_qty: string;
+  unit_price: string;
+  lead_time_days: string;
+}
+
+const createEmptyQuotationItem = (): QuotationItemDraft => ({
+  id: crypto.randomUUID(),
+  material_code: '',
+  description: '',
+  unit_of_measure: 'SQM',
+  quoted_qty: '',
+  unit_price: '',
+  lead_time_days: '',
+});
+
 export function SupplierQuotationsPage() {
   const toast = useAppToast();
   const { canView, canManage } = useProcurementPermissions();
@@ -25,6 +45,7 @@ export function SupplierQuotationsPage() {
   const [viewingId, setViewingId] = useState<string | null>(null);
   const [reviewingId, setReviewingId] = useState<string | null>(null);
   const [reviewStatus, setReviewStatus] = useState<'ACCEPTED' | 'REJECTED'>('ACCEPTED');
+  const [draftItems, setDraftItems] = useState<QuotationItemDraft[]>([createEmptyQuotationItem()]);
 
   const quotationsQuery = useSupplierQuotations(canView);
   const createQuotation = useCreateSupplierQuotation();
@@ -45,6 +66,11 @@ export function SupplierQuotationsPage() {
     }
     return filtered;
   }, [quotationsQuery.data, searchTerm, statusFilter]);
+
+  const viewingQuotation = useMemo(
+    () => (viewingId ? (quotationsQuery.data ?? []).find((q) => q.id === viewingId) ?? null : null),
+    [quotationsQuery.data, viewingId]
+  );
 
   if (!canView) {
     return (
@@ -73,33 +99,40 @@ export function SupplierQuotationsPage() {
     }
   };
 
+  const updateDraftItem = (id: string, field: keyof QuotationItemDraft, value: string) => {
+    setDraftItems((prev) => prev.map((item) => (item.id === id ? { ...item, [field]: value } : item)));
+  };
+
   const handleCreate = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const formData = new FormData(e.currentTarget);
-    const items: Array<Record<string, unknown>> = [];
-    let lineNumber = 1;
-    while (formData.get(`material_code_${lineNumber}`)) {
-      items.push({
-        material_code: formData.get(`material_code_${lineNumber}`) as string,
-        description: formData.get(`description_${lineNumber}`) as string,
-        unit_of_measure: formData.get(`unit_of_measure_${lineNumber}`) as string,
-        quoted_qty: parseFloat(formData.get(`quoted_qty_${lineNumber}`) as string),
-        unit_price: parseFloat(formData.get(`unit_price_${lineNumber}`) as string),
-        lead_time_days: parseInt(formData.get(`lead_time_days_${lineNumber}`) as string) || undefined,
-      });
-      lineNumber++;
+    const items = draftItems
+      .filter((item) => item.material_code.trim())
+      .map((item) => ({
+        material_code: item.material_code.trim(),
+        description: item.description.trim(),
+        unit_of_measure: item.unit_of_measure.trim() || 'SQM',
+        quoted_qty: parseFloat(item.quoted_qty) || 0,
+        unit_price: parseFloat(item.unit_price) || 0,
+        lead_time_days: item.lead_time_days ? parseInt(item.lead_time_days, 10) : undefined,
+      }));
+
+    if (items.length === 0) {
+      toast.error('Validation Failed', 'Add at least one quoted item');
+      return;
     }
 
     try {
       await createQuotation.mutateAsync({
         supplier_id: formData.get('supplier_id') as string,
-        requisition_id: formData.get('requisition_id') as string || undefined,
+        requisition_id: (formData.get('requisition_id') as string) || undefined,
         currency_code: formData.get('currency_code') as string,
         valid_until: formData.get('valid_until') as string,
         terms_conditions: formData.get('terms_conditions') as string,
         items,
       });
       toast.success('Quotation Created', 'Supplier quotation created successfully');
+      setDraftItems([createEmptyQuotationItem()]);
       setModalOpen(false);
       handleRefresh();
     } catch (err) {
@@ -123,7 +156,15 @@ export function SupplierQuotationsPage() {
             Refresh
           </Button>
           {canManage && (
-            <Button variant="primary" size="sm" leftIcon={<Plus className="w-3.5 h-3.5" />} onClick={() => setModalOpen(true)}>
+            <Button
+              variant="primary"
+              size="sm"
+              leftIcon={<Plus className="w-3.5 h-3.5" />}
+              onClick={() => {
+                setDraftItems([createEmptyQuotationItem()]);
+                setModalOpen(true);
+              }}
+            >
               New Quotation
             </Button>
           )}
@@ -183,7 +224,7 @@ export function SupplierQuotationsPage() {
                 {quotations.map((q) => (
                   <tr key={q.id} className="hover:bg-[var(--color-bg-tertiary)]">
                     <td className="px-4 py-3 font-mono text-[var(--color-text-primary)]">{q.quotation_number}</td>
-                    <td className="px-4 py-3 text-[var(--color-text-secondary)]">{q.supplierId}</td>
+                    <td className="px-4 py-3 text-[var(--color-text-secondary)]">{q.supplier_id}</td>
                     <td className="px-4 py-3 text-[var(--color-text-secondary)]">{q.currency_code}</td>
                     <td className="px-4 py-3 text-right text-[var(--color-text-primary)]">{q.total_amount?.toLocaleString() || '0'}</td>
                     <td className="px-4 py-3 text-[var(--color-text-secondary)]">
@@ -197,6 +238,7 @@ export function SupplierQuotationsPage() {
                         <Button
                           variant="ghost"
                           size="sm"
+                          aria-label={`View quotation ${q.quotation_number}`}
                           onClick={() => setViewingId(q.id)}
                           disabled={!canView}
                         >
@@ -204,10 +246,28 @@ export function SupplierQuotationsPage() {
                         </Button>
                         {canManage && (q.status === 'RECEIVED' || q.status === 'UNDER_REVIEW') && (
                           <>
-                            <Button variant="ghost" size="sm" onClick={() => { setReviewingId(q.id); setReviewStatus('ACCEPTED'); }} leftIcon={<Check className="w-3.5 h-3.5" />} className="text-[var(--color-status-success-text)]">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => {
+                                setReviewingId(q.id);
+                                setReviewStatus('ACCEPTED');
+                              }}
+                              leftIcon={<Check className="w-3.5 h-3.5" />}
+                              className="text-[var(--color-status-success-text)]"
+                            >
                               Accept
                             </Button>
-                            <Button variant="ghost" size="sm" onClick={() => { setReviewingId(q.id); setReviewStatus('REJECTED'); }} leftIcon={<X className="w-3.5 h-3.5" />} className="text-[var(--color-status-error-text)]">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => {
+                                setReviewingId(q.id);
+                                setReviewStatus('REJECTED');
+                              }}
+                              leftIcon={<X className="w-3.5 h-3.5" />}
+                              className="text-[var(--color-status-error-text)]"
+                            >
                               Reject
                             </Button>
                           </>
@@ -223,7 +283,7 @@ export function SupplierQuotationsPage() {
       )}
 
       {/* Create Modal */}
-      <Modal isOpen={modalOpen} onClose={() => setModalOpen(false)} title="New Supplier Quotation">
+      <Modal isOpen={modalOpen} onClose={() => setModalOpen(false)} title="New Supplier Quotation" size="xl">
         <form onSubmit={handleCreate} className="space-y-4 max-h-[70vh] overflow-y-auto">
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
@@ -236,7 +296,7 @@ export function SupplierQuotationsPage() {
             </div>
             <div>
               <label className="block text-xs font-medium text-[var(--color-text-secondary)] mb-1">Currency *</label>
-              <Input name="currency_code" defaultValue="USD" required />
+              <Input name="currency_code" defaultValue="AED" required />
             </div>
             <div>
               <label className="block text-xs font-medium text-[var(--color-text-secondary)] mb-1">Valid Until *</label>
@@ -245,70 +305,191 @@ export function SupplierQuotationsPage() {
           </div>
           <div>
             <label className="block text-xs font-medium text-[var(--color-text-secondary)] mb-1">Terms & Conditions</label>
-            <textarea name="terms_conditions" rows={3} className="w-full px-3 py-2 border border-[var(--color-border)] rounded-lg bg-[var(--color-bg-secondary)] text-sm" />
+            <textarea name="terms_conditions" rows={2} className="w-full px-3 py-2 border border-[var(--color-border)] rounded-lg bg-[var(--color-bg-secondary)] text-sm" />
           </div>
 
-          <div className="border-t border-[var(--color-border)] pt-4">
-            <h3 className="text-sm font-medium text-[var(--color-text-primary)] mb-3">Items</h3>
-            <div id="q-items">
-              <div className="grid grid-cols-12 gap-2 mb-2">
-                <Input placeholder="Material Code" name="material_code_1" className="col-span-2" required />
-                <Input placeholder="Description" name="description_1" className="col-span-3" required />
-                <Input placeholder="UOM" name="unit_of_measure_1" className="col-span-1" defaultValue="SQM" required />
-                <Input type="number" step="0.001" placeholder="Qty" name="quoted_qty_1" className="col-span-2" required />
-                <Input type="number" step="0.01" placeholder="Unit Price" name="unit_price_1" className="col-span-2" required />
-                <Input type="number" placeholder="Lead Time (days)" name="lead_time_days_1" className="col-span-2" />
-              </div>
+          <div className="border-t border-[var(--color-border)] pt-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-medium text-[var(--color-text-primary)]">Quoted Items ({draftItems.length})</h3>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                leftIcon={<Plus className="w-3.5 h-3.5" />}
+                onClick={() => setDraftItems((prev) => [...prev, createEmptyQuotationItem()])}
+              >
+                Add Item
+              </Button>
             </div>
-            <Button type="button" variant="secondary" size="sm" leftIcon={<Plus className="w-3.5 h-3.5" />} onClick={() => {
-              const container = document.getElementById('q-items');
-              const count = container?.children.length || 0;
-              const newLine = count + 1;
-              const div = document.createElement('div');
-              div.className = 'grid grid-cols-12 gap-2 mb-2';
-              div.innerHTML = `
-                <input placeholder="Material Code" name="material_code_${newLine}" className="col-span-2" required />
-                <input placeholder="Description" name="description_${newLine}" className="col-span-3" required />
-                <input placeholder="UOM" name="unit_of_measure_${newLine}" className="col-span-1" defaultValue="SQM" required />
-                <input type="number" step="0.001" placeholder="Qty" name="quoted_qty_${newLine}" className="col-span-2" required />
-                <input type="number" step="0.01" placeholder="Unit Price" name="unit_price_${newLine}" className="col-span-2" required />
-                <input type="number" placeholder="Lead Time (days)" name="lead_time_days_${newLine}" className="col-span-2" />
-              `;
-              container?.appendChild(div);
-            }}>
-              Add Item
-            </Button>
+
+            {draftItems.map((item, idx) => (
+              <div key={item.id} className="grid grid-cols-12 gap-2 items-center p-2 rounded-lg border border-[var(--color-border)]">
+                <Input
+                  placeholder="Material Code"
+                  value={item.material_code}
+                  onChange={(e) => updateDraftItem(item.id, 'material_code', e.target.value)}
+                  className="col-span-2"
+                  required
+                />
+                <Input
+                  placeholder="Description"
+                  value={item.description}
+                  onChange={(e) => updateDraftItem(item.id, 'description', e.target.value)}
+                  className="col-span-3"
+                  required
+                />
+                <Input
+                  placeholder="UOM"
+                  value={item.unit_of_measure}
+                  onChange={(e) => updateDraftItem(item.id, 'unit_of_measure', e.target.value)}
+                  className="col-span-1"
+                  required
+                />
+                <Input
+                  type="number"
+                  step="0.001"
+                  placeholder="Qty"
+                  value={item.quoted_qty}
+                  onChange={(e) => updateDraftItem(item.id, 'quoted_qty', e.target.value)}
+                  className="col-span-2"
+                  required
+                />
+                <Input
+                  type="number"
+                  step="0.01"
+                  placeholder="Unit Price"
+                  value={item.unit_price}
+                  onChange={(e) => updateDraftItem(item.id, 'unit_price', e.target.value)}
+                  className="col-span-2"
+                  required
+                />
+                <Input
+                  type="number"
+                  placeholder="Lead (d)"
+                  value={item.lead_time_days}
+                  onChange={(e) => updateDraftItem(item.id, 'lead_time_days', e.target.value)}
+                  className="col-span-1"
+                />
+                <div className="col-span-1 flex justify-end">
+                  {draftItems.length > 1 && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      aria-label={`Remove quotation line ${idx + 1}`}
+                      onClick={() => setDraftItems((prev) => prev.filter((row) => row.id !== item.id))}
+                    >
+                      <Trash2 className="w-3.5 h-3.5 text-rose-500" />
+                    </Button>
+                  )}
+                </div>
+              </div>
+            ))}
           </div>
 
           <div className="flex justify-end gap-2 border-t border-[var(--color-border)] pt-4">
             <Button type="button" variant="secondary" onClick={() => setModalOpen(false)}>Cancel</Button>
-            <Button type="submit" variant="primary">Create Quotation</Button>
+            <Button type="submit" variant="primary" disabled={createQuotation.isPending}>Create Quotation</Button>
           </div>
         </form>
       </Modal>
 
-      {/* View Modal */}
-      {viewingId && (
-        <Modal isOpen={!!viewingId} onClose={() => setViewingId(null)} title="Quotation Details" size="lg">
-          <div className="space-y-4">
-            <p>Detail view for quotation {viewingId} - to be implemented</p>
+      {/* View Detail Modal */}
+      {viewingQuotation && (
+        <Modal
+          isOpen={Boolean(viewingQuotation)}
+          onClose={() => setViewingId(null)}
+          title={`Quotation ${viewingQuotation.quotation_number}`}
+          size="lg"
+        >
+          <div className="space-y-4 text-sm">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 p-3 rounded-lg bg-[var(--color-bg-tertiary)] text-xs">
+              <div>
+                <span className="text-[var(--color-text-muted)] block">Status</span>
+                <StatusBadge status={viewingQuotation.status?.toLowerCase() || 'received'} />
+              </div>
+              <div>
+                <span className="text-[var(--color-text-muted)] block">Supplier</span>
+                <span className="font-mono">{viewingQuotation.supplier_id}</span>
+              </div>
+              <div>
+                <span className="text-[var(--color-text-muted)] block">Requisition</span>
+                <span className="font-mono">{viewingQuotation.requisition_id || '-'}</span>
+              </div>
+              <div>
+                <span className="text-[var(--color-text-muted)] block">Total Amount</span>
+                <span className="font-mono font-semibold">
+                  {viewingQuotation.currency_code} {viewingQuotation.total_amount?.toLocaleString() || '0'}
+                </span>
+              </div>
+              <div>
+                <span className="text-[var(--color-text-muted)] block">Valid Until</span>
+                <span>{viewingQuotation.valid_until ? formatDate(viewingQuotation.valid_until) : '-'}</span>
+              </div>
+              <div>
+                <span className="text-[var(--color-text-muted)] block">Received</span>
+                <span>{viewingQuotation.received_at ? formatDate(viewingQuotation.received_at) : '-'}</span>
+              </div>
+            </div>
+
+            <div>
+              <h4 className="text-xs font-semibold uppercase tracking-wider text-[var(--color-text-secondary)] mb-2">
+                Quoted Items ({viewingQuotation.items?.length ?? 0})
+              </h4>
+              {viewingQuotation.items && viewingQuotation.items.length > 0 ? (
+                <div className="overflow-x-auto border border-[var(--color-border)] rounded-lg">
+                  <table className="w-full text-xs">
+                    <thead className="bg-[var(--color-bg-tertiary)]">
+                      <tr>
+                        <th className="px-3 py-2 text-left">Material</th>
+                        <th className="px-3 py-2 text-left">Description</th>
+                        <th className="px-3 py-2 text-right">Qty</th>
+                        <th className="px-3 py-2 text-left">UOM</th>
+                        <th className="px-3 py-2 text-right">Unit Price</th>
+                        <th className="px-3 py-2 text-right">Lead (d)</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[var(--color-border)]">
+                      {viewingQuotation.items.map((item, idx) => (
+                        <tr key={item.id ?? `${item.material_code}-${idx}`}>
+                          <td className="px-3 py-2 font-mono">{item.material_code}</td>
+                          <td className="px-3 py-2">{item.description}</td>
+                          <td className="px-3 py-2 text-right font-mono">{item.quoted_qty}</td>
+                          <td className="px-3 py-2">{item.unit_of_measure}</td>
+                          <td className="px-3 py-2 text-right font-mono">{item.unit_price}</td>
+                          <td className="px-3 py-2 text-right font-mono">{item.lead_time_days ?? '-'}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <p className="text-xs text-[var(--color-text-muted)]">No line items recorded on this quotation.</p>
+              )}
+            </div>
           </div>
         </Modal>
       )}
 
       {/* Review Modal */}
       {reviewingId && (
-        <Modal isOpen={!!reviewingId}
+        <Modal
+          isOpen={!!reviewingId}
           onClose={() => setReviewingId(null)}
           title={`Mark Quotation as ${reviewStatus}`}
         >
           <div className="space-y-4">
-            <p>Are you sure you want to mark this quotation as <strong>{reviewStatus}</strong>?</p>
+            <p>
+              Are you sure you want to mark this quotation as <strong>{reviewStatus}</strong>?
+            </p>
             <div className="flex justify-end gap-2">
               <Button variant="secondary" onClick={() => setReviewingId(null)}>Cancel</Button>
               <Button
                 variant={reviewStatus === 'ACCEPTED' ? 'primary' : 'danger'}
-                onClick={() => { handleReview(reviewingId!, reviewStatus); setReviewingId(null); }}
+                onClick={() => {
+                  void handleReview(reviewingId, reviewStatus);
+                  setReviewingId(null);
+                }}
               >
                 Confirm {reviewStatus}
               </Button>

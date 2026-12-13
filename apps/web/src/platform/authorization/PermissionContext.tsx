@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../authentication/auth-context';
 import { useFeatures } from '../features/FeatureContext';
 import { authzApi } from '../../shared/api/endpoints';
+import { ProviderErrorBoundary } from '../../shared/components/ProviderErrorBoundary';
 import { backendCodesForModulePermission, type ModulePermission } from './permissions';
 import {
   evaluateMakerChecker,
@@ -36,15 +37,19 @@ export interface PermissionContextValue {
   isPlatformRole: boolean;
   isPlatformSuperAdmin: boolean;
   isLoading: boolean;
+  /** True when the authorization backend could not be reached; protected operations fail closed. */
+  isDegraded: boolean;
+  error: string | null;
   hasPermission: (permissionCode: string | undefined | null) => boolean;
   hasAnyPermission: (permissionCodes: readonly string[]) => boolean;
   hasAllPermissions: (permissionCodes: readonly string[]) => boolean;
   /**
    * Checks a frontend module permission (e.g. 'sales:read') against the
-   * effective backend permission set. Fails closed (returns false) when
-   * no backend mapping exists.
+   * effective backend permission set. Fails closed (returns false) whenever
+   * permissions are degraded; returns null only when healthy and no backend
+   * equivalent code exists (e.g. dashboard:view).
    */
-  checkModulePermission: (modulePermission: string) => boolean;
+  checkModulePermission: (modulePermission: string) => boolean | null;
   canApproveOperation: (operation: SegregationOperation, initiatorUserId?: string | null) => MakerCheckerResult;
   canAccessRecord: (
     scope: string,
@@ -60,23 +65,14 @@ export interface PermissionContextValue {
 
 const PermissionContext = createContext<PermissionContextValue | null>(null);
 
-function buildFallbackPermissions(user: ExtendedUser): Set<string> {
-  const combined = new Set<string>();
-  for (const p of user.permissions ?? []) {
-    combined.add(p.toUpperCase());
-  }
-  for (const p of getUserGranularPermissions(user.role, user.username)) {
-    combined.add(p.toUpperCase());
-  }
-  return combined;
-}
-
 export function PermissionProvider({ children }: { children: ReactNode }) {
   const { user, token } = useAuth();
   const { refreshFeatures } = useFeatures();
   const queryClient = useQueryClient();
   const [permissions, setPermissions] = useState<Set<string>>(new Set());
   const [isLoading, setIsLoading] = useState(true);
+  const [isDegraded, setIsDegraded] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [isPlatformRole, setIsPlatformRole] = useState(false);
   const [isPlatformSuperAdmin, setIsPlatformSuperAdmin] = useState(false);
 
@@ -89,8 +85,14 @@ export function PermissionProvider({ children }: { children: ReactNode }) {
         merged.add(p.toUpperCase());
       }
       setPermissions(merged);
-    } catch {
-      setPermissions(buildFallbackPermissions(currentUser));
+      setIsDegraded(false);
+      setError(null);
+    } catch (err: unknown) {
+      // Fail closed: never synthesize local permission grants when backend authorization is unavailable.
+      // Keep the user authenticated while locking protected operations until permissions recover.
+      setPermissions(new Set());
+      setIsDegraded(true);
+      setError(err instanceof Error ? err.message : 'Permissions service temporarily unavailable');
     }
   }, []);
 
@@ -98,12 +100,15 @@ export function PermissionProvider({ children }: { children: ReactNode }) {
     const loadPermissions = async () => {
       if (!user || !token) {
         setPermissions(new Set());
+        setIsDegraded(false);
+        setError(null);
         setIsPlatformRole(false);
         setIsPlatformSuperAdmin(false);
         setIsLoading(false);
         return;
       }
 
+      setIsLoading(true);
       const extUser = user as unknown as ExtendedUser;
       const role = (extUser.role ?? '').toUpperCase();
       setIsPlatformRole(isPlatformRoleName(role));
@@ -118,18 +123,22 @@ export function PermissionProvider({ children }: { children: ReactNode }) {
 
   const hasPermission = useCallback(
     (permissionCode?: string | null): boolean => {
-      if (!permissionCode) return false;
+      if (isDegraded || !permissionCode) return false;
       const normalized = permissionCode.toUpperCase();
       if (permissions.has(normalized)) return true;
       // Accept both dot-codes (SALES.READ) and enum names (SALES_READ)
       return permissions.has(normalized.replace(/\./g, '_')) || permissions.has(normalized.replace(/_/g, '.'));
     },
-    [permissions]
+    [permissions, isDegraded]
   );
 
   const checkModulePermission = useCallback(
     (modulePermission: string): boolean | null => {
-      // Mirror backend behaviour: PLATFORM_SUPER_ADMIN bypasses permission checks
+      // Strict fail-closed when permission resolution is degraded
+      if (isDegraded) {
+        return false;
+      }
+      // Mirror backend behaviour: PLATFORM_SUPER_ADMIN bypasses permission checks when healthy
       if ((user?.role ?? '').toUpperCase() === 'PLATFORM_SUPER_ADMIN') {
         return true;
       }
@@ -137,29 +146,32 @@ export function PermissionProvider({ children }: { children: ReactNode }) {
       if (!codes) return null; // No backend equivalent (e.g. dashboard:view, station-scoped ops) -> fall back to role map
       return codes.some((code) => hasPermission(code));
     },
-    [hasPermission, user?.role]
+    [hasPermission, user?.role, isDegraded]
   );
 
   const hasAnyPermission = useCallback(
     (permissionCodes: readonly string[]): boolean => {
-      if (!permissionCodes.length) return false;
+      if (isDegraded || !permissionCodes.length) return false;
       return permissionCodes.some((code) => hasPermission(code));
     },
-    [hasPermission]
+    [hasPermission, isDegraded]
   );
 
   const hasAllPermissions = useCallback(
     (permissionCodes: readonly string[]): boolean => {
-      if (!permissionCodes.length) return false;
+      if (isDegraded || !permissionCodes.length) return false;
       return permissionCodes.every((code) => hasPermission(code));
     },
-    [hasPermission]
+    [hasPermission, isDegraded]
   );
 
   const canApproveOperation = useCallback(
     (operation: SegregationOperation, initiatorUserId?: string | null): MakerCheckerResult => {
       if (!user) {
         return { allowed: false, reason: 'Not authenticated' };
+      }
+      if (isDegraded) {
+        return { allowed: false, reason: 'Permissions service temporarily unavailable' };
       }
       return evaluateMakerChecker({
         actorUserId: user.id,
@@ -170,7 +182,7 @@ export function PermissionProvider({ children }: { children: ReactNode }) {
         explicitPermissions: permissions,
       });
     },
-    [user, permissions]
+    [user, permissions, isDegraded]
   );
 
   const canAccessRecord = useCallback(
@@ -183,7 +195,7 @@ export function PermissionProvider({ children }: { children: ReactNode }) {
       recordOwnerId?: string | null,
       recordAssignedToId?: string | null
     ): boolean => {
-      if (!user) return false;
+      if (!user || isDegraded) return false;
       const extUser = user as unknown as ExtendedUser;
       const userTenantId = extUser.tenantId || extUser.tenant_id || null;
 
@@ -219,12 +231,12 @@ export function PermissionProvider({ children }: { children: ReactNode }) {
           return false;
       }
     },
-    [user, isPlatformRole, isPlatformSuperAdmin]
+    [user, isPlatformRole, isPlatformSuperAdmin, isDegraded]
   );
 
   const refreshPermissions = useCallback(async () => {
     await queryClient.invalidateQueries({ queryKey: ['effective-features'] });
-    await refreshFeatures();
+    await refreshFeatures().catch(() => { });
     if (user) {
       await loadFromServer(user as unknown as ExtendedUser);
     }
@@ -239,6 +251,8 @@ export function PermissionProvider({ children }: { children: ReactNode }) {
     isPlatformRole,
     isPlatformSuperAdmin,
     isLoading,
+    isDegraded,
+    error,
     hasPermission,
     hasAnyPermission,
     hasAllPermissions,
@@ -252,6 +266,41 @@ export function PermissionProvider({ children }: { children: ReactNode }) {
     <PermissionContext.Provider value={value}>
       {children}
     </PermissionContext.Provider>
+  );
+}
+
+const DEGRADED_PERMISSION_CONTEXT: PermissionContextValue = {
+  userPermissions: new Set<string>(),
+  userRole: null,
+  userId: null,
+  tenantId: null,
+  isPlatformRole: false,
+  isPlatformSuperAdmin: false,
+  isLoading: false,
+  isDegraded: true,
+  error: 'Permissions provider degraded',
+  hasPermission: () => false,
+  hasAnyPermission: () => false,
+  hasAllPermissions: () => false,
+  checkModulePermission: () => false,
+  canApproveOperation: () => ({ allowed: false, reason: 'Permissions service temporarily unavailable' }),
+  canAccessRecord: () => false,
+  refreshPermissions: async () => {},
+};
+
+export function IsolatedPermissionProvider({ children }: { children: ReactNode }) {
+  return (
+    <ProviderErrorBoundary
+      providerName="PermissionProvider"
+      renderProvider={(inner) => <PermissionProvider>{inner}</PermissionProvider>}
+      renderFallback={(fallbackChildren) => (
+        <PermissionContext.Provider value={DEGRADED_PERMISSION_CONTEXT}>
+          {fallbackChildren}
+        </PermissionContext.Provider>
+      )}
+    >
+      {children}
+    </ProviderErrorBoundary>
   );
 }
 

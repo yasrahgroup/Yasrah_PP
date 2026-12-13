@@ -25,20 +25,30 @@ public class SubscriptionExpiryScheduler {
     private final TenantSubscriptionRepository subscriptionRepository;
     private final EntitlementService entitlementService;
     private final SubscriptionLifecycleService lifecycleService;
+    private final RecurringBillingAndDunningService recurringBillingService;
 
     public SubscriptionExpiryScheduler(
             TenantSubscriptionRepository subscriptionRepository,
             EntitlementService entitlementService,
-            SubscriptionLifecycleService lifecycleService
+            SubscriptionLifecycleService lifecycleService,
+            org.springframework.beans.factory.ObjectProvider<RecurringBillingAndDunningService> recurringProvider
     ) {
         this.subscriptionRepository = subscriptionRepository;
         this.entitlementService = entitlementService;
         this.lifecycleService = lifecycleService;
+        this.recurringBillingService = recurringProvider != null ? recurringProvider.getIfAvailable() : null;
     }
 
     @Scheduled(fixedDelayString = "${app.subscription-expiry-check-ms:3600000}")
     public void enforceExpiredSubscriptions() {
         Instant now = Instant.now();
+        if (recurringBillingService != null) {
+            try {
+                recurringBillingService.runBillingCycle(now, null, "system-scheduler");
+            } catch (Exception ex) {
+                log.warn("Recurring billing sweep encountered an error: {}", ex.getMessage());
+            }
+        }
         List<TenantSubscriptionEntity> all = subscriptionRepository.findAll();
         for (TenantSubscriptionEntity sub : all) {
             if (sub.getTenantId() == null || !EXPIRABLE_STATUSES.contains(sub.getStatus())) {

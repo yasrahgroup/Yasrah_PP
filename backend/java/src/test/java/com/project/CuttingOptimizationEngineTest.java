@@ -14,9 +14,13 @@ import com.project.modules.identity.domain.model.UserRole;
 import com.project.modules.identity.infrastructure.repository.UserRepository;
 import com.project.modules.inventory.api.GlassRemnantPort.RemnantView;
 import com.project.modules.security.api.UserPrincipal;
+import com.project.modules.subscriptionmanagement.application.service.SubscriptionValidationService;
+import com.project.modules.subscriptionmanagement.application.service.SubscriptionValidationService.UpsertSubscriptionRequest;
 import com.project.modules.tenancy.api.TenantContext;
 import com.project.modules.tenancy.domain.model.TenantEntity;
 import com.project.modules.tenancy.infrastructure.repository.TenantRepository;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -55,6 +59,7 @@ class CuttingOptimizationEngineTest {
     @Autowired private TestDataHelper helper;
     @Autowired private FeatureAccessService featureAccessService;
     @Autowired private TenantRepository tenantRepository;
+    @Autowired private SubscriptionValidationService subscriptionValidationService;
     @Autowired private UserRepository userRepository;
     @Autowired private MaxRectsOptimizationEngine maxRectsEngine;
     @Autowired private GuillotineBatchOptimizationEngine guillotineEngine;
@@ -147,35 +152,47 @@ class CuttingOptimizationEngineTest {
 
     @Test
     void multiOrderRunRemnantConsumptionMachineExportsAndVersionConflictsWorkEndToEnd() throws Exception {
-        // 1. Create an available remnant in inventory
-        String remCode = "REM-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase();
+        // 1. Create and auto-register an available remnant in inventory
         MvcResult remRes = mockMvc.perform(post("/api/v1/inventory/remnants")
+                        .header("X-Tenant-Id", TENANT_A.toString())
                         .with(authentication(tenantAOptimizerAuth))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
-                                  "remnant_code": "%s",
                                   "glass_type": "CLEAR_FLOAT",
                                   "thickness_mm": 6.00,
                                   "width_mm": 1200,
                                   "height_mm": 900,
-                                  "location": "RACK-A1"
+                                  "rack_code": "RACK-A1",
+                                  "location": "RACK-A1",
+                                  "auto_register": true
                                 }
-                                """.formatted(remCode)))
+                                """))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.status").value("AVAILABLE"))
+                .andExpect(jsonPath("$.status").value("REGISTERED"))
                 .andReturn();
         String remnantId = objectMapper.readTree(remRes.getResponse().getContentAsString()).get("id").asText();
 
-        // Stale version reserve conflict -> HTTP 409
+        // Reserve and release remnant back to REGISTERED stock
         mockMvc.perform(post("/api/v1/inventory/remnants/" + remnantId + "/reserve")
+                        .header("X-Tenant-Id", TENANT_A.toString())
                         .with(authentication(tenantAOptimizerAuth))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"expected_version\": 99}"))
-                .andExpect(status().isConflict());
+                        .content("{\"notes\": \"Pre-check reservation\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("RESERVED"));
+
+        mockMvc.perform(post("/api/v1/inventory/remnants/" + remnantId + "/release")
+                        .header("X-Tenant-Id", TENANT_A.toString())
+                        .with(authentication(tenantAOptimizerAuth))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"notes\": \"Release for cutting optimization\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("REGISTERED"));
 
         // 2. Run multi-order optimization with GUILLOTINE_XY consuming the remnant & generating offcuts
         MvcResult runRes = mockMvc.perform(post("/api/v1/cutting-optimizations/runs")
+                        .header("X-Tenant-Id", TENANT_A.toString())
                         .with(authentication(tenantAOptimizerAuth))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -207,6 +224,7 @@ class CuttingOptimizationEngineTest {
 
         // Consumed remnant cannot be reserved again -> 422
         mockMvc.perform(post("/api/v1/inventory/remnants/" + remnantId + "/reserve")
+                        .header("X-Tenant-Id", TENANT_A.toString())
                         .with(authentication(tenantAOptimizerAuth))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
@@ -214,10 +232,12 @@ class CuttingOptimizationEngineTest {
 
         // 3. Export DXF, CSV (formula safe), and OPTIMA + RBAC check on CUTTING.EXPORT
         mockMvc.perform(get("/api/v1/cutting-optimizations/runs/" + runId + "/export?format=DXF")
+                        .header("X-Tenant-Id", TENANT_A.toString())
                         .with(authentication(tenantAExportBlockedAuth)))
                 .andExpect(status().isForbidden());
 
         MvcResult dxfRes = mockMvc.perform(get("/api/v1/cutting-optimizations/runs/" + runId + "/export?format=DXF")
+                        .header("X-Tenant-Id", TENANT_A.toString())
                         .with(authentication(tenantAOptimizerAuth)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.format").value("DXF"))
@@ -226,6 +246,7 @@ class CuttingOptimizationEngineTest {
         assertThat(dxfPayload).contains("SECTION").contains("ENTITIES").contains("LWPOLYLINE").contains("EOF");
 
         MvcResult csvRes = mockMvc.perform(get("/api/v1/cutting-optimizations/runs/" + runId + "/export?format=CSV")
+                        .header("X-Tenant-Id", TENANT_A.toString())
                         .with(authentication(tenantAOptimizerAuth)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.format").value("CSV"))
@@ -234,6 +255,7 @@ class CuttingOptimizationEngineTest {
         assertThat(csvPayload).contains("'=InjectTest").contains("SO-002");
 
         MvcResult optRes = mockMvc.perform(get("/api/v1/cutting-optimizations/runs/" + runId + "/export?format=OPTIMA")
+                        .header("X-Tenant-Id", TENANT_A.toString())
                         .with(authentication(tenantAOptimizerAuth)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.format").value("OPTIMA"))
@@ -243,6 +265,7 @@ class CuttingOptimizationEngineTest {
 
         // 4. RawMaterialStock @Version optimistic lock check -> HTTP 409
         MvcResult matRes = mockMvc.perform(post("/api/v1/raw-materials")
+                        .header("X-Tenant-Id", TENANT_A.toString())
                         .with(authentication(tenantAOptimizerAuth))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -258,6 +281,7 @@ class CuttingOptimizationEngineTest {
         String matId = objectMapper.readTree(matRes.getResponse().getContentAsString()).get("id").asText();
 
         MvcResult stockRes = mockMvc.perform(post("/api/v1/raw-materials/" + matId + "/stock")
+                        .header("X-Tenant-Id", TENANT_A.toString())
                         .with(authentication(tenantAOptimizerAuth))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"location\":\"MAIN\",\"batch_no\":\"B1\",\"quantity_on_hand\":25,\"quantity_reserved\":0}"))
@@ -266,6 +290,7 @@ class CuttingOptimizationEngineTest {
         String stockId = objectMapper.readTree(stockRes.getResponse().getContentAsString()).get("id").asText();
 
         mockMvc.perform(patch("/api/v1/raw-materials/stock/" + stockId)
+                        .header("X-Tenant-Id", TENANT_A.toString())
                         .with(authentication(tenantAOptimizerAuth))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"quantity_on_hand\":30,\"expected_version\":999}"))
@@ -273,6 +298,7 @@ class CuttingOptimizationEngineTest {
 
         // 5. Cross-tenant isolation: Tenant B cannot view or export Tenant A's cutting run
         mockMvc.perform(get("/api/v1/cutting-optimizations/runs/" + runId)
+                        .header("X-Tenant-Id", TENANT_B.toString())
                         .with(authentication(tenantBAuth)))
                 .andExpect(status().isNotFound());
     }
@@ -287,6 +313,14 @@ class CuttingOptimizationEngineTest {
             t.setSubscriptionTier("ENTERPRISE");
             tenantRepository.saveAndFlush(t);
         }
+        subscriptionValidationService.upsertSubscription(
+                id,
+                new UpsertSubscriptionRequest(
+                        "ENTERPRISE", "ACTIVE", 50,
+                        Instant.now().plus(30, ChronoUnit.DAYS),
+                        "MONTHLY", BigDecimal.ZERO, "AED", true, "Test subscription"
+                )
+        );
     }
 
     private Authentication authFor(UserEntity user, Set<String> permissions) {

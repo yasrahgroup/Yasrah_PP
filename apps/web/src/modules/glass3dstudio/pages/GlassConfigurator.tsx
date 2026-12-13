@@ -20,6 +20,7 @@ import { Glass3DViewer, type Glass3DViewerHandle } from '../components/Glass3DVi
 import { buildDefaultLayersForConfig, computeSolidStackThicknessMm } from '../engine/glassGeometry';
 import { calculateOpticalThermalMetrics } from '../engine/glassOptics';
 import { downloadBlobFile } from '../engine/glbExporter';
+import { generateTemplatedDownload, TemplateUnavailableError } from '../../../shared/templates';
 import type {
   CustomShapePreset,
   EdgeType,
@@ -427,20 +428,56 @@ export const GlassConfigurator: React.FC = () => {
 
   const handleExportPdf = async () => {
     try {
-      let id = selectedConfigId;
-      if (!id) {
-        if (!validate()) return;
-        const created = await glass3dApi.createConfiguration(buildPayload(false));
-        setSelectedConfigId(created.id);
-        id = created.id;
-      }
-      const blob = await glass3dApi.generateTechnicalReport(id);
-      downloadBlobFile(blob, `glass3d-report-${code || id}.pdf`);
-      setFeedback({ type: 'success', message: 'Downloaded engineering specification PDF report.' });
+      if (!selectedConfigId && !validate()) return;
+      const { template, filename } = generateTemplatedDownload({
+        category: 'GLASS_SPEC',
+        format: 'PDF',
+        payload: {
+          filenameBase: `glass3d-spec-${code || 'config'}`,
+          title: `3D Glass Engineering Specification — ${name || code}`,
+          subtitle: `${glassType} · ${shape} · ${widthMm} × ${heightMm} mm`,
+          documentNumber: code || 'DRAFT-SPEC',
+          metadata: [
+            { label: 'Status', value: String(configStatus) },
+            { label: 'Glass Type', value: String(glassType) },
+            { label: 'Shape', value: String(shape) },
+            { label: 'Dimensions', value: `${widthMm} × ${heightMm} mm` },
+            { label: 'Total Thickness', value: `${metrics.totalThicknessMm} mm` },
+            { label: 'Surface Area', value: `${metrics.areaM2} m²` },
+            { label: 'Estimated Weight', value: `${metrics.weightKg} kg` },
+            { label: 'Est. U-Value', value: `${metrics.uValueWm2K} W/m²K` },
+            { label: 'Est. SHGC', value: String(metrics.shgc) },
+          ],
+          columns: [
+            { key: 'seq', label: '#', align: 'right' },
+            { key: 'layerType', label: 'Layer Type' },
+            { key: 'label', label: 'Specification' },
+            { key: 'thicknessMm', label: 'Thickness (mm)', align: 'right' },
+            { key: 'material', label: 'Glass / Spacer / Gas' },
+          ],
+          rows: resolvedLayers.map((l) => ({
+            seq: l.layerSequence,
+            layerType: l.layerType,
+            label: l.label || l.layerType,
+            thicknessMm: l.thicknessMm,
+            material: [l.glassType, l.interlayerType, l.spacerMaterial, l.gasFill].filter(Boolean).join(' · ') || '—',
+          })),
+          notes: metrics.estimateDisclaimer,
+        },
+      });
+      setFeedback({
+        type: 'success',
+        message: `Downloaded ${filename} using template "${template.name}".`,
+      });
     } catch (err) {
       setFeedback({
         type: 'error',
-        message: err instanceof Error ? err.message : 'Failed to generate PDF report.',
+        message:
+          err instanceof TemplateUnavailableError
+            ? err.reason
+            : err instanceof Error
+              ? err.message
+              : 'Failed to generate PDF report.',
       });
     }
   };
@@ -510,30 +547,61 @@ export const GlassConfigurator: React.FC = () => {
 
   const handleExportCsv = async () => {
     try {
-      if (selectedConfigId) {
-        const blob = await glass3dApi.exportConfigurationAsCsv(selectedConfigId);
-        downloadBlobFile(blob, `${code || selectedConfigId}.csv`);
-      } else {
-        const header = 'Code,Name,GlassType,Shape,WidthMm,HeightMm,TotalThicknessMm,AreaM2,WeightKg,UValue';
-        const row = [
-          code,
-          `"${name.replace(/"/g, '""')}"`,
-          glassType,
-          shape,
-          widthMm,
-          heightMm,
-          metrics.totalThicknessMm,
-          metrics.areaM2,
-          metrics.weightKg,
-          metrics.uValueWm2K,
-        ].join(',');
-        downloadBlobFile(new Blob([`${header}\n${row}\n`], { type: 'text/csv' }), `${code}.csv`);
-      }
-      setFeedback({ type: 'success', message: 'Exported CSV specification table.' });
+      const { template, filename } = generateTemplatedDownload({
+        category: 'GLASS_SPEC',
+        format: 'CSV',
+        payload: {
+          filenameBase: `glass3d-spec-${code || 'config'}`,
+          title: `3D Glass Engineering Specification — ${name || code}`,
+          documentNumber: code || 'DRAFT-SPEC',
+          metadata: [
+            { label: 'Glass Type', value: String(glassType) },
+            { label: 'Shape', value: String(shape) },
+            { label: 'Status', value: String(configStatus) },
+          ],
+          columns: [
+            { key: 'Code', label: 'Code' },
+            { key: 'Name', label: 'Name' },
+            { key: 'GlassType', label: 'GlassType' },
+            { key: 'Shape', label: 'Shape' },
+            { key: 'WidthMm', label: 'WidthMm', align: 'right' },
+            { key: 'HeightMm', label: 'HeightMm', align: 'right' },
+            { key: 'TotalThicknessMm', label: 'TotalThicknessMm', align: 'right' },
+            { key: 'AreaM2', label: 'AreaM2', align: 'right' },
+            { key: 'WeightKg', label: 'WeightKg', align: 'right' },
+            { key: 'UValue', label: 'UValue', align: 'right' },
+            { key: 'SHGC', label: 'SHGC', align: 'right' },
+          ],
+          rows: [
+            {
+              Code: code,
+              Name: name,
+              GlassType: glassType,
+              Shape: shape,
+              WidthMm: widthMm,
+              HeightMm: heightMm,
+              TotalThicknessMm: metrics.totalThicknessMm,
+              AreaM2: metrics.areaM2,
+              WeightKg: metrics.weightKg,
+              UValue: metrics.uValueWm2K,
+              SHGC: metrics.shgc,
+            },
+          ],
+        },
+      });
+      setFeedback({
+        type: 'success',
+        message: `Exported ${filename} using template "${template.name}".`,
+      });
     } catch (err) {
       setFeedback({
         type: 'error',
-        message: err instanceof Error ? err.message : 'Failed to export CSV.',
+        message:
+          err instanceof TemplateUnavailableError
+            ? err.reason
+            : err instanceof Error
+              ? err.message
+              : 'Failed to export CSV.',
       });
     }
   };

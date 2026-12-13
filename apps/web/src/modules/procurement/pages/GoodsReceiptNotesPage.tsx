@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
-import { FileText, Plus, RefreshCw, Search, Eye, Truck } from 'lucide-react';
+import { FileText, Plus, RefreshCw, Search, Eye, Truck, Trash2 } from 'lucide-react';
 import { useAppToast } from '../../../App';
+import { useAuth } from '../../../platform/authentication/auth-context';
 import { Button } from '../../../shared/components/ui/Button';
 import { Input } from '../../../shared/components/ui/Input';
 import { Modal } from '../../../shared/components/ui/Modal';
@@ -16,8 +17,33 @@ import {
 } from '../queries/useProcurementQueries';
 import type { GRNStatus } from '../types/procurement.types';
 
+interface GrnItemDraft {
+  id: string;
+  purchase_order_item_id: string;
+  material_code: string;
+  received_qty: string;
+  accepted_qty: string;
+  rejected_qty: string;
+  unit_of_measure: string;
+  batch_no: string;
+  notes: string;
+}
+
+const createEmptyGrnItem = (): GrnItemDraft => ({
+  id: crypto.randomUUID(),
+  purchase_order_item_id: '',
+  material_code: '',
+  received_qty: '',
+  accepted_qty: '0',
+  rejected_qty: '0',
+  unit_of_measure: 'SQM',
+  batch_no: '',
+  notes: '',
+});
+
 export function GoodsReceiptNotesPage() {
   const toast = useAppToast();
+  const { user } = useAuth();
   const { canView, canManage } = useProcurementPermissions();
 
   const [searchTerm, setSearchTerm] = useState('');
@@ -26,6 +52,7 @@ export function GoodsReceiptNotesPage() {
   const [viewingId, setViewingId] = useState<string | null>(null);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [newStatus, setNewStatus] = useState<GRNStatus>('RECEIVED');
+  const [draftItems, setDraftItems] = useState<GrnItemDraft[]>([createEmptyGrnItem()]);
 
   const grnsQuery = useGoodsReceiptNotes(canView);
   const createGrn = useCreateGoodsReceiptNote();
@@ -47,6 +74,11 @@ export function GoodsReceiptNotesPage() {
     }
     return filtered;
   }, [grnsQuery.data, searchTerm, statusFilter]);
+
+  const viewingGrn = useMemo(
+    () => (viewingId ? (grnsQuery.data ?? []).find((g) => g.id === viewingId) ?? null : null),
+    [grnsQuery.data, viewingId]
+  );
 
   if (!canView) {
     return (
@@ -75,37 +107,44 @@ export function GoodsReceiptNotesPage() {
     }
   };
 
+  const updateDraftItem = (id: string, field: keyof GrnItemDraft, value: string) => {
+    setDraftItems((prev) => prev.map((item) => (item.id === id ? { ...item, [field]: value } : item)));
+  };
+
   const handleCreate = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const formData = new FormData(e.currentTarget);
-    const items: Array<Record<string, unknown>> = [];
-    let lineNumber = 1;
-    while (formData.get(`material_code_${lineNumber}`)) {
-      items.push({
-        purchase_order_item_id: formData.get(`po_item_id_${lineNumber}`) as string,
-        material_code: formData.get(`material_code_${lineNumber}`) as string,
-        received_qty: parseFloat(formData.get(`received_qty_${lineNumber}`) as string),
-        accepted_qty: parseFloat(formData.get(`accepted_qty_${lineNumber}`) as string) || 0,
-        rejected_qty: parseFloat(formData.get(`rejected_qty_${lineNumber}`) as string) || 0,
-        unit_of_measure: formData.get(`unit_of_measure_${lineNumber}`) as string,
-        batch_no: formData.get(`batch_no_${lineNumber}`) as string,
-        notes: formData.get(`notes_${lineNumber}`) as string,
-      });
-      lineNumber++;
+    const items = draftItems
+      .filter((item) => item.material_code.trim())
+      .map((item) => ({
+        purchase_order_item_id: item.purchase_order_item_id.trim(),
+        material_code: item.material_code.trim(),
+        received_qty: parseFloat(item.received_qty) || 0,
+        accepted_qty: parseFloat(item.accepted_qty) || 0,
+        rejected_qty: parseFloat(item.rejected_qty) || 0,
+        unit_of_measure: item.unit_of_measure.trim() || 'SQM',
+        batch_no: item.batch_no.trim() || undefined,
+        notes: item.notes.trim() || undefined,
+      }));
+
+    if (items.length === 0) {
+      toast.error('Validation Failed', 'Add at least one received material item');
+      return;
     }
 
     try {
       await createGrn.mutateAsync({
         purchase_order_id: formData.get('purchase_order_id') as string,
         supplier_id: formData.get('supplier_id') as string,
-        warehouse_id: formData.get('warehouse_id') as string || undefined,
-        received_by: formData.get('received_by') as string,
+        warehouse_id: (formData.get('warehouse_id') as string) || undefined,
+        received_by: (formData.get('received_by') as string) || user?.id || '',
         carrier: formData.get('carrier') as string,
         delivery_note_ref: formData.get('delivery_note_ref') as string,
         notes: formData.get('notes') as string,
         items,
       });
       toast.success('GRN Created', 'Goods receipt note created successfully');
+      setDraftItems([createEmptyGrnItem()]);
       setModalOpen(false);
       handleRefresh();
     } catch (err) {
@@ -129,7 +168,15 @@ export function GoodsReceiptNotesPage() {
             Refresh
           </Button>
           {canManage && (
-            <Button variant="primary" size="sm" leftIcon={<Plus className="w-3.5 h-3.5" />} onClick={() => setModalOpen(true)}>
+            <Button
+              variant="primary"
+              size="sm"
+              leftIcon={<Plus className="w-3.5 h-3.5" />}
+              onClick={() => {
+                setDraftItems([createEmptyGrnItem()]);
+                setModalOpen(true);
+              }}
+            >
               New GRN
             </Button>
           )}
@@ -206,6 +253,7 @@ export function GoodsReceiptNotesPage() {
                         <Button
                           variant="ghost"
                           size="sm"
+                          aria-label={`View GRN ${grn.grn_number}`}
                           onClick={() => setViewingId(grn.id)}
                           disabled={!canView}
                         >
@@ -215,10 +263,16 @@ export function GoodsReceiptNotesPage() {
                           <Button
                             variant="ghost"
                             size="sm"
-                            onClick={() => { setUpdatingId(grn.id); setNewStatus(
-                              grn.status === 'RECEIVED' ? 'INSPECTION_PENDING' :
-                              grn.status === 'INSPECTION_PENDING' ? 'INSPECTION_COMPLETE' : 'CLOSED'
-                            ); }}
+                            onClick={() => {
+                              setUpdatingId(grn.id);
+                              setNewStatus(
+                                grn.status === 'RECEIVED'
+                                  ? 'INSPECTION_PENDING'
+                                  : grn.status === 'INSPECTION_PENDING'
+                                    ? 'INSPECTION_COMPLETE'
+                                    : 'CLOSED'
+                              );
+                            }}
                             leftIcon={<Truck className="w-3.5 h-3.5" />}
                           >
                             Next Status
@@ -235,7 +289,7 @@ export function GoodsReceiptNotesPage() {
       )}
 
       {/* Create Modal */}
-      <Modal isOpen={modalOpen} onClose={() => setModalOpen(false)} title="New Goods Receipt Note">
+      <Modal isOpen={modalOpen} onClose={() => setModalOpen(false)} title="New Goods Receipt Note" size="xl">
         <form onSubmit={handleCreate} className="space-y-4 max-h-[70vh] overflow-y-auto">
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
@@ -252,7 +306,7 @@ export function GoodsReceiptNotesPage() {
             </div>
             <div>
               <label className="block text-xs font-medium text-[var(--color-text-secondary)] mb-1">Received By *</label>
-              <Input name="received_by" required placeholder="User UUID" />
+              <Input name="received_by" required defaultValue={user?.id ?? ''} placeholder="User UUID" />
             </div>
             <div>
               <label className="block text-xs font-medium text-[var(--color-text-secondary)] mb-1">Carrier</label>
@@ -265,72 +319,187 @@ export function GoodsReceiptNotesPage() {
           </div>
           <div>
             <label className="block text-xs font-medium text-[var(--color-text-secondary)] mb-1">Notes</label>
-            <textarea name="notes" rows={3} className="w-full px-3 py-2 border border-[var(--color-border)] rounded-lg bg-[var(--color-bg-secondary)] text-sm" />
+            <textarea name="notes" rows={2} className="w-full px-3 py-2 border border-[var(--color-border)] rounded-lg bg-[var(--color-bg-secondary)] text-sm" />
           </div>
 
-          <div className="border-t border-[var(--color-border)] pt-4">
-            <h3 className="text-sm font-medium text-[var(--color-text-primary)] mb-3">Items</h3>
-            <div id="grn-items">
-              <div className="grid grid-cols-12 gap-2 mb-2">
-                <Input placeholder="PO Item ID" name="po_item_id_1" className="col-span-2" required />
-                <Input placeholder="Material Code" name="material_code_1" className="col-span-2" required />
-                <Input type="number" step="0.001" placeholder="Received Qty" name="received_qty_1" className="col-span-2" required />
-                <Input type="number" step="0.001" placeholder="Accepted Qty" name="accepted_qty_1" className="col-span-2" defaultValue="0" />
-                <Input type="number" step="0.001" placeholder="Rejected Qty" name="rejected_qty_1" className="col-span-1" defaultValue="0" />
-                <Input placeholder="UOM" name="unit_of_measure_1" className="col-span-1" defaultValue="SQM" required />
-                <Input placeholder="Batch No" name="batch_no_1" className="col-span-1" />
-                <Input placeholder="Notes" name="notes_1" className="col-span-2" />
-              </div>
+          <div className="border-t border-[var(--color-border)] pt-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-medium text-[var(--color-text-primary)]">Received Items ({draftItems.length})</h3>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                leftIcon={<Plus className="w-3.5 h-3.5" />}
+                onClick={() => setDraftItems((prev) => [...prev, createEmptyGrnItem()])}
+              >
+                Add Item
+              </Button>
             </div>
-            <Button type="button" variant="secondary" size="sm" leftIcon={<Plus className="w-3.5 h-3.5" />} onClick={() => {
-              const container = document.getElementById('grn-items');
-              const count = container?.children.length || 0;
-              const newLine = count + 1;
-              const div = document.createElement('div');
-              div.className = 'grid grid-cols-12 gap-2 mb-2';
-              div.innerHTML = `
-                <input placeholder="PO Item ID" name="po_item_id_${newLine}" className="col-span-2" required />
-                <input placeholder="Material Code" name="material_code_${newLine}" className="col-span-2" required />
-                <input type="number" step="0.001" placeholder="Received Qty" name="received_qty_${newLine}" className="col-span-2" required />
-                <input type="number" step="0.001" placeholder="Accepted Qty" name="accepted_qty_${newLine}" className="col-span-2" defaultValue="0" />
-                <input type="number" step="0.001" placeholder="Rejected Qty" name="rejected_qty_${newLine}" className="col-span-1" defaultValue="0" />
-                <input placeholder="UOM" name="unit_of_measure_${newLine}" className="col-span-1" defaultValue="SQM" required />
-                <input placeholder="Batch No" name="batch_no_${newLine}" className="col-span-1" />
-                <input placeholder="Notes" name="notes_${newLine}" className="col-span-2" />
-              `;
-              container?.appendChild(div);
-            }}>
-              Add Item
-            </Button>
+
+            {draftItems.map((item, idx) => (
+              <div key={item.id} className="grid grid-cols-12 gap-2 items-center p-2 rounded-lg border border-[var(--color-border)]">
+                <Input
+                  placeholder="PO Item ID"
+                  value={item.purchase_order_item_id}
+                  onChange={(e) => updateDraftItem(item.id, 'purchase_order_item_id', e.target.value)}
+                  className="col-span-2"
+                  required
+                />
+                <Input
+                  placeholder="Material Code"
+                  value={item.material_code}
+                  onChange={(e) => updateDraftItem(item.id, 'material_code', e.target.value)}
+                  className="col-span-2"
+                  required
+                />
+                <Input
+                  type="number"
+                  step="0.001"
+                  placeholder="Recv Qty"
+                  value={item.received_qty}
+                  onChange={(e) => updateDraftItem(item.id, 'received_qty', e.target.value)}
+                  className="col-span-2"
+                  required
+                />
+                <Input
+                  type="number"
+                  step="0.001"
+                  placeholder="Acc Qty"
+                  value={item.accepted_qty}
+                  onChange={(e) => updateDraftItem(item.id, 'accepted_qty', e.target.value)}
+                  className="col-span-1"
+                />
+                <Input
+                  type="number"
+                  step="0.001"
+                  placeholder="Rej Qty"
+                  value={item.rejected_qty}
+                  onChange={(e) => updateDraftItem(item.id, 'rejected_qty', e.target.value)}
+                  className="col-span-1"
+                />
+                <Input
+                  placeholder="UOM"
+                  value={item.unit_of_measure}
+                  onChange={(e) => updateDraftItem(item.id, 'unit_of_measure', e.target.value)}
+                  className="col-span-1"
+                  required
+                />
+                <Input
+                  placeholder="Batch"
+                  value={item.batch_no}
+                  onChange={(e) => updateDraftItem(item.id, 'batch_no', e.target.value)}
+                  className="col-span-2"
+                />
+                <div className="col-span-1 flex justify-end">
+                  {draftItems.length > 1 && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      aria-label={`Remove GRN line ${idx + 1}`}
+                      onClick={() => setDraftItems((prev) => prev.filter((row) => row.id !== item.id))}
+                    >
+                      <Trash2 className="w-3.5 h-3.5 text-rose-500" />
+                    </Button>
+                  )}
+                </div>
+              </div>
+            ))}
           </div>
 
           <div className="flex justify-end gap-2 border-t border-[var(--color-border)] pt-4">
             <Button type="button" variant="secondary" onClick={() => setModalOpen(false)}>Cancel</Button>
-            <Button type="submit" variant="primary">Create GRN</Button>
+            <Button type="submit" variant="primary" disabled={createGrn.isPending}>Create GRN</Button>
           </div>
         </form>
       </Modal>
 
-      {/* View Modal */}
-      {viewingId && (
-        <Modal isOpen={!!viewingId} onClose={() => setViewingId(null)} title="GRN Details" size="lg">
-          <div className="space-y-4">
-            <p>Detail view for GRN {viewingId} - to be implemented</p>
+      {/* View Detail Modal */}
+      {viewingGrn && (
+        <Modal isOpen={Boolean(viewingGrn)} onClose={() => setViewingId(null)} title={`GRN ${viewingGrn.grn_number}`} size="lg">
+          <div className="space-y-4 text-sm">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 p-3 rounded-lg bg-[var(--color-bg-tertiary)] text-xs">
+              <div>
+                <span className="text-[var(--color-text-muted)] block">Status</span>
+                <StatusBadge status={viewingGrn.status?.toLowerCase().replace('_', '-') || 'received'} />
+              </div>
+              <div>
+                <span className="text-[var(--color-text-muted)] block">Purchase Order</span>
+                <span className="font-mono font-medium">{viewingGrn.purchase_order_id}</span>
+              </div>
+              <div>
+                <span className="text-[var(--color-text-muted)] block">Supplier</span>
+                <span className="font-mono font-medium">{viewingGrn.supplier_id}</span>
+              </div>
+              <div>
+                <span className="text-[var(--color-text-muted)] block">Warehouse</span>
+                <span className="font-mono">{viewingGrn.warehouse_id || 'Default'}</span>
+              </div>
+              <div>
+                <span className="text-[var(--color-text-muted)] block">Carrier / Delivery Ref</span>
+                <span>{viewingGrn.carrier || '-'} {viewingGrn.delivery_note_ref ? `(${viewingGrn.delivery_note_ref})` : ''}</span>
+              </div>
+              <div>
+                <span className="text-[var(--color-text-muted)] block">Received At</span>
+                <span>{viewingGrn.received_at ? formatDate(viewingGrn.received_at) : '-'}</span>
+              </div>
+            </div>
+
+            <div>
+              <h4 className="text-xs font-semibold uppercase tracking-wider text-[var(--color-text-secondary)] mb-2">
+                Line Items ({viewingGrn.items?.length ?? 0})
+              </h4>
+              {viewingGrn.items && viewingGrn.items.length > 0 ? (
+                <div className="overflow-x-auto border border-[var(--color-border)] rounded-lg">
+                  <table className="w-full text-xs">
+                    <thead className="bg-[var(--color-bg-tertiary)]">
+                      <tr>
+                        <th className="px-3 py-2 text-left">Material</th>
+                        <th className="px-3 py-2 text-right">Received</th>
+                        <th className="px-3 py-2 text-right">Accepted</th>
+                        <th className="px-3 py-2 text-right">Rejected</th>
+                        <th className="px-3 py-2 text-left">UOM</th>
+                        <th className="px-3 py-2 text-left">Batch</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[var(--color-border)]">
+                      {viewingGrn.items.map((item, index) => (
+                        <tr key={item.id ?? `${item.material_code}-${index}`}>
+                          <td className="px-3 py-2 font-mono">{item.material_code}</td>
+                          <td className="px-3 py-2 text-right font-mono">{item.received_qty}</td>
+                          <td className="px-3 py-2 text-right font-mono text-emerald-600">{item.accepted_qty}</td>
+                          <td className="px-3 py-2 text-right font-mono text-rose-600">{item.rejected_qty}</td>
+                          <td className="px-3 py-2">{item.unit_of_measure}</td>
+                          <td className="px-3 py-2 font-mono">{item.batch_no || '-'}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <p className="text-xs text-[var(--color-text-muted)]">No line items recorded on this GRN.</p>
+              )}
+            </div>
           </div>
         </Modal>
       )}
 
       {/* Status Update Modal */}
       {updatingId && (
-        <Modal isOpen={!!updatingId}
-          onClose={() => setUpdatingId(null)}
-          title="Update GRN Status"
-        >
+        <Modal isOpen={!!updatingId} onClose={() => setUpdatingId(null)} title="Update GRN Status">
           <div className="space-y-4">
-            <p>Change GRN status to <strong>{newStatus}</strong>?</p>
+            <p>
+              Change GRN status to <strong>{newStatus}</strong>?
+            </p>
             <div className="flex justify-end gap-2">
               <Button variant="secondary" onClick={() => setUpdatingId(null)}>Cancel</Button>
-              <Button variant="primary" onClick={() => { handleUpdateStatus(updatingId!, newStatus); setUpdatingId(null); }}>
+              <Button
+                variant="primary"
+                onClick={() => {
+                  void handleUpdateStatus(updatingId, newStatus);
+                  setUpdatingId(null);
+                }}
+              >
                 Confirm
               </Button>
             </div>

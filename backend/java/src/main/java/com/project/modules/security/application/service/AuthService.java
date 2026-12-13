@@ -1,18 +1,15 @@
 package com.project.modules.security.application.service;
 
 import com.project.modules.auditmanagement.application.service.SecurityAuditService;
-import com.project.modules.tenancy.api.TenantContext;
-import com.project.modules.tenancy.domain.model.TenantEntity;
-import com.project.modules.tenancy.infrastructure.repository.TenantRepository;
-import jakarta.persistence.EntityManager;
-
+import com.project.modules.identity.domain.model.UserEntity;
+import com.project.modules.identity.infrastructure.repository.UserRepository;
 import com.project.modules.platformsettings.config.AppProperties;
 import com.project.modules.security.application.dto.AuthDtos.*;
 import com.project.modules.security.domain.model.RefreshTokenEntity;
-import com.project.modules.identity.domain.model.UserEntity;
 import com.project.modules.security.infrastructure.repository.RefreshTokenRepository;
-import com.project.modules.identity.infrastructure.repository.UserRepository;
+import com.project.modules.tenancy.infrastructure.repository.TenantRepository;
 import io.jsonwebtoken.Claims;
+import jakarta.persistence.EntityManager;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -32,15 +29,62 @@ public class AuthService {
 
     private final UserRepository userRepository;
     private final RefreshTokenRepository refreshTokenRepository;
-    private final SecurityAuditService securityAuditService;
+    private final AuthAuditPublisher authAuditPublisher;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final AppProperties properties;
-    private final TenantRepository tenantRepository;
+    private final AuthTenantResolver authTenantResolver;
     private final RefreshTokenReuseService refreshTokenReuseService;
-    private final EntityManager entityManager;
     private final TokenRevocationService tokenRevocationService;
 
+    @Autowired
+    public AuthService(
+            UserRepository userRepository,
+            RefreshTokenRepository refreshTokenRepository,
+            AuthAuditPublisher authAuditPublisher,
+            PasswordEncoder passwordEncoder,
+            JwtService jwtService,
+            AppProperties properties,
+            AuthTenantResolver authTenantResolver,
+            RefreshTokenReuseService refreshTokenReuseService,
+            ObjectProvider<TokenRevocationService> tokenRevocationServiceProvider
+    ) {
+        this(
+                userRepository,
+                refreshTokenRepository,
+                authAuditPublisher,
+                passwordEncoder,
+                jwtService,
+                properties,
+                authTenantResolver,
+                refreshTokenReuseService,
+                tokenRevocationServiceProvider != null ? tokenRevocationServiceProvider.getIfAvailable() : null
+        );
+    }
+
+    public AuthService(
+            UserRepository userRepository,
+            RefreshTokenRepository refreshTokenRepository,
+            AuthAuditPublisher authAuditPublisher,
+            PasswordEncoder passwordEncoder,
+            JwtService jwtService,
+            AppProperties properties,
+            AuthTenantResolver authTenantResolver,
+            RefreshTokenReuseService refreshTokenReuseService,
+            TokenRevocationService tokenRevocationService
+    ) {
+        this.userRepository = userRepository;
+        this.refreshTokenRepository = refreshTokenRepository;
+        this.authAuditPublisher = authAuditPublisher != null ? authAuditPublisher : new AuthAuditPublisher(null, null);
+        this.passwordEncoder = passwordEncoder;
+        this.jwtService = jwtService;
+        this.properties = properties;
+        this.authTenantResolver = authTenantResolver != null ? authTenantResolver : new AuthTenantResolver((TenantRepository) null, null);
+        this.refreshTokenReuseService = refreshTokenReuseService;
+        this.tokenRevocationService = tokenRevocationService;
+    }
+
+    /** Legacy constructor retained for backward compatibility with existing unit tests. */
     public AuthService(
             UserRepository userRepository,
             RefreshTokenRepository refreshTokenRepository,
@@ -52,28 +96,20 @@ public class AuthService {
             RefreshTokenReuseService refreshTokenReuseService,
             EntityManager entityManager
     ) {
-        this(userRepository, refreshTokenRepository, securityAuditService, passwordEncoder, jwtService,
-                properties, tenantRepository, refreshTokenReuseService, entityManager, (TokenRevocationService) null);
+        this(
+                userRepository,
+                refreshTokenRepository,
+                new AuthAuditPublisher(securityAuditService, null),
+                passwordEncoder,
+                jwtService,
+                properties,
+                new AuthTenantResolver(tenantRepository, entityManager),
+                refreshTokenReuseService,
+                (TokenRevocationService) null
+        );
     }
 
-    @Autowired
-    public AuthService(
-            UserRepository userRepository,
-            RefreshTokenRepository refreshTokenRepository,
-            SecurityAuditService securityAuditService,
-            PasswordEncoder passwordEncoder,
-            JwtService jwtService,
-            AppProperties properties,
-            TenantRepository tenantRepository,
-            RefreshTokenReuseService refreshTokenReuseService,
-            EntityManager entityManager,
-            ObjectProvider<TokenRevocationService> tokenRevocationServiceProvider
-    ) {
-        this(userRepository, refreshTokenRepository, securityAuditService, passwordEncoder, jwtService,
-                properties, tenantRepository, refreshTokenReuseService, entityManager,
-                tokenRevocationServiceProvider != null ? tokenRevocationServiceProvider.getIfAvailable() : null);
-    }
-
+    /** Legacy constructor retained for backward compatibility with existing unit tests. */
     public AuthService(
             UserRepository userRepository,
             RefreshTokenRepository refreshTokenRepository,
@@ -86,57 +122,44 @@ public class AuthService {
             EntityManager entityManager,
             TokenRevocationService tokenRevocationService
     ) {
-        this.userRepository = userRepository;
-        this.refreshTokenRepository = refreshTokenRepository;
-        this.securityAuditService = securityAuditService;
-        this.passwordEncoder = passwordEncoder;
-        this.jwtService = jwtService;
-        this.properties = properties;
-        this.tenantRepository = tenantRepository;
-        this.refreshTokenReuseService = refreshTokenReuseService;
-        this.entityManager = entityManager;
-        this.tokenRevocationService = tokenRevocationService;
+        this(
+                userRepository,
+                refreshTokenRepository,
+                new AuthAuditPublisher(securityAuditService, null),
+                passwordEncoder,
+                jwtService,
+                properties,
+                new AuthTenantResolver(tenantRepository, entityManager),
+                refreshTokenReuseService,
+                tokenRevocationService
+        );
     }
 
     @Transactional
     public TokenResponse login(LoginRequest request, String ipAddress) {
-        if (TenantContext.getTenantId() == null && request.username() != null) {
-            Object rawTid = entityManager
-                    .createNativeQuery("SELECT resolve_login_user_tenant_id(:uname)")
-                    .setParameter("uname", request.username())
-                    .getSingleResult();
-            if (rawTid != null) {
-                UUID resolvedTid = rawTid instanceof UUID u ? u : UUID.fromString(rawTid.toString());
-                TenantContext.setTenantId(resolvedTid);
-                entityManager.createNativeQuery("SELECT set_config('app.current_tenant_id', :tid, true)")
-                        .setParameter("tid", resolvedTid.toString())
-                        .getSingleResult();
-            }
-        }
+        authTenantResolver.resolveAndBindForUsername(request.username());
+
         UserEntity user = userRepository.findByUsername(request.username()).orElse(null);
         if (user == null || !passwordEncoder.matches(request.password(), user.getPasswordHash())) {
-            securityAuditService.recordEvent(user != null ? user.getId() : null, request.username(), "LOGIN_FAILED", ipAddress,
+            authAuditPublisher.publish(user != null ? user.getId() : null, request.username(), "LOGIN_FAILED", ipAddress,
                     Map.of("reason", "Invalid username or password"));
             throw new BadCredentialsException("Invalid username or password");
         }
         if (!user.isActive() || "SUSPENDED".equalsIgnoreCase(user.getAccountStatus())
                 || "LOCKED".equalsIgnoreCase(user.getAccountStatus())
                 || "DEACTIVATED".equalsIgnoreCase(user.getAccountStatus())) {
-            securityAuditService.recordEvent(user.getId(), user.getUsername(), "LOGIN_FAILED", ipAddress,
+            authAuditPublisher.publish(user.getId(), user.getUsername(), "LOGIN_FAILED", ipAddress,
                     Map.of("reason", "User account is inactive or " + user.getAccountStatus()));
             throw new BadCredentialsException("User account is inactive");
         }
 
-        // Check if user's tenant is suspended/deactivated
+        // Check if user's tenant is suspended/deactivated via isolated auth-facing boundary
         if (user.getTenantId() != null) {
-            TenantEntity tenant = tenantRepository.findById(user.getTenantId()).orElse(null);
-            if (tenant != null) {
-                String tenantStatus = tenant.getStatus();
-                if ("SUSPENDED".equalsIgnoreCase(tenantStatus) || "DEACTIVATED".equalsIgnoreCase(tenantStatus)) {
-                    securityAuditService.recordEvent(user.getId(), user.getUsername(), "LOGIN_FAILED", ipAddress,
-                            Map.of("reason", "Tenant is " + tenantStatus));
-                    throw new BadCredentialsException("Tenant account is " + tenantStatus.toLowerCase());
-                }
+            String tenantStatus = authTenantResolver.resolveTenantStatus(user.getTenantId());
+            if ("SUSPENDED".equalsIgnoreCase(tenantStatus) || "DEACTIVATED".equalsIgnoreCase(tenantStatus)) {
+                authAuditPublisher.publish(user.getId(), user.getUsername(), "LOGIN_FAILED", ipAddress,
+                        Map.of("reason", "Tenant is " + tenantStatus));
+                throw new BadCredentialsException("Tenant account is " + tenantStatus.toLowerCase());
             }
         }
 
@@ -144,7 +167,7 @@ public class AuthService {
         userRepository.save(user);
 
         TokenResponse tokens = issueTokenPair(user, request.deviceId());
-        securityAuditService.recordEvent(user.getId(), user.getUsername(), "LOGIN_SUCCESS", ipAddress,
+        authAuditPublisher.publish(user.getId(), user.getUsername(), "LOGIN_SUCCESS", ipAddress,
                 Map.of("device_id", request.deviceId() != null ? request.deviceId() : "web"));
         return tokens;
     }
@@ -156,37 +179,20 @@ public class AuthService {
             throw new BadCredentialsException("Invalid or expired refresh token");
         }
 
-        if (TenantContext.getTenantId() == null) {
-            UUID tokenUserId = null;
-            try {
-                tokenUserId = UUID.fromString(claims.getSubject());
-            } catch (IllegalArgumentException ignored) {
-            }
-            if (tokenUserId != null) {
-                Object rawTid = entityManager
-                        .createNativeQuery("SELECT resolve_user_tenant_id_by_id(:uid)")
-                        .setParameter("uid", tokenUserId)
-                        .getSingleResult();
-                if (rawTid != null) {
-                    UUID resolvedTid = rawTid instanceof UUID u ? u : UUID.fromString(rawTid.toString());
-                    TenantContext.setTenantId(resolvedTid);
-                    entityManager.createNativeQuery("SELECT set_config('app.current_tenant_id', :tid, true)")
-                            .setParameter("tid", resolvedTid.toString())
-                            .getSingleResult();
-                }
-            }
+        UUID tokenUserId = null;
+        try {
+            tokenUserId = UUID.fromString(claims.getSubject());
+        } catch (IllegalArgumentException ignored) {
+        }
+        if (tokenUserId != null) {
+            authTenantResolver.resolveAndBindForUserId(tokenUserId);
         }
 
         String tokenHash = JwtService.sha256Hex(request.refreshToken());
         RefreshTokenEntity stored = refreshTokenRepository.findByTokenHash(tokenHash).orElse(null);
 
         if (stored == null) {
-            UUID userId = null;
-            try {
-                userId = UUID.fromString(claims.getSubject());
-            } catch (IllegalArgumentException ignored) {
-            }
-            securityAuditService.recordEvent(userId, null, "REFRESH_TOKEN_UNRECOGNIZED", ipAddress,
+            authAuditPublisher.publish(tokenUserId, null, "REFRESH_TOKEN_UNRECOGNIZED", ipAddress,
                     Map.of("reason", "Refresh token not found in active store"));
             throw new BadCredentialsException("Invalid or unrecognized refresh token");
         }
@@ -205,6 +211,16 @@ public class AuthService {
         UserEntity user = userRepository.findById(stored.getUserId())
                 .filter(UserEntity::isActive)
                 .orElseThrow(() -> new BadCredentialsException("User not found or inactive"));
+
+        // Ensure tenant was not suspended after token issuance
+        if (user.getTenantId() != null) {
+            String tenantStatus = authTenantResolver.resolveTenantStatus(user.getTenantId());
+            if ("SUSPENDED".equalsIgnoreCase(tenantStatus) || "DEACTIVATED".equalsIgnoreCase(tenantStatus)) {
+                authAuditPublisher.publish(user.getId(), user.getUsername(), "REFRESH_FAILED", ipAddress,
+                        Map.of("reason", "Tenant is " + tenantStatus));
+                throw new BadCredentialsException("Tenant account is " + tenantStatus.toLowerCase());
+            }
+        }
 
         String newAccessToken = jwtService.createAccessToken(user.getId(), user.getRole().name(), user.getUsername());
         String newRefreshToken = jwtService.createRefreshToken(user.getId(), user.getRole().name());
@@ -237,18 +253,8 @@ public class AuthService {
 
     @Transactional
     public void logout(UUID userId, String refreshToken, String accessToken, String ipAddress) {
-        if (TenantContext.getTenantId() == null && userId != null) {
-            Object rawTid = entityManager
-                    .createNativeQuery("SELECT resolve_user_tenant_id_by_id(:uid)")
-                    .setParameter("uid", userId)
-                    .getSingleResult();
-            if (rawTid != null) {
-                UUID resolvedTid = rawTid instanceof UUID u ? u : UUID.fromString(rawTid.toString());
-                TenantContext.setTenantId(resolvedTid);
-                entityManager.createNativeQuery("SELECT set_config('app.current_tenant_id', :tid, true)")
-                        .setParameter("tid", resolvedTid.toString())
-                        .getSingleResult();
-            }
+        if (userId != null) {
+            authTenantResolver.resolveAndBindForUserId(userId);
         }
         Instant now = Instant.now();
         if (tokenRevocationService != null && accessToken != null && !accessToken.isBlank()) {
@@ -274,7 +280,7 @@ public class AuthService {
                 tokenRevocationService.revokeAllForUser(userId, Duration.ofMinutes(properties.getAccessTokenMinutes()));
             }
         }
-        securityAuditService.recordEvent(userId, null, "LOGOUT", ipAddress, Map.of());
+        authAuditPublisher.publish(userId, null, "LOGOUT", ipAddress, Map.of());
     }
 
     @Transactional
@@ -286,7 +292,7 @@ public class AuthService {
         if (tokenRevocationService != null) {
             tokenRevocationService.revokeAllForUser(targetUserId, Duration.ofMinutes(properties.getAccessTokenMinutes()));
         }
-        securityAuditService.recordEvent(targetUserId, actorUsername, "SESSIONS_REVOKED", null,
+        authAuditPublisher.publish(targetUserId, actorUsername, "SESSIONS_REVOKED", null,
                 Map.of("revoked_count", active.size(), "actor_id", actorId != null ? actorId.toString() : "system"));
         return active.size();
     }
@@ -322,5 +328,4 @@ public class AuthService {
                 toUserResponse(user)
         );
     }
-
 }

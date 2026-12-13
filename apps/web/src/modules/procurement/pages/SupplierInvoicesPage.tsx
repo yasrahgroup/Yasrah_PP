@@ -51,6 +51,11 @@ export function SupplierInvoicesPage() {
     return filtered;
   }, [invoicesQuery.data, searchTerm, statusFilter, matchFilter]);
 
+  const viewingInvoice = useMemo(
+    () => (invoicesQuery.data ?? []).find((inv) => inv.id === viewingId) ?? null,
+    [invoicesQuery.data, viewingId]
+  );
+
   if (!canView) {
     return (
       <div className="p-6">
@@ -216,6 +221,7 @@ export function SupplierInvoicesPage() {
                         <Button
                           variant="ghost"
                           size="sm"
+                          aria-label={`View invoice ${inv.invoice_number}`}
                           onClick={() => setViewingId(inv.id)}
                           disabled={!canView}
                         >
@@ -300,9 +306,71 @@ export function SupplierInvoicesPage() {
       {/* View Modal */}
       {viewingId && (
         <Modal isOpen={!!viewingId} onClose={() => setViewingId(null)} title="Invoice Details" size="lg">
-          <div className="space-y-4">
-            <p>Detail view for invoice {viewingId} - to be implemented</p>
-          </div>
+          {viewingInvoice ? (
+            <div className="space-y-4 text-sm">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="rounded-lg border border-[var(--color-border)] p-3">
+                  <div className="text-xs text-[var(--color-text-muted)]">Invoice Number</div>
+                  <div className="font-mono font-semibold text-[var(--color-text-primary)]">{viewingInvoice.invoice_number}</div>
+                </div>
+                <div className="rounded-lg border border-[var(--color-border)] p-3">
+                  <div className="text-xs text-[var(--color-text-muted)]">Supplier ID</div>
+                  <div className="font-mono text-xs text-[var(--color-text-primary)] break-all">{viewingInvoice.supplier_id}</div>
+                </div>
+                <div className="rounded-lg border border-[var(--color-border)] p-3">
+                  <div className="text-xs text-[var(--color-text-muted)]">Status</div>
+                  <div className="mt-1">
+                    <StatusBadge status={viewingInvoice.status?.toLowerCase().replace('_', '-') || 'pending'} />
+                  </div>
+                </div>
+                <div className="rounded-lg border border-[var(--color-border)] p-3">
+                  <div className="text-xs text-[var(--color-text-muted)]">3-Way Match Status</div>
+                  <div className="mt-1">
+                    <StatusBadge status={viewingInvoice.match_status || 'UNMATCHED'} />
+                  </div>
+                </div>
+                <div className="rounded-lg border border-[var(--color-border)] p-3">
+                  <div className="text-xs text-[var(--color-text-muted)]">Purchase Order</div>
+                  <div className="font-mono text-xs text-[var(--color-text-primary)] break-all">
+                    {viewingInvoice.purchase_order_id || 'Not linked'}
+                  </div>
+                </div>
+                <div className="rounded-lg border border-[var(--color-border)] p-3">
+                  <div className="text-xs text-[var(--color-text-muted)]">Goods Receipt (GRN)</div>
+                  <div className="font-mono text-xs text-[var(--color-text-primary)] break-all">
+                    {viewingInvoice.grn_id || 'Not linked'}
+                  </div>
+                </div>
+                <div className="rounded-lg border border-[var(--color-border)] p-3">
+                  <div className="text-xs text-[var(--color-text-muted)]">Invoice Date / Due Date</div>
+                  <div className="text-[var(--color-text-primary)]">
+                    {viewingInvoice.invoice_date ? formatDate(viewingInvoice.invoice_date) : '-'}
+                    {viewingInvoice.due_date ? ` -> ${formatDate(viewingInvoice.due_date)}` : ''}
+                  </div>
+                </div>
+                <div className="rounded-lg border border-[var(--color-border)] p-3">
+                  <div className="text-xs text-[var(--color-text-muted)]">Total Amount (Tax)</div>
+                  <div className="font-mono font-semibold text-[var(--color-text-primary)]">
+                    {viewingInvoice.currency_code} {viewingInvoice.total_amount?.toLocaleString() || '0'}
+                    {viewingInvoice.tax_amount ? ` (Tax: ${viewingInvoice.tax_amount.toLocaleString()})` : ''}
+                  </div>
+                </div>
+              </div>
+
+              {viewingInvoice.notes && (
+                <div className="rounded-lg border border-[var(--color-border)] p-3">
+                  <div className="text-xs text-[var(--color-text-muted)] mb-1">Notes</div>
+                  <div className="text-[var(--color-text-secondary)] whitespace-pre-wrap">{viewingInvoice.notes}</div>
+                </div>
+              )}
+
+              <div className="flex justify-end border-t border-[var(--color-border)] pt-3">
+                <Button variant="secondary" onClick={() => setViewingId(null)}>Close</Button>
+              </div>
+            </div>
+          ) : (
+            <p className="text-sm text-[var(--color-text-muted)]">Invoice record not found.</p>
+          )}
         </Modal>
       )}
 

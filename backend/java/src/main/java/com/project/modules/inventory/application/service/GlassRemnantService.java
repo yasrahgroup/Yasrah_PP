@@ -395,7 +395,9 @@ public class GlassRemnantService implements GlassRemnantPort {
                         tenantId, GlassRemnantStatus.REGISTERED, req.thicknessMm())
                 : remnantRepository.findByTenantIdAndStatusOrderByCreatedAtDesc(tenantId, GlassRemnantStatus.REGISTERED);
 
-        BigDecimal reqArea = req.requiredWidthMm().multiply(req.requiredHeightMm())
+        BigDecimal reqWidth = req.requiredWidthMm() != null ? req.requiredWidthMm() : BigDecimal.ZERO;
+        BigDecimal reqHeight = req.requiredHeightMm() != null ? req.requiredHeightMm() : BigDecimal.ZERO;
+        BigDecimal reqArea = reqWidth.multiply(reqHeight)
                 .divide(BigDecimal.valueOf(1_000_000L), 4, RoundingMode.HALF_UP);
 
         List<RemnantMatchResult> matches = new ArrayList<>();
@@ -404,11 +406,11 @@ public class GlassRemnantService implements GlassRemnantPort {
                     && !r.getGlassType().toLowerCase().contains(req.glassType().trim().toLowerCase())) {
                 continue;
             }
-            boolean fitsDirect = r.getWidthMm().compareTo(req.requiredWidthMm()) >= 0
-                    && r.getHeightMm().compareTo(req.requiredHeightMm()) >= 0;
+            boolean fitsDirect = r.getWidthMm().compareTo(reqWidth) >= 0
+                    && r.getHeightMm().compareTo(reqHeight) >= 0;
             boolean fitsRotated = req.allowRotation()
-                    && r.getWidthMm().compareTo(req.requiredHeightMm()) >= 0
-                    && r.getHeightMm().compareTo(req.requiredWidthMm()) >= 0;
+                    && r.getWidthMm().compareTo(reqHeight) >= 0
+                    && r.getHeightMm().compareTo(reqWidth) >= 0;
             if (!fitsDirect && !fitsRotated) continue;
 
             BigDecimal waste = r.getAreaM2().subtract(reqArea).max(BigDecimal.ZERO).setScale(4, RoundingMode.HALF_UP);

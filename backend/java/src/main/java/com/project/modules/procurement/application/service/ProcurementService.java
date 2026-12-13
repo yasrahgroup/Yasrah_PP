@@ -406,6 +406,68 @@ public class ProcurementService implements ProcurementFacade {
         return toSupplierQuotationResponse(saved);
     }
 
+    @Transactional(readOnly = true)
+    public Map<String, Object> compareQuotationsForRequisition(UUID requisitionId, UserPrincipal principal) {
+        ensureFeatureEnabled();
+        requirePermission(principal, Permission.PROCUREMENT_READ);
+        UUID tenantId = TenantContext.currentOrDefault();
+        PurchaseRequisitionEntity pr = requisitionRepository.findByIdAndTenantIdAndDeletedAtIsNull(requisitionId, tenantId)
+                .orElseThrow(() -> new ResourceNotFoundException("Requisition not found: " + requisitionId));
+        List<SupplierQuotationResponse> quotes = quotationRepository.findByRequisitionId(requisitionId).stream()
+                .filter(q -> tenantId.equals(q.getTenantId()) && q.getDeletedAt() == null)
+                .sorted(java.util.Comparator.comparing(
+                        q -> q.getTotalAmount() != null ? q.getTotalAmount() : BigDecimal.ZERO))
+                .map(this::toSupplierQuotationResponse)
+                .toList();
+        UUID lowestQuoteId = quotes.isEmpty() ? null : quotes.get(0).id();
+        Map<String, Object> result = new java.util.LinkedHashMap<>();
+        result.put("requisition_id", pr.getId());
+        result.put("pr_number", pr.getPrNumber());
+        result.put("quotation_count", quotes.size());
+        result.put("recommended_quotation_id", lowestQuoteId);
+        result.put("quotations", quotes);
+        return result;
+    }
+
+    @Transactional
+    public SupplierQuotationResponse awardSupplierQuotation(UUID id, UserPrincipal principal) {
+        ensureFeatureEnabled();
+        requirePermission(principal, Permission.PROCUREMENT_WRITE);
+        UUID tenantId = TenantContext.currentOrDefault();
+        SupplierQuotationEntity winner = quotationRepository.findByIdAndTenantIdAndDeletedAtIsNull(id, tenantId)
+                .orElseThrow(() -> new ResourceNotFoundException("Quotation not found: " + id));
+        if (winner.getStatus() == SupplierQuotationStatus.REJECTED || winner.getStatus() == SupplierQuotationStatus.EXPIRED) {
+            throw new BusinessRuleException("QUOTATION_NOT_AWARDABLE", "Cannot award a rejected or expired quotation");
+        }
+        Instant now = Instant.now();
+        winner.setStatus(SupplierQuotationStatus.ACCEPTED);
+        winner.setReviewedBy(principal.getId());
+        winner.setReviewedAt(now);
+        SupplierQuotationEntity saved = quotationRepository.save(winner);
+
+        if (winner.getRequisitionId() != null) {
+            for (SupplierQuotationEntity other : quotationRepository.findByRequisitionId(winner.getRequisitionId())) {
+                if (tenantId.equals(other.getTenantId())
+                        && other.getDeletedAt() == null
+                        && !other.getId().equals(winner.getId())
+                        && (other.getStatus() == SupplierQuotationStatus.RECEIVED || other.getStatus() == SupplierQuotationStatus.UNDER_REVIEW)) {
+                    other.setStatus(SupplierQuotationStatus.REJECTED);
+                    other.setReviewedBy(principal.getId());
+                    other.setReviewedAt(now);
+                    quotationRepository.save(other);
+                }
+            }
+        }
+        auditService.recordEvent(
+                principal.getId(),
+                principal.getUsername(),
+                "PROCUREMENT_QUOTATION_AWARDED",
+                null,
+                Map.of("quotation_id", saved.getId().toString(), "tenant_id", tenantId.toString())
+        );
+        return toSupplierQuotationResponse(saved);
+    }
+
     // ============ PURCHASE ORDER (existing) ============
 
     @Transactional(readOnly = true)

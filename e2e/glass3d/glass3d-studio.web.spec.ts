@@ -23,7 +23,7 @@ test.describe('Glass 3D Studio - End-to-End Browser Workflow (Web)', () => {
     const codeInput = page.locator('input[type="text"]').nth(1);
     await codeInput.fill(uniqueCode);
     await page.getByRole('button', { name: /Save Design/i }).click();
-    await expect(page.locator(`text=/Saved design.*${uniqueCode}/i`)).toBeVisible({
+    await expect(page.locator('span', { hasText: new RegExp(`Saved design.*${uniqueCode}`, 'i') })).toBeVisible({
       timeout: 10_000,
     });
 

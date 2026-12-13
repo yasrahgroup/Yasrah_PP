@@ -9,6 +9,8 @@ import {
   Cog,
   CreditCard,
   Database,
+  Download,
+  Globe,
   History,
   KeyRound,
   LayoutDashboard,
@@ -16,11 +18,13 @@ import {
   RefreshCw,
   Search,
   ShieldCheck,
+  Trash2,
   Users,
   X,
 } from 'lucide-react';
 import {
   platformApi,
+  subscriptionsApi,
   type CompanySummary,
   type EffectiveFeatureItem,
   type SaveRbacRolePayload,
@@ -32,6 +36,11 @@ import { useAppToast } from '../../../App';
 import { Button } from '../../../shared/components/ui/Button';
 import { StatusBadge } from '../../../shared/components/ui/StatusBadge';
 import { getApiErrorMessage } from '../../../shared/utilities/errors';
+import {
+  generateTemplatedDownload,
+  parseCsvToStructuredData,
+  TemplateUnavailableError,
+} from '../../../shared/templates';
 
 export type TabId =
   | 'overview'
@@ -44,24 +53,6 @@ export type TabId =
   | 'roles'
   | 'audit'
   | 'health';
-
-const FEATURE_REGISTRY_CATALOG = [
-  { key: 'PRODUCTION', name: 'Manufacturing Execution (MES)', tier: 'STARTER', deps: [], desc: 'Core glass production workflow, traveler routing, and job-card lifecycle' },
-  { key: 'PRODUCTION.QR_SCAN', name: 'Work Center QR Scanning', tier: 'STARTER', deps: ['PRODUCTION'], desc: 'High-speed station barcode and QR terminal logging' },
-  { key: 'PRODUCTION.BATCH_SCHEDULING', name: 'Batch & Furnace Scheduling', tier: 'PROFESSIONAL', deps: ['PRODUCTION'], desc: 'Furnace run optimization and recipe scheduling' },
-  { key: 'INVENTORY', name: 'Warehouse & Raw Materials', tier: 'STARTER', deps: [], desc: 'Glass sheets, interlayer EVA/PVB, spacer bar, and sealant inventory' },
-  { key: 'INVENTORY.BARCODE_TRACKING', name: 'Bin & Rack Barcode Tracking', tier: 'PROFESSIONAL', deps: ['INVENTORY'], desc: 'Real-time bin level tracking for raw stock' },
-  { key: 'QUALITY', name: 'Quality Assurance & Non-Conformance', tier: 'PROFESSIONAL', deps: ['PRODUCTION'], desc: 'Defect logging, rework, scrap analysis, and glass inspection checklist' },
-  { key: 'SALES', name: 'Sales & Customer Orders', tier: 'STARTER', deps: [], desc: 'Sales quotes, customer job intake, delivery timelines, and order statuses' },
-  { key: 'CRM', name: 'Client Relationship Management', tier: 'PROFESSIONAL', deps: ['SALES'], desc: 'Customer accounts, credit limits, interaction history, and lead tracking' },
-  { key: 'ESTIMATION', name: 'Glass Price & Cost Estimation', tier: 'PROFESSIONAL', deps: [], desc: 'Shape formulas, edgework, hole/cutout surcharges, and glass pricing engine' },
-  { key: 'FINANCE', name: 'Invoicing &  VAT Accounting', tier: 'PROFESSIONAL', deps: ['SALES'], desc: 'Tax invoices, credit notes, FTA compliant 5% VAT returns, and audit reporting' },
-  { key: 'PROCUREMENT', name: 'Purchasing & Supplier Management', tier: 'PROFESSIONAL', deps: ['INVENTORY'], desc: 'Purchase orders, supplier quotes, raw glass receipts, and 3-way matching' },
-  { key: 'PACKING', name: 'Packing & Dispatch Logistics', tier: 'PROFESSIONAL', deps: ['PRODUCTION'], desc: 'A-frame stillage loading, strapping verification, and delivery gate-pass' },
-  { key: 'GLASS_ENGINEERING', name: 'Cutting Optimization & Nesting', tier: 'ENTERPRISE', deps: ['PRODUCTION'], desc: '2D guillotine cutting optimizer, offcut minimization, and DXF nesting' },
-  { key: 'MAINTENANCE', name: 'Machine & Equipment Maintenance', tier: 'ENTERPRISE', deps: [], desc: 'Preventive schedules, breakdown logs, MTBF telemetry, and spare parts' },
-  { key: 'REPORTS', name: 'Advanced BI & Executive Analytics', tier: 'PROFESSIONAL', deps: [], desc: 'Yield trends, operator efficiency, cost-per-square-meter, and financial P&L' },
-];
 
 export function PlatformAdminPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -85,12 +76,31 @@ export function PlatformAdminPage() {
   const [companySearch, setCompanySearch] = useState('');
   const [companyStatusFilter, setCompanyStatusFilter] = useState('ALL');
   const [companyTierFilter, setCompanyTierFilter] = useState('ALL');
+  const [editingDomainCompany, setEditingDomainCompany] = useState<{
+    id: string;
+    name: string;
+    status: string;
+    custom_domain: string;
+    deployment_url: string;
+  } | null>(null);
+
+  // Registry search & filter
+  const [registrySearch, setRegistrySearch] = useState('');
+  const [registryStatusFilter, setRegistryStatusFilter] = useState<'ALL' | 'ENABLED' | 'DISABLED'>('ALL');
+
+  // Audit log filters
+  const [auditFilters, setAuditFilters] = useState({
+    companyId: '',
+    eventType: '',
+    outcome: '',
+  });
 
   // New Company Onboarding form state
   const [newCompany, setNewCompany] = useState({
     slug: '',
     name: '',
     subscription_tier: 'ENTERPRISE',
+    plan_code: '',
     is_demo: false,
     contact_email: '',
     custom_domain: '',
@@ -118,11 +128,35 @@ export function PlatformAdminPage() {
     queryFn: () => platformApi.listCompanies(),
   });
 
+  const { data: featureRegistry = [], isLoading: registryLoading } = useQuery({
+    queryKey: ['platform-feature-registry'],
+    queryFn: () => platformApi.listFeatureRegistry(),
+    enabled: activeTab === 'registry' || activeTab === 'overview',
+  });
+
+  const { data: subscriptionPlans = [] } = useQuery({
+    queryKey: ['platform-subscription-plans'],
+    queryFn: () => subscriptionsApi.listPlans(),
+    enabled: activeTab === 'onboarding',
+  });
+
+  const { data: systemHealth, isLoading: healthLoading, refetch: refetchHealth } = useQuery({
+    queryKey: ['platform-system-health'],
+    queryFn: () => platformApi.getSystemHealth(),
+    enabled: activeTab === 'health' || activeTab === 'overview',
+  });
+
   useEffect(() => {
     if (!selectedCompanyId && companies.length > 0) {
       setSelectedCompanyId(companies[0].id);
     }
   }, [companies, selectedCompanyId]);
+
+  const { data: companyHealth } = useQuery({
+    queryKey: ['platform-company-health', selectedCompanyId],
+    queryFn: () => platformApi.getCompanyHealth(selectedCompanyId),
+    enabled: Boolean(selectedCompanyId) && activeTab === 'health',
+  });
 
   const { data: companyFeatures, isLoading: featuresLoading } = useQuery({
     queryKey: ['platform-company-features', selectedCompanyId],
@@ -137,8 +171,14 @@ export function PlatformAdminPage() {
   });
 
   const { data: auditLogs = [], isLoading: auditLoading } = useQuery({
-    queryKey: ['platform-audit-logs'],
-    queryFn: () => platformApi.listAuditLogs(60),
+    queryKey: ['platform-audit-logs', auditFilters],
+    queryFn: () =>
+      platformApi.listAuditLogs({
+        companyId: auditFilters.companyId || undefined,
+        eventType: auditFilters.eventType || undefined,
+        outcome: auditFilters.outcome || undefined,
+        limit: 100,
+      }),
     enabled: activeTab === 'audit' || activeTab === 'overview',
   });
 
@@ -183,6 +223,7 @@ export function PlatformAdminPage() {
         slug: newCompany.slug,
         name: newCompany.name,
         subscription_tier: newCompany.subscription_tier,
+        plan_code: newCompany.plan_code || newCompany.subscription_tier,
         is_demo: newCompany.is_demo,
         contact_email: newCompany.contact_email,
         custom_domain: newCompany.custom_domain,
@@ -202,14 +243,98 @@ export function PlatformAdminPage() {
   });
 
   const statusMutation = useMutation({
-    mutationFn: ({ id, status }: { id: string; status: string }) =>
-      platformApi.updateCompanyStatus(id, status, `Platform Admin updated status to ${status}`),
+    mutationFn: ({
+      id,
+      status,
+      reason,
+      customDomain,
+      deploymentUrl,
+    }: {
+      id: string;
+      status: string;
+      reason?: string;
+      customDomain?: string;
+      deploymentUrl?: string;
+    }) =>
+      platformApi.updateCompanyStatus(
+        id,
+        status,
+        reason ?? `Platform Admin updated status to ${status}`,
+        customDomain,
+        deploymentUrl
+      ),
     onSuccess: (updated) => {
-      toast.success(`${updated.name} status updated to ${updated.status}`);
+      toast.success(`${updated.name} updated (${updated.status})`);
+      setEditingDomainCompany(null);
       void queryClient.invalidateQueries({ queryKey: ['platform-companies'] });
       void queryClient.invalidateQueries({ queryKey: ['platform-dashboard'] });
     },
     onError: (err) => toast.error(getApiErrorMessage(err)),
+  });
+
+  const toggleGlobalFeatureMutation = useMutation({
+    mutationFn: ({ featureKey, enabled }: { featureKey: string; enabled: boolean }) =>
+      platformApi.toggleGlobalFeature(
+        featureKey,
+        enabled,
+        enabled ? 'Enabled globally from Feature Registry' : 'Disabled globally from Feature Registry'
+      ),
+    onSuccess: (_, vars) => {
+      toast.success(`${vars.featureKey} ${vars.enabled ? 'enabled' : 'disabled'} globally`);
+      void queryClient.invalidateQueries({ queryKey: ['platform-feature-registry'] });
+      void queryClient.invalidateQueries({ queryKey: ['platform-company-features'] });
+    },
+    onError: (err) => toast.error('Global toggle failed', getApiErrorMessage(err)),
+  });
+
+  const revokeGrantMutation = useMutation({
+    mutationFn: (grantId: string) => platformApi.revokeCrossCompanyGrant(grantId),
+    onSuccess: () => {
+      toast.success('Cross-company access grant revoked');
+      void queryClient.invalidateQueries({ queryKey: ['platform-cross-grants'] });
+    },
+    onError: (err) => toast.error('Failed to revoke grant', getApiErrorMessage(err)),
+  });
+
+  const exportAuditCsvMutation = useMutation({
+    mutationFn: () =>
+      platformApi.exportAuditLogsCsv({
+        companyId: auditFilters.companyId || undefined,
+        eventType: auditFilters.eventType || undefined,
+        outcome: auditFilters.outcome || undefined,
+        limit: 500,
+      }),
+    onSuccess: (csvText) => {
+      try {
+        const raw = typeof csvText === 'string' ? csvText : String(csvText);
+        const { columns, rows } = parseCsvToStructuredData(raw);
+        const { template, filename } = generateTemplatedDownload({
+          category: 'AUDIT_LOG',
+          format: 'CSV',
+          payload: {
+            filenameBase: 'platform-audit-logs',
+            title: 'Platform Governance & Security Audit Log',
+            subtitle: 'Immutable Platform Super-Admin & Cross-Tenant Audit Register',
+            metadata: [
+              { label: 'Company Filter', value: auditFilters.companyId || 'All Companies' },
+              { label: 'Event Filter', value: auditFilters.eventType || 'All Events' },
+              { label: 'Outcome Filter', value: auditFilters.outcome || 'All Outcomes' },
+              { label: 'Rows', value: String(rows.length) },
+            ],
+            columns,
+            rows,
+          },
+        });
+        toast.success('Audit log CSV exported', `${filename} (${template.name})`);
+      } catch (err) {
+        if (err instanceof TemplateUnavailableError) {
+          toast.error('Template Unavailable', err.reason);
+        } else {
+          toast.error('CSV export failed', getApiErrorMessage(err));
+        }
+      }
+    },
+    onError: (err) => toast.error('CSV export failed', getApiErrorMessage(err)),
   });
 
   const saveFeaturesMutation = useMutation({
@@ -424,17 +549,22 @@ export function PlatformAdminPage() {
                 {dashboard?.total_companies ?? companies.length}
               </div>
               <p className="text-xs text-slate-500 mt-1">
-                {companies.filter((c) => c.status === 'ACTIVE').length} active tenants running production
+                {dashboard?.active_companies ?? companies.filter((c) => c.status === 'ACTIVE').length} active tenants
+                {dashboard?.suspended_companies ? ` · ${dashboard.suspended_companies} suspended` : ''}
               </p>
             </div>
 
             <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Active Modules</span>
+                <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Registered Features</span>
                 <Cog className="w-5 h-5 text-emerald-600" />
               </div>
-              <div className="text-3xl font-bold text-slate-900 mt-2">13 ERP Modules</div>
-              <p className="text-xs text-slate-500 mt-1">Granular feature flags & dependency engine</p>
+              <div className="text-3xl font-bold text-slate-900 mt-2">
+                {dashboard?.registered_features ?? featureRegistry.length}
+              </div>
+              <p className="text-xs text-slate-500 mt-1">
+                {dashboard?.total_users ?? 0} total platform & tenant users
+              </p>
             </div>
 
             <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
@@ -443,18 +573,28 @@ export function PlatformAdminPage() {
                 <ShieldCheck className="w-5 h-5 text-indigo-600" />
               </div>
               <div className="text-3xl font-bold text-slate-900 mt-2">
-                {auditLogs.length} Events
+                {dashboard?.recent_audit_count ?? auditLogs.length}
               </div>
-              <p className="text-xs text-slate-500 mt-1">Immutable security & change log stream</p>
+              <p className="text-xs text-slate-500 mt-1">Immutable security & configuration trail</p>
             </div>
 
             <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Cluster Status</span>
+                <span className="text-xs font-bold uppercase tracking-wider text-slate-500">System Health</span>
                 <Activity className="w-5 h-5 text-teal-600" />
               </div>
-              <div className="text-3xl font-bold text-emerald-600 mt-2">Operational</div>
-              <p className="text-xs text-slate-500 mt-1">100% services online, latency 14ms</p>
+              <div
+                className={`text-3xl font-bold mt-2 ${
+                  systemHealth?.status === 'DEGRADED' ? 'text-amber-600' : 'text-emerald-600'
+                }`}
+              >
+                {systemHealth?.status ?? 'Checking...'}
+              </div>
+              <p className="text-xs text-slate-500 mt-1">
+                {systemHealth?.database?.latency_ms != null
+                  ? `DB latency ${systemHealth.database.latency_ms}ms`
+                  : 'Live backend health probe'}
+              </p>
             </div>
           </div>
 
@@ -558,8 +698,9 @@ export function PlatformAdminPage() {
               >
                 <option value="ALL">All Statuses</option>
                 <option value="ACTIVE">Active</option>
+                <option value="TRIAL">Trial</option>
                 <option value="SUSPENDED">Suspended</option>
-                <option value="PROVISIONING">Provisioning</option>
+                <option value="DEACTIVATED">Deactivated</option>
               </select>
 
               <select
@@ -614,6 +755,22 @@ export function PlatformAdminPage() {
                         <Button
                           variant="ghost"
                           size="sm"
+                          onClick={() =>
+                            setEditingDomainCompany({
+                              id: c.id,
+                              name: c.name,
+                              status: c.status,
+                              custom_domain: c.custom_domain || '',
+                              deployment_url: c.deployment_url || '',
+                            })
+                          }
+                        >
+                          <Globe className="w-3.5 h-3.5 mr-1" />
+                          Domain
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
                           onClick={() => {
                             setSelectedCompanyId(c.id);
                             setTab('features');
@@ -639,6 +796,76 @@ export function PlatformAdminPage() {
               </table>
             )}
           </div>
+
+          {editingDomainCompany && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm">
+              <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+                <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                  <h3 className="font-bold text-slate-900 text-base">
+                    Domain & Routing — {editingDomainCompany.name}
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => setEditingDomainCompany(null)}
+                    className="text-slate-400 hover:text-slate-600"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+                <div className="space-y-3 text-xs">
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Custom Domain</label>
+                    <input
+                      type="text"
+                      placeholder="erp.company.ae"
+                      value={editingDomainCompany.custom_domain}
+                      onChange={(e) =>
+                        setEditingDomainCompany((prev) =>
+                          prev ? { ...prev, custom_domain: e.target.value } : null
+                        )
+                      }
+                      className="w-full border border-slate-300 rounded-xl px-3 py-2 font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Deployment URL</label>
+                    <input
+                      type="text"
+                      placeholder="https://erp.company.ae"
+                      value={editingDomainCompany.deployment_url}
+                      onChange={(e) =>
+                        setEditingDomainCompany((prev) =>
+                          prev ? { ...prev, deployment_url: e.target.value } : null
+                        )
+                      }
+                      className="w-full border border-slate-300 rounded-xl px-3 py-2"
+                    />
+                  </div>
+                </div>
+                <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">
+                  <Button variant="secondary" size="sm" onClick={() => setEditingDomainCompany(null)}>
+                    Cancel
+                  </Button>
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    disabled={statusMutation.isPending}
+                    onClick={() =>
+                      statusMutation.mutate({
+                        id: editingDomainCompany.id,
+                        status: editingDomainCompany.status,
+                        reason: 'Updated company domain routing',
+                        customDomain: editingDomainCompany.custom_domain,
+                        deploymentUrl: editingDomainCompany.deployment_url,
+                      })
+                    }
+                  >
+                    Save Domain
+                  </Button>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -685,15 +912,31 @@ export function PlatformAdminPage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Subscription Tier</label>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Subscription Plan</label>
                 <select
-                  value={newCompany.subscription_tier}
-                  onChange={(e) => setNewCompany((p) => ({ ...p, subscription_tier: e.target.value }))}
+                  value={newCompany.plan_code || newCompany.subscription_tier}
+                  onChange={(e) =>
+                    setNewCompany((p) => ({
+                      ...p,
+                      plan_code: e.target.value,
+                      subscription_tier: e.target.value,
+                    }))
+                  }
                   className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white"
                 >
-                  <option value="ENTERPRISE">Enterprise (Full ERP + Optimization + Finance)</option>
-                  <option value="PROFESSIONAL">Professional (Manufacturing + Inventory + Quality)</option>
-                  <option value="STARTER">Starter (Job Cards + Work Center Scanning)</option>
+                  {subscriptionPlans.length > 0 ? (
+                    subscriptionPlans.map((plan) => (
+                      <option key={plan.id} value={plan.plan_code}>
+                        {plan.name} ({plan.plan_code}) — {plan.currency} {plan.price}/{plan.billing_cycle}
+                      </option>
+                    ))
+                  ) : (
+                    <>
+                      <option value="ENTERPRISE">Enterprise (Full ERP + Optimization + Finance)</option>
+                      <option value="PROFESSIONAL">Professional (Manufacturing + Inventory + Quality)</option>
+                      <option value="STARTER">Starter (Job Cards + Work Center Scanning)</option>
+                    </>
+                  )}
                 </select>
               </div>
 
@@ -894,10 +1137,11 @@ export function PlatformAdminPage() {
                   className="text-xs border border-slate-200 rounded-xl px-2.5 py-1.5 bg-slate-50"
                 >
                   <option value="ALL">All Modules</option>
-                  <option value="PRODUCTION">Production</option>
-                  <option value="FINANCE">Finance</option>
-                  <option value="SALES">Sales</option>
-                  <option value="INVENTORY">Inventory</option>
+                  {groupedByModule.map(({ module }) => (
+                    <option key={module.feature_key} value={module.feature_key}>
+                      {module.name}
+                    </option>
+                  ))}
                 </select>
               </div>
             </div>
@@ -1141,47 +1385,101 @@ export function PlatformAdminPage() {
       )}
 
       {/* ======================================================== */}
-      {/* 5. FEATURE REGISTRY                                      */}
+      {/* 5. FEATURE REGISTRY (LIVE SERVER CATALOG)                */}
       {/* ======================================================== */}
       {activeTab === 'registry' && (
         <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-6 space-y-4">
-          <div className="border-b border-slate-100 pb-4">
-            <h3 className="font-bold text-slate-900 text-base">Global Enterprise Feature Registry</h3>
-            <p className="text-xs text-slate-500 mt-1">
-              Authoritative catalog of all functional ERP features, tier availability, and dependency relationships.
-            </p>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+            <div>
+              <h3 className="font-bold text-slate-900 text-base">Global Enterprise Feature Registry</h3>
+              <p className="text-xs text-slate-500 mt-1">
+                Live server-side catalog of ERP modules, sub-features, dependency rules, and global kill-switches.
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <input
+                type="text"
+                placeholder="Search feature key or name..."
+                value={registrySearch}
+                onChange={(e) => setRegistrySearch(e.target.value)}
+                className="text-xs border border-slate-200 rounded-xl px-3 py-1.5 bg-slate-50"
+              />
+              <select
+                value={registryStatusFilter}
+                onChange={(e) => setRegistryStatusFilter(e.target.value as 'ALL' | 'ENABLED' | 'DISABLED')}
+                className="text-xs border border-slate-200 rounded-xl px-2.5 py-1.5 bg-slate-50"
+              >
+                <option value="ALL">All States</option>
+                <option value="ENABLED">Globally Enabled</option>
+                <option value="DISABLED">Globally Disabled</option>
+              </select>
+            </div>
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 text-slate-600 font-semibold border-b border-slate-200">
-                <tr>
-                  <th className="p-3">Feature Key</th>
-                  <th className="p-3">Display Name</th>
-                  <th className="p-3">Minimum Tier</th>
-                  <th className="p-3">Dependencies</th>
-                  <th className="p-3">Description</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {FEATURE_REGISTRY_CATALOG.map((f) => (
-                  <tr key={f.key} className="hover:bg-slate-50/80">
-                    <td className="p-3 font-mono font-bold text-blue-600">{f.key}</td>
-                    <td className="p-3 font-semibold text-slate-900">{f.name}</td>
-                    <td className="p-3">
-                      <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-bold text-[10px]">
-                        {f.tier}
-                      </span>
-                    </td>
-                    <td className="p-3 font-mono text-[11px] text-slate-500">
-                      {f.deps.length > 0 ? f.deps.join(', ') : 'None'}
-                    </td>
-                    <td className="p-3 text-slate-600">{f.desc}</td>
+          {registryLoading ? (
+            <div className="p-8 text-center text-slate-400 text-xs">Loading live feature registry...</div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 text-slate-600 font-semibold border-b border-slate-200">
+                  <tr>
+                    <th className="p-3">Feature Key</th>
+                    <th className="p-3">Display Name</th>
+                    <th className="p-3">Scope / Parent</th>
+                    <th className="p-3">Dependencies</th>
+                    <th className="p-3">Description</th>
+                    <th className="p-3 text-right">Global Switch</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {featureRegistry
+                    .filter((f) => {
+                      if (registryStatusFilter === 'ENABLED' && !f.globally_enabled) return false;
+                      if (registryStatusFilter === 'DISABLED' && f.globally_enabled) return false;
+                      if (registrySearch) {
+                        const q = registrySearch.toLowerCase();
+                        return (
+                          f.feature_key.toLowerCase().includes(q) ||
+                          f.name.toLowerCase().includes(q) ||
+                          (f.description || '').toLowerCase().includes(q)
+                        );
+                      }
+                      return true;
+                    })
+                    .map((f) => (
+                      <tr key={f.feature_key} className="hover:bg-slate-50/80">
+                        <td className="p-3 font-mono font-bold text-blue-600">{f.feature_key}</td>
+                        <td className="p-3 font-semibold text-slate-900">{f.name}</td>
+                        <td className="p-3">
+                          <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-bold text-[10px]">
+                            {f.is_module ? 'MODULE' : f.parent_module || 'FEATURE'}
+                          </span>
+                        </td>
+                        <td className="p-3 font-mono text-[11px] text-slate-500">
+                          {f.dependencies && f.dependencies.length > 0 ? f.dependencies.join(', ') : 'None'}
+                        </td>
+                        <td className="p-3 text-slate-600">{f.description || '—'}</td>
+                        <td className="p-3 text-right">
+                          <Button
+                            size="sm"
+                            variant={f.globally_enabled ? 'secondary' : 'primary'}
+                            disabled={toggleGlobalFeatureMutation.isPending}
+                            onClick={() =>
+                              toggleGlobalFeatureMutation.mutate({
+                                featureKey: f.feature_key,
+                                enabled: !f.globally_enabled,
+                              })
+                            }
+                          >
+                            {f.globally_enabled ? 'Disable Globally' : 'Enable Globally'}
+                          </Button>
+                        </td>
+                      </tr>
+                    ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       )}
 
@@ -1269,13 +1567,26 @@ export function PlatformAdminPage() {
             {crossGrants.length > 0 && (
               <div className="mt-3 p-3 bg-amber-50 border border-amber-200 rounded-xl">
                 <span className="font-bold text-xs text-amber-900 block mb-1">Active Time-Limited Grants:</span>
-                <ul className="text-xs text-amber-800 space-y-1">
+                <ul className="text-xs text-amber-800 space-y-1.5">
                   {crossGrants.map((g) => (
-                    <li key={g.id} className="flex items-center justify-between">
+                    <li key={g.id} className="flex flex-wrap items-center justify-between gap-2">
                       <span>
-                        Target: <strong>{g.target_tenant_id}</strong> &mdash; Reason: {g.reason}
+                        Target: <strong>{companies.find((c) => c.id === g.target_tenant_id)?.name ?? g.target_tenant_id}</strong> &mdash; Reason: {g.reason}
                       </span>
-                      <span className="font-mono text-[10px]">Expires: {new Date(g.expires_at).toLocaleTimeString()}</span>
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono text-[10px]">
+                          Expires: {new Date(g.expires_at).toLocaleTimeString()}
+                        </span>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          disabled={revokeGrantMutation.isPending}
+                          onClick={() => revokeGrantMutation.mutate(g.id)}
+                        >
+                          <Trash2 className="w-3 h-3 mr-1" />
+                          Revoke
+                        </Button>
+                      </div>
                     </li>
                   ))}
                 </ul>
@@ -1285,15 +1596,61 @@ export function PlatformAdminPage() {
 
           {/* Audit Logs Table */}
           <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
-            <div className="p-4 border-b border-slate-100 flex items-center justify-between">
-              <h3 className="font-bold text-sm text-slate-900">Platform Security & Audit Log Stream</h3>
-              <span className="text-xs text-slate-500">Showing last 60 immutable security events</span>
+            <div className="p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="font-bold text-sm text-slate-900">Platform Security & Audit Log Stream</h3>
+                <span className="text-xs text-slate-500">
+                  Showing {auditLogs.length} immutable security events
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  value={auditFilters.companyId}
+                  onChange={(e) => setAuditFilters((p) => ({ ...p, companyId: e.target.value }))}
+                  aria-label="Filter audit logs by company"
+                  className="text-xs border border-slate-200 rounded-lg px-2.5 py-1.5 bg-slate-50"
+                >
+                  <option value="">All Companies</option>
+                  {companies.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  type="text"
+                  placeholder="Event type..."
+                  value={auditFilters.eventType}
+                  onChange={(e) => setAuditFilters((p) => ({ ...p, eventType: e.target.value }))}
+                  className="text-xs border border-slate-200 rounded-lg px-2.5 py-1.5 bg-slate-50 w-36"
+                />
+                <select
+                  value={auditFilters.outcome}
+                  onChange={(e) => setAuditFilters((p) => ({ ...p, outcome: e.target.value }))}
+                  aria-label="Filter audit logs by outcome"
+                  className="text-xs border border-slate-200 rounded-lg px-2.5 py-1.5 bg-slate-50"
+                >
+                  <option value="">All Outcomes</option>
+                  <option value="SUCCESS">Success</option>
+                  <option value="DENIED">Denied</option>
+                  <option value="FAILURE">Failure</option>
+                </select>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={exportAuditCsvMutation.isPending}
+                  onClick={() => exportAuditCsvMutation.mutate()}
+                >
+                  <Download className="w-3.5 h-3.5 mr-1" />
+                  Export CSV
+                </Button>
+              </div>
             </div>
 
             {auditLoading ? (
               <div className="p-8 text-center text-slate-400 text-xs">Loading audit events...</div>
             ) : auditLogs.length === 0 ? (
-              <div className="p-8 text-center text-slate-400 text-xs">No audit events logged.</div>
+              <div className="p-8 text-center text-slate-400 text-xs">No audit events match the active filters.</div>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
@@ -1333,59 +1690,131 @@ export function PlatformAdminPage() {
       )}
 
       {/* ======================================================== */}
-      {/* 9. SYSTEM HEALTH & TELEMETRY                             */}
+      {/* 9. LIVE SYSTEM HEALTH                                    */}
       {/* ======================================================== */}
       {activeTab === 'health' && (
         <div className="space-y-6">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="font-bold text-sm text-slate-800">PostgreSQL Primary</span>
-                <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
-              </div>
-              <div className="text-2xl font-bold text-emerald-600">Operational</div>
-              <p className="text-xs text-slate-500">Connection pool 14/100, latency 11ms</p>
-            </div>
-
-            <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="font-bold text-sm text-slate-800">Redis Cache & Queues</span>
-                <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
-              </div>
-              <div className="text-2xl font-bold text-emerald-600">Operational</div>
-              <p className="text-xs text-slate-500">Hit ratio 99.2%, 0 pending jobs</p>
-            </div>
-
-            <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="font-bold text-sm text-slate-800">Worker Node Fleet</span>
-                <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
-              </div>
-              <div className="text-2xl font-bold text-emerald-600">4 / 4 Online</div>
-              <p className="text-xs text-slate-500">Load average 0.32, CPU 12%</p>
-            </div>
+          <div className="flex items-center justify-between">
+            <p className="text-xs text-slate-500">
+              {systemHealth?.checked_at
+                ? `Last probe: ${new Date(systemHealth.checked_at).toLocaleString()}`
+                : 'Awaiting live probe response...'}
+            </p>
+            <Button size="sm" variant="secondary" onClick={() => void refetchHealth()}>
+              <RefreshCw className="w-3.5 h-3.5 mr-1.5" />
+              Run Health Probe
+            </Button>
           </div>
 
-          <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4">
-            <h4 className="font-bold text-slate-900 text-sm">Cluster Health & Version Manifest</h4>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-              <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 space-y-1">
-                <span className="text-slate-500">Application Core:</span>
-                <div className="font-mono font-bold text-slate-900">Yasrah ERP v2.0.0-enterprise</div>
+          {healthLoading ? (
+            <div className="p-8 text-center text-slate-400 text-xs bg-white border border-slate-200 rounded-2xl">
+              Probing backend database, cache, and runtime health...
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-sm text-slate-800">PostgreSQL Primary</span>
+                  <span
+                    className={`w-2.5 h-2.5 rounded-full ${
+                      systemHealth?.database?.status === 'UP' ? 'bg-emerald-500' : 'bg-rose-500'
+                    }`}
+                  />
+                </div>
+                <div className="text-2xl font-bold text-slate-900">
+                  {systemHealth?.database?.status ?? 'UNKNOWN'}
+                </div>
+                <p className="text-xs text-slate-500">
+                  {systemHealth?.database?.active_connections != null
+                    ? `Pool ${systemHealth.database.active_connections}/${systemHealth.database.max_connections ?? '?'} · Latency ${systemHealth.database.latency_ms ?? '-'}ms`
+                    : `Latency ${systemHealth?.database?.latency_ms ?? '-'}ms`}
+                </p>
               </div>
-              <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 space-y-1">
-                <span className="text-slate-500">Runtime Engine:</span>
-                <div className="font-mono font-bold text-slate-900">Node.js 20 LTS / Vite 5 / React 18</div>
+
+              <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-sm text-slate-800">Redis Cache</span>
+                  <span
+                    className={`w-2.5 h-2.5 rounded-full ${
+                      systemHealth?.redis?.status === 'UP'
+                        ? 'bg-emerald-500'
+                        : systemHealth?.redis?.status === 'NOT_CONFIGURED'
+                          ? 'bg-slate-400'
+                          : 'bg-amber-500'
+                    }`}
+                  />
+                </div>
+                <div className="text-2xl font-bold text-slate-900">
+                  {systemHealth?.redis?.status ?? 'UNKNOWN'}
+                </div>
+                <p className="text-xs text-slate-500">
+                  {systemHealth?.redis?.latency_ms != null
+                    ? `PING latency ${systemHealth.redis.latency_ms}ms`
+                    : systemHealth?.redis?.error || 'Optional distributed cache'}
+                </p>
               </div>
-              <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 space-y-1">
-                <span className="text-slate-500">Multi-Tenancy Security:</span>
-                <div className="font-mono font-bold text-emerald-700">Strict Tenant Partitioning (RLS Verified)</div>
-              </div>
-              <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 space-y-1">
-                <span className="text-slate-500">Shop-Floor Offline Sync:</span>
-                <div className="font-mono font-bold text-blue-700">IndexedDB Queue with Replay Verification</div>
+
+              <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-sm text-slate-800">JVM Runtime</span>
+                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
+                </div>
+                <div className="text-2xl font-bold text-slate-900">
+                  {systemHealth?.jvm?.heap_usage_pct != null
+                    ? `${systemHealth.jvm.heap_usage_pct}% Heap`
+                    : systemHealth?.status ?? 'UNKNOWN'}
+                </div>
+                <p className="text-xs text-slate-500">
+                  {systemHealth?.jvm
+                    ? `${systemHealth.jvm.heap_used_mb ?? 0}/${systemHealth.jvm.heap_max_mb ?? 0} MB · ${systemHealth.jvm.active_threads ?? 0} threads · ${systemHealth.jvm.available_processors ?? 0} vCPUs`
+                    : 'No runtime metrics returned'}
+                </p>
               </div>
             </div>
+          )}
+
+          {/* Per-Company Live Diagnostic Probe */}
+          <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h4 className="font-bold text-slate-900 text-sm">Tenant Health Diagnostic</h4>
+              <select
+                value={selectedCompanyId}
+                onChange={(e) => setSelectedCompanyId(e.target.value)}
+                aria-label="Select company for health check"
+                className="text-xs border border-slate-300 rounded-xl px-3 py-1.5 bg-white"
+              >
+                {companies.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name} ({c.slug})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {companyHealth ? (
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
+                <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 space-y-1">
+                  <span className="text-slate-500">Tenant Status:</span>
+                  <div className="font-bold text-slate-900">{companyHealth.status}</div>
+                </div>
+                <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 space-y-1">
+                  <span className="text-slate-500">Active Users:</span>
+                  <div className="font-mono font-bold text-slate-900">{companyHealth.active_users}</div>
+                </div>
+                <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 space-y-1">
+                  <span className="text-slate-500">Enabled Features:</span>
+                  <div className="font-mono font-bold text-slate-900">{companyHealth.enabled_feature_count}</div>
+                </div>
+                <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 space-y-1">
+                  <span className="text-slate-500">Config Version:</span>
+                  <div className="font-mono font-bold text-slate-900">
+                    v{companyHealth.config_version} ({companyHealth.healthy ? 'Healthy' : 'Attention'})
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <p className="text-xs text-slate-500">Select a company to inspect its live tenant status.</p>
+            )}
           </div>
         </div>
       )}

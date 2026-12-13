@@ -13,6 +13,9 @@ import {
 } from '../../../shared/api/endpoints';
 import { createMockApiHandler } from '../../../../vite.mock-api';
 
+vi.unmock('@tanstack/react-query');
+vi.unmock('react-router-dom');
+
 vi.mock('../../../App', () => ({
   useAppToast: () => ({
     success: vi.fn(),

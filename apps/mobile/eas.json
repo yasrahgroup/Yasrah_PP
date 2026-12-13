@@ -16,14 +16,23 @@
       "android": {
         "buildType": "apk"
       },
+      "ios": {
+        "simulator": false
+      },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://staging-api.yasrah-mes.example.com"
+        "EXPO_PUBLIC_API_URL": "https://staging-api.yasrah-glass.com"
       }
     },
     "production": {
       "autoIncrement": true,
+      "android": {
+        "buildType": "app-bundle"
+      },
+      "ios": {
+        "resourceClass": "m-medium"
+      },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://api.yasrah-mes.example.com"
+        "EXPO_PUBLIC_API_URL": "https://api.yasrah-glass.com"
       }
     }
   },

@@ -158,6 +158,9 @@ public class SubscriptionLifecycleService {
             sub.setTrialEnd(now.plus(plan.getTrialDays(), ChronoUnit.DAYS));
         }
         applyBillingPeriod(sub, plan, now);
+        if (trial && sub.getTrialEnd() != null) {
+            sub.setValidUntil(sub.getTrialEnd());
+        }
         sub.setAutoRenew(req.autoRenew() != null ? req.autoRenew() : false);
         sub.setCurrency(plan.getCurrency());
         sub.setMonthlyPrice(req.priceOverride() != null ? req.priceOverride() : plan.getPrice());
@@ -452,11 +455,17 @@ public class SubscriptionLifecycleService {
         sub.setStatus(target);
         switch (target) {
             case "ACTIVE" -> {
-                // Reactivation/renewal: start a fresh billing period.
+                // Reactivation/renewal: start a fresh billing period and restore plan features
+                // (critical when reactivating from CANCELLED where tenant features were disabled).
                 SubscriptionPlanEntity plan = sub.getPlanId() != null
                         ? planRepository.findById(sub.getPlanId()).orElse(null) : null;
-                if (plan != null) applyBillingPeriod(sub, plan, now);
+                if (plan != null) {
+                    applyBillingPeriod(sub, plan, now);
+                }
                 sub.setCancelledAt(null);
+                if ("CANCELLED".equals(prev) || "EXPIRED".equals(prev) || "SUSPENDED".equals(prev)) {
+                    initializeTenantFeatureOverrides(sub);
+                }
             }
             case "CANCELLED" -> {
                 sub.setCancelledAt(now);
@@ -503,10 +512,14 @@ public class SubscriptionLifecycleService {
         sub.setBillingPeriodStart(periodStart);
         sub.setBillingPeriodEnd(advanceByCycle(periodStart, plan.getBillingCycle()));
         sub.setRenewalDate(sub.getBillingPeriodEnd());
+        sub.setValidUntil(sub.getBillingPeriodEnd());
         sub.setStatus("ACTIVE");
         sub.setCancelledAt(null);
         sub.setChangedBy(actorId);
         sub.setChangeReason(reason != null ? reason : "Renewed");
+        if ("EXPIRED".equals(prev) || "PAST_DUE".equals(prev)) {
+            initializeTenantFeatureOverrides(sub);
+        }
         TenantSubscriptionEntity saved = subscriptionRepository.saveAndFlush(sub);
         recordHistory(saved, prev, null, actorId, actorUsername, sub.getChangeReason());
         featureAccessService.invalidateCache(tenantId);
@@ -516,6 +529,68 @@ public class SubscriptionLifecycleService {
     @Transactional(readOnly = true)
     public List<TenantSubscriptionHistoryEntity> getHistory(UUID tenantId) {
         return historyRepository.findByTenantIdOrderByCreatedAtDesc(tenantId);
+    }
+
+    @Transactional
+    public TenantSubscriptionEntity extendTrial(UUID tenantId, int extraDays, UUID actorId, String actorUsername, String reason) {
+        if (extraDays <= 0 || extraDays > 90) {
+            throw new BusinessRuleException(EntitlementPort.ERR_SUBSCRIPTION_PLAN_INVALID, "Trial extension must be between 1 and 90 days");
+        }
+        TenantSubscriptionEntity sub = subscriptionRepository.findByIdForUpdate(tenantId)
+                .orElseThrow(() -> new BusinessRuleException(EntitlementPort.ERR_SUBSCRIPTION_NOT_FOUND, "Subscription not found"));
+        if (!"TRIAL".equals(sub.getStatus())) {
+            throw new BusinessRuleException(EntitlementPort.ERR_SUBSCRIPTION_PLAN_INVALID, "Only TRIAL subscriptions can be extended");
+        }
+        Instant base = sub.getTrialEnd() != null && sub.getTrialEnd().isAfter(Instant.now()) ? sub.getTrialEnd() : Instant.now();
+        Instant nextEnd = base.plus(extraDays, ChronoUnit.DAYS);
+        sub.setTrialEnd(nextEnd);
+        sub.setValidUntil(nextEnd);
+        sub.setChangedBy(actorId);
+        sub.setChangeReason(reason != null ? reason : "Trial extended by " + extraDays + " days");
+        TenantSubscriptionEntity saved = subscriptionRepository.saveAndFlush(sub);
+        recordHistory(saved, "TRIAL", sub.getPlanCode(), actorId, actorUsername, sub.getChangeReason());
+        featureAccessService.invalidateCache(tenantId);
+        return saved;
+    }
+
+    @Transactional
+    public TenantSubscriptionEntity convertTrial(UUID tenantId, String targetPlanCode, UUID actorId, String actorUsername, String reason) {
+        TenantSubscriptionEntity sub = subscriptionRepository.findByIdForUpdate(tenantId)
+                .orElseThrow(() -> new BusinessRuleException(EntitlementPort.ERR_SUBSCRIPTION_NOT_FOUND, "Subscription not found"));
+        if (!"TRIAL".equals(sub.getStatus())) {
+            throw new BusinessRuleException(EntitlementPort.ERR_SUBSCRIPTION_PLAN_INVALID, "Subscription is not in TRIAL status");
+        }
+        if (targetPlanCode != null && !targetPlanCode.isBlank() && !targetPlanCode.equalsIgnoreCase(sub.getPlanCode())) {
+            changePlan(tenantId, targetPlanCode, actorId, actorUsername, "Plan selected during trial conversion");
+        }
+        return renew(tenantId, actorId, actorUsername, reason != null ? reason : "Converted trial to paid subscription");
+    }
+
+    @Transactional
+    public TenantSubscriptionEntity schedulePlanChange(UUID tenantId, String targetPlanCode, UUID actorId, String actorUsername, String reason) {
+        TenantSubscriptionEntity sub = subscriptionRepository.findByIdForUpdate(tenantId)
+                .orElseThrow(() -> new BusinessRuleException(EntitlementPort.ERR_SUBSCRIPTION_NOT_FOUND, "Subscription not found"));
+        SubscriptionPlanEntity target = resolveActivePlan(targetPlanCode);
+        sub.setScheduledPlanCode(target.getPlanCode());
+        sub.setScheduledChangeAt(sub.getBillingPeriodEnd() != null ? sub.getBillingPeriodEnd() : Instant.now().plus(30, ChronoUnit.DAYS));
+        sub.setChangedBy(actorId);
+        sub.setChangeReason(reason != null ? reason : "Scheduled plan change to " + target.getPlanCode() + " at period end");
+        TenantSubscriptionEntity saved = subscriptionRepository.saveAndFlush(sub);
+        recordHistory(saved, sub.getStatus(), sub.getPlanCode(), actorId, actorUsername, saved.getChangeReason());
+        return saved;
+    }
+
+    @Transactional
+    public TenantSubscriptionEntity scheduleCancelAtPeriodEnd(UUID tenantId, UUID actorId, String actorUsername, String reason) {
+        TenantSubscriptionEntity sub = subscriptionRepository.findByIdForUpdate(tenantId)
+                .orElseThrow(() -> new BusinessRuleException(EntitlementPort.ERR_SUBSCRIPTION_NOT_FOUND, "Subscription not found"));
+        sub.setCancelAtPeriodEnd(true);
+        sub.setAutoRenew(false);
+        sub.setChangedBy(actorId);
+        sub.setChangeReason(reason != null ? reason : "Scheduled cancellation at end of current billing period");
+        TenantSubscriptionEntity saved = subscriptionRepository.saveAndFlush(sub);
+        recordHistory(saved, sub.getStatus(), sub.getPlanCode(), actorId, actorUsername, saved.getChangeReason());
+        return saved;
     }
 
     // ------------------------------------------------------------------
@@ -545,6 +620,7 @@ public class SubscriptionLifecycleService {
         sub.setBillingPeriodStart(now);
         sub.setBillingPeriodEnd(advanceByCycle(now, plan.getBillingCycle()));
         sub.setRenewalDate(sub.getBillingPeriodEnd());
+        sub.setValidUntil(sub.getBillingPeriodEnd());
     }
 
     private Instant advanceByCycle(Instant from, String cycle) {

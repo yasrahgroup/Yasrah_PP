@@ -52,6 +52,10 @@ export interface ProcurementRecord {
   inspected_by?: string;
   inspected_at?: string;
   grn_id?: string;
+  grn_item_id?: string;
+  requires_rework?: boolean;
+  remarks?: string;
+  requisition_id?: string;
   invoice_date?: string;
   due_date?: string;
   supplier_invoice_number?: string;
@@ -82,7 +86,25 @@ export interface ProcurementRecord {
   capacity_sqm?: number;
   notes?: string;
   created_at?: string;
-  items?: Array<{ material_code?: string; description?: string; quantity?: number; unit_price?: number; [key: string]: unknown }>;
+  items?: Array<{
+    id?: string;
+    purchase_order_item_id?: string;
+    material_code?: string;
+    description?: string;
+    unit_of_measure?: string;
+    quantity?: number;
+    received_qty?: number;
+    accepted_qty?: number;
+    rejected_qty?: number;
+    requested_qty?: number;
+    quoted_qty?: number;
+    return_qty?: number;
+    unit_price?: number;
+    estimated_unit_price?: number;
+    lead_time_days?: number;
+    batch_no?: string;
+    [key: string]: unknown;
+  }>;
   [key: string]: unknown;
 }
 

@@ -1,16 +1,37 @@
+import { lazy, Suspense, type ReactNode } from 'react';
 import { Route } from 'react-router-dom';
-import { ProcurementPage } from '../pages/ProcurementPage';
-import { PurchaseRequisitionsPage } from '../pages/PurchaseRequisitionsPage';
-import { SupplierQuotationsPage } from '../pages/SupplierQuotationsPage';
-import { GoodsReceiptNotesPage } from '../pages/GoodsReceiptNotesPage';
-import { IncomingInspectionsPage } from '../pages/IncomingInspectionsPage';
-import { SupplierInvoicesPage } from '../pages/SupplierInvoicesPage';
-import { PurchaseReturnsPage } from '../pages/PurchaseReturnsPage';
-import { WarehousesPage } from '../pages/WarehousesPage';
 import { PermissionRouteGuard } from '../../../app/router/guards';
+import { Loading } from '../../../shared/components/Loading';
 
-const guarded = (path: string, element: React.ReactNode) => (
-  <PermissionRouteGuard path={path} featureKey="PROCUREMENT">{element}</PermissionRouteGuard>
+const ProcurementPage = lazy(() =>
+  import('../pages/ProcurementPage').then((m) => ({ default: m.ProcurementPage }))
+);
+const PurchaseRequisitionsPage = lazy(() =>
+  import('../pages/PurchaseRequisitionsPage').then((m) => ({ default: m.PurchaseRequisitionsPage }))
+);
+const SupplierQuotationsPage = lazy(() =>
+  import('../pages/SupplierQuotationsPage').then((m) => ({ default: m.SupplierQuotationsPage }))
+);
+const GoodsReceiptNotesPage = lazy(() =>
+  import('../pages/GoodsReceiptNotesPage').then((m) => ({ default: m.GoodsReceiptNotesPage }))
+);
+const IncomingInspectionsPage = lazy(() =>
+  import('../pages/IncomingInspectionsPage').then((m) => ({ default: m.IncomingInspectionsPage }))
+);
+const SupplierInvoicesPage = lazy(() =>
+  import('../pages/SupplierInvoicesPage').then((m) => ({ default: m.SupplierInvoicesPage }))
+);
+const PurchaseReturnsPage = lazy(() =>
+  import('../pages/PurchaseReturnsPage').then((m) => ({ default: m.PurchaseReturnsPage }))
+);
+const WarehousesPage = lazy(() =>
+  import('../pages/WarehousesPage').then((m) => ({ default: m.WarehousesPage }))
+);
+
+const guarded = (path: string, element: ReactNode) => (
+  <PermissionRouteGuard path={path} featureKey="PROCUREMENT">
+    <Suspense fallback={<Loading />}>{element}</Suspense>
+  </PermissionRouteGuard>
 );
 
 export const procurementRoutes = (

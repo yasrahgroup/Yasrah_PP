@@ -146,12 +146,12 @@ class CrmServiceTest {
         assertThat(qualified.status()).isEqualTo("QUALIFIED");
 
         assertThatThrownBy(() -> service.updateLeadStatus(leadId, "NEW"))
-                .isInstanceOf(BusinessRuleException.class)
+                .isInstanceOf(ConflictException.class)
                 .hasMessageContaining("Cannot transition lead from QUALIFIED to NEW");
 
         lead.setStatus("WON");
         assertThatThrownBy(() -> service.updateLeadStatus(leadId, "LOST"))
-                .isInstanceOf(BusinessRuleException.class)
+                .isInstanceOf(ConflictException.class)
                 .hasMessageContaining("Cannot transition lead from WON to LOST");
 
         assertThatThrownBy(() -> service.updateLeadStatus(leadId, "UNKNOWN_STAGE"))
@@ -169,7 +169,7 @@ class CrmServiceTest {
         when(leadRepo.findByIdAndTenantId(lostLeadId, tenantId)).thenReturn(Optional.of(lostLead));
 
         assertThatThrownBy(() -> service.convertLeadToCustomer(lostLeadId))
-                .isInstanceOf(BusinessRuleException.class)
+                .isInstanceOf(ConflictException.class)
                 .hasMessageContaining("Cannot convert a LOST lead");
 
         UUID qualifiedLeadId = UUID.randomUUID();

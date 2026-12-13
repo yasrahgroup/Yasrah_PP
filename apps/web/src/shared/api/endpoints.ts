@@ -1,4 +1,4 @@
-﻿import api from './client';
+import api from './client';
 import type {
   ApiPayload,
   ApInvoiceRecord,
@@ -930,6 +930,57 @@ export const crmApi = {
   completeFollowUp: (id: string, outcome?: string) => api.patch<CrmFollowUpRecord>(`/api/v1/crm/follow-ups/${id}/complete`, { outcome }),
   listCommunications: (customerId?: string) => api.get<CrmCommunicationRecord[]>('/api/v1/crm/communications', { params: { customerId } }),
   logCommunication: (data: ApiPayload) => api.post<CrmCommunicationRecord>('/api/v1/crm/communications', data),
+  scoreLead: (leadId: string) =>
+    api.get<{
+      leadId: string;
+      score: number;
+      grade: string;
+      winProbability: number;
+      signals: string[];
+      recommendedAction: string;
+    }>(`/api/v1/crm/leads/${leadId}/score`),
+  listTickets: (status?: string) =>
+    api.get<Array<{
+      id: string;
+      ticketNo: string;
+      customerId?: string;
+      customerName: string;
+      subject: string;
+      category: string;
+      priority: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
+      status: 'OPEN' | 'IN_PROGRESS' | 'RESOLVED';
+      slaHours: number;
+      assignedTo?: string;
+      resolutionNotes?: string;
+      createdAt: string;
+      resolvedAt?: string | null;
+    }>>('/api/v1/crm/tickets', status ? { params: { status } } : undefined),
+  createTicket: (data: ApiPayload) => api.post<Record<string, unknown>>('/api/v1/crm/tickets', data),
+  resolveTicket: (ticketId: string, resolutionNotes: string) =>
+    api.post<Record<string, unknown>>(`/api/v1/crm/tickets/${ticketId}/resolve`, { resolutionNotes }),
+  sendWhatsApp: (data: {
+    customerId?: string;
+    customerName?: string;
+    phone: string;
+    templateCode?: string;
+    message: string;
+  }) => api.post<Record<string, unknown>>('/api/v1/crm/communications/whatsapp', data),
+  listEmailAutomations: () =>
+    api.get<Array<{
+      id: string;
+      name: string;
+      triggerEvent: string;
+      templateSubject: string;
+      delayHours: number;
+      active: boolean;
+      sentCount: number;
+      openRatePct: number;
+      lastRunAt?: string | null;
+    }>>('/api/v1/crm/email-automations'),
+  toggleEmailAutomation: (id: string, active: boolean) =>
+    api.patch<Record<string, unknown>>(`/api/v1/crm/email-automations/${id}`, { active }),
+  triggerEmailAutomation: (id: string) =>
+    api.post<Record<string, unknown>>(`/api/v1/crm/email-automations/${id}/trigger`),
 };
 
 // 7.3 Sales Management
@@ -950,6 +1001,59 @@ export const salesApi = {
   getSalesOrder: (id: string) => api.get<SalesOrderRecord>(`/api/v1/sales/sales-orders/${id}`),
   amendSalesOrder: (id: string, data: ApiPayload) => api.post<SalesOrderRecord>(`/api/v1/sales/sales-orders/${id}/amend`, data),
   releaseToProduction: (id: string) => api.post<SalesOrderRecord>(`/api/v1/sales/sales-orders/${id}/release-to-production`),
+  createRecurringOrder: (id: string) => api.post<SalesOrderRecord>(`/api/v1/sales/sales-orders/${id}/recurring`),
+  getApprovalThresholds: () =>
+    api.get<Array<{
+      id: string;
+      roleName: string;
+      maxDiscountPct: number;
+      maxQuoteValue: number;
+      escalationTarget: string;
+      autoApproveEnabled: boolean;
+    }>>('/api/v1/sales/approval-thresholds'),
+  updateApprovalThresholds: (thresholds: Array<{
+    id: string;
+    roleName: string;
+    maxDiscountPct: number;
+    maxQuoteValue: number;
+    escalationTarget: string;
+    autoApproveEnabled: boolean;
+  }>) => api.put<Record<string, unknown>>('/api/v1/sales/approval-thresholds', { thresholds }),
+  getForecast: () =>
+    api.get<{
+      totalPipelineValue: number;
+      weightedPipelineValue: number;
+      expectedWinRatePct: number;
+      avgDealSize: number;
+      monthlyForecast: Array<{ month: string; committed: number; weighted: number; bestCase: number }>;
+      stageBreakdown: Array<{ stage: string; count: number; value: number; probabilityPct: number }>;
+    }>('/api/v1/sales/forecast'),
+  listContracts: () =>
+    api.get<Array<{
+      id: string;
+      contractNo: string;
+      title: string;
+      customerId?: string;
+      customerName: string;
+      salesOrderId?: string;
+      quotationId?: string;
+      valueAmount: number;
+      currency: string;
+      startDate: string;
+      endDate: string;
+      status: 'DRAFT' | 'SENT_FOR_SIGNATURE' | 'SIGNED' | 'EXPIRED';
+      signedBy?: string | null;
+      signerTitle?: string | null;
+      signedAt?: string | null;
+      signatureHash?: string | null;
+      signatureImage?: string | null;
+      termsSummary?: string;
+    }>>('/api/v1/sales/contracts'),
+  createContract: (data: ApiPayload) => api.post<Record<string, unknown>>('/api/v1/sales/contracts', data),
+  signContract: (
+    id: string,
+    data: { signedBy: string; signerTitle: string; signerEmail?: string; signatureImage?: string }
+  ) => api.post<Record<string, unknown>>(`/api/v1/sales/contracts/${id}/sign`, data),
 };
 
 // 7.4 Site Survey & Measurement
@@ -1003,6 +1107,54 @@ export const procurementExtApi = {
   listReturns: () => api.get<Record<string, unknown>[]>('/api/v1/procurement/returns'),
   listWarehouses: () => api.get<Record<string, unknown>[]>('/api/v1/procurement/warehouses'),
   createWarehouse: (data: Record<string, unknown>) => api.post<Record<string, unknown>>('/api/v1/procurement/warehouses', data),
+  getSupplierScorecards: () =>
+    api.get<Array<{
+      supplierId: string;
+      supplierName: string;
+      tier: 'PREFERRED' | 'APPROVED' | 'WATCHLIST';
+      onTimeDeliveryPct: number;
+      qualityPassPct: number;
+      avgLeadTimeDays: number;
+      priceCompetitivenessScore: number;
+      compositeScore: number;
+      totalOrders: number;
+      ytdSpend: number;
+      currency: string;
+    }>>('/api/v1/procurement/supplier-scorecards'),
+  getLowStockTriggers: () =>
+    api.get<Array<{
+      materialId: string;
+      materialCode: string;
+      materialName: string;
+      availableQty: number;
+      reorderLevel: number;
+      suggestedOrderQty: number;
+      unit: string;
+      preferredSupplierId: string;
+      preferredSupplierName: string;
+      estimatedCost: number;
+      urgency: 'CRITICAL' | 'HIGH' | 'MEDIUM';
+    }>>('/api/v1/procurement/auto-reorder-triggers'),
+  createDraftPoFromTrigger: (data: {
+    materialId: string;
+    materialName: string;
+    supplierId: string;
+    quantity: number;
+    estimatedCost: number;
+  }) => api.post<Record<string, unknown>>('/api/v1/procurement/auto-reorder-triggers/create-po', data),
+  getSupplierContracts: () =>
+    api.get<Array<{
+      id: string;
+      contractNo: string;
+      supplierName: string;
+      category: string;
+      annualCommitment: number;
+      utilizedSpend: number;
+      currency: string;
+      renewalDate: string;
+      status: 'ACTIVE' | 'RENEWAL_DUE' | 'EXPIRED';
+      rebateTierPct: number;
+    }>>('/api/v1/procurement/supplier-contracts'),
 };
 
 // 7.7 Inventory Extensions, Ledger Reconciliation & Glass Remnants
@@ -1161,6 +1313,19 @@ export interface BillingHistoryEntry {
   recorded_at: string;
 }
 
+export interface SubscriptionPaymentItem {
+  id: string;
+  tenant_id: string;
+  payment_ref: string;
+  amount: number;
+  refunded_amount: number;
+  currency: string;
+  gateway: string;
+  status: string;
+  failure_reason?: string | null;
+  created_at: string;
+}
+
 export const subscriptionsApi = {
   getCurrent: () => api.get<TenantSubscriptionStatus>('/api/v1/subscriptions/current'),
   getEntitlements: () => api.get<SubscriptionEntitlementSnapshot>('/api/v1/subscriptions/entitlements'),
@@ -1182,6 +1347,17 @@ export const subscriptionsApi = {
     api.get<BillingHistoryEntry[]>(`/api/v1/subscriptions/${tenantId}/billing-history`),
   previewProrationForTenant: (tenantId: string, planCode: string) =>
     api.get<ProrationPreview>(`/api/v1/subscriptions/${tenantId}/proration`, { params: { planCode } }),
+  listPaymentsForTenant: (tenantId: string) =>
+    api.get<SubscriptionPaymentItem[]>(`/api/v1/subscriptions/${tenantId}/payments`),
+  capturePaymentForTenant: (
+    tenantId: string,
+    data: { amount: number; currency?: string; gateway?: string }
+  ) => api.post<SubscriptionPaymentItem>(`/api/v1/subscriptions/${tenantId}/payments`, data),
+  refundPaymentForTenant: (
+    tenantId: string,
+    paymentId: string,
+    data?: { refund_amount?: number; reason?: string }
+  ) => api.post<SubscriptionPaymentItem>(`/api/v1/subscriptions/${tenantId}/payments/${paymentId}/refund`, data ?? {}),
   upsertForTenant: (
     tenantId: string,
     data: {
@@ -1285,9 +1461,589 @@ export const financeApi = {
     api.post<Record<string, unknown>>(`/api/v1/finance/bank-statements/${lineId}/reconcile`, journalLineId ? { journalLineId } : {}),
   listCreditDebitNotes: () => api.get<CreditDebitNoteRecord[]>('/api/v1/finance/credit-debit-notes'),
   createCreditDebitNote: (data: ApiPayload) => api.post<CreditDebitNoteRecord>('/api/v1/finance/credit-debit-notes', data),
+  getExchangeRates: () =>
+    api.get<Array<{
+      currency: string;
+      name: string;
+      rateToBase: number;
+      baseCurrency: string;
+      updatedAt: string;
+    }>>('/api/v1/finance/exchange-rates'),
+  updateExchangeRates: (rates: Array<{ currency: string; rateToBase: number }>) =>
+    api.put<Record<string, unknown>>('/api/v1/finance/exchange-rates', { rates }),
+  getBudgetVsActual: () =>
+    api.get<{
+      fiscalYear: string;
+      currency: string;
+      rows: Array<{
+        department: string;
+        category: string;
+        budgetAmount: number;
+        actualAmount: number;
+        varianceAmount: number;
+        utilizationPct: number;
+        status: 'ON_TRACK' | 'WARNING' | 'OVER_BUDGET';
+      }>;
+    }>('/api/v1/finance/budgets'),
+  sendPaymentReminder: (invoiceId: string) =>
+    api.post<{ sent: boolean; message: string; sentAt: string }>(`/api/v1/finance/invoices/${invoiceId}/remind`),
 };
 
 // 7.15 Executive Reporting & Analytics
 export const analyticsApi = {
   getExecutiveAnalytics: () => api.get<ExecutiveAnalyticsRecord>('/api/v1/reports/executive-analytics'),
 };
+
+// 7.16 Glass Engineering — Configurations & Cutting Optimizations
+export type GlassGlazingType = 'SINGLE' | 'DOUBLE' | 'TRIPLE' | 'LAMINATED' | 'CUSTOM';
+export type GlassLayerType =
+  | 'GLASS_PANE'
+  | 'SPACER_CAVITY'
+  | 'PVB_INTERLAYER'
+  | 'SGP_INTERLAYER'
+  | 'COATING';
+
+export interface GlassLayerPayload {
+  layer_sequence: number;
+  layer_type: GlassLayerType;
+  material_id?: string | null;
+  glass_type?: string | null;
+  thickness_mm: number;
+  tint?: string | null;
+  coating?: string | null;
+  spacer_material?: string | null;
+  gas_fill?: string | null;
+  interlayer_type?: string | null;
+  properties_json?: string | null;
+}
+
+export interface GlassLayerRecord extends GlassLayerPayload {
+  id: string;
+}
+
+export interface GlassValidationIssueRecord {
+  code: string;
+  severity: string;
+  field?: string | null;
+  message: string;
+}
+
+export interface GlassValidationResult {
+  valid: boolean;
+  validation_status: string;
+  total_thickness_mm: number;
+  estimated_u_value_wm2k: number;
+  estimated_acoustic_db: number;
+  light_transmission_pct: number;
+  shgc: number;
+  tempering_required: boolean;
+  heat_soak_required: boolean;
+  issues: GlassValidationIssueRecord[];
+}
+
+export interface GlassBomComponentRecord {
+  line_no: number;
+  component_type: string;
+  material_code: string;
+  description: string;
+  quantity: number;
+  unit: string;
+  notes?: string | null;
+}
+
+export interface GlassRoutingStepRecord {
+  sequence: number;
+  stage: string;
+  operation_code: string;
+  operation_name: string;
+  work_center_code?: string | null;
+  qty_type: string;
+  setup_minutes: number;
+  run_minutes_per_unit: number;
+  estimated_minutes: number;
+  rate_per_unit: number;
+}
+
+export interface GlassBomAndRoutingResult {
+  configuration_id: string;
+  glazing_type: GlassGlazingType | string;
+  bom: GlassBomComponentRecord[];
+  routing: GlassRoutingStepRecord[];
+}
+
+export interface GlassConfigurationCreatePayload {
+  code: string;
+  name: string;
+  description?: string;
+  glazing_type: GlassGlazingType;
+  shape?: string;
+  width_mm: number;
+  height_mm: number;
+  tempering_required?: boolean;
+  heat_soak_required?: boolean;
+  edge_process_type?: string;
+  drilling_count?: number;
+  cutout_count?: number;
+  custom_properties_json?: string;
+  layers: GlassLayerPayload[];
+}
+
+export interface GlassConfigurationUpdatePayload {
+  name?: string;
+  description?: string;
+  glazing_type?: GlassGlazingType;
+  shape?: string;
+  width_mm?: number;
+  height_mm?: number;
+  tempering_required?: boolean;
+  heat_soak_required?: boolean;
+  edge_process_type?: string;
+  drilling_count?: number;
+  cutout_count?: number;
+  custom_properties_json?: string;
+  layers?: GlassLayerPayload[];
+  expected_version?: number;
+}
+
+export interface GlassConfigurationRecord {
+  id: string;
+  tenant_id: string;
+  code: string;
+  name: string;
+  description?: string | null;
+  glazing_type: GlassGlazingType;
+  shape: string;
+  width_mm: number;
+  height_mm: number;
+  total_thickness_mm: number;
+  u_value_wm2k?: number | null;
+  acoustic_db?: number | null;
+  light_transmission_pct?: number | null;
+  shgc?: number | null;
+  tempering_required: boolean;
+  heat_soak_required: boolean;
+  edge_process_type?: string | null;
+  drilling_count: number;
+  cutout_count: number;
+  custom_properties_json?: string | null;
+  validation_status: string;
+  validation_issues: GlassValidationIssueRecord[];
+  bom: GlassBomComponentRecord[];
+  routing: GlassRoutingStepRecord[];
+  status: string;
+  approved_by?: string | null;
+  approved_at?: string | null;
+  version: number;
+  created_at: string;
+  updated_at: string;
+  layers: GlassLayerRecord[];
+}
+
+export const glassConfigurationApi = {
+  list: () => api.get<GlassConfigurationRecord[]>('/api/v1/glass-configurations'),
+  get: (id: string) => api.get<GlassConfigurationRecord>(`/api/v1/glass-configurations/${id}`),
+  create: (data: GlassConfigurationCreatePayload) =>
+    api.post<GlassConfigurationRecord>('/api/v1/glass-configurations', data),
+  update: (id: string, data: GlassConfigurationUpdatePayload) =>
+    api.put<GlassConfigurationRecord>(`/api/v1/glass-configurations/${id}`, data),
+  validate: (id: string) =>
+    api.post<GlassValidationResult>(`/api/v1/glass-configurations/${id}/validate`),
+  generateBomAndRouting: (id: string) =>
+    api.post<GlassBomAndRoutingResult>(`/api/v1/glass-configurations/${id}/generate-bom-routing`),
+  approve: (id: string, expectedVersion?: number) =>
+    api.post<GlassConfigurationRecord>(
+      `/api/v1/glass-configurations/${id}/approve`,
+      expectedVersion !== undefined ? { expected_version: expectedVersion } : {}
+    ),
+};
+
+export interface CuttingOrderPartDemandPayload {
+  order_ref?: string;
+  production_order_id?: string;
+  part_name: string;
+  width_mm: number;
+  height_mm: number;
+  quantity: number;
+  allow_rotation?: boolean;
+}
+
+export interface CuttingOptimizationRunCreatePayload {
+  name: string;
+  description?: string;
+  estimation_id?: string;
+  material_id?: string;
+  glass_type?: string;
+  glass_spec: string;
+  sheet_width_mm: number;
+  sheet_height_mm: number;
+  sheet_thickness_mm: number;
+  kerf_mm?: number;
+  trim_margin_mm?: number;
+  allow_rotation?: boolean;
+  engine_code?: string;
+  use_remnants?: boolean;
+  apply_remnants?: boolean;
+  create_offcut_remnants?: boolean;
+  min_remnant_width_mm?: number;
+  min_remnant_height_mm?: number;
+  parts: CuttingOrderPartDemandPayload[];
+}
+
+export interface CuttingOptimizationRunRecord {
+  id: string;
+  tenant_id: string;
+  estimation_id?: string | null;
+  name: string;
+  description?: string | null;
+  engine_code: string;
+  algorithm_version: string;
+  sheet_width_mm: number;
+  sheet_height_mm: number;
+  sheet_thickness_mm: number;
+  glass_spec: string;
+  pattern_count: number;
+  total_sheets_used: number;
+  total_waste_qty: number;
+  waste_percent: number;
+  optimization_score: number;
+  remnants_used_count: number;
+  remnants_created_count: number;
+  status: string;
+  generated_at: string;
+  completed_at?: string | null;
+  notes?: string | null;
+  sheets: Record<string, unknown>[];
+  unplaced_parts: CuttingOrderPartDemandPayload[];
+  created_remnant_ids: string[];
+  version: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CuttingRemnantMatchPayload {
+  apply?: boolean;
+  glass_type?: string;
+}
+
+export interface CuttingMatchedRemnantRecord {
+  remnant_id: string;
+  remnant_code: string;
+  width_mm: number;
+  height_mm: number;
+  area_sqm: number;
+  status: string;
+  version: number;
+}
+
+export interface CuttingRemnantMatchResponse {
+  run_id: string;
+  applied: boolean;
+  matched_remnants: CuttingMatchedRemnantRecord[];
+  total_matched_area_sqm: number;
+}
+
+export interface CuttingMachineExportResponse {
+  export_id: string;
+  run_id: string;
+  format: string;
+  file_name: string;
+  content_type: string;
+  checksum_sha256: string;
+  payload: string;
+  exported_at: string;
+}
+
+export const cuttingOptimizationApi = {
+  listRuns: () => api.get<CuttingOptimizationRunRecord[]>('/api/v1/cutting-optimizations/runs'),
+  getRun: (id: string) =>
+    api.get<CuttingOptimizationRunRecord>(`/api/v1/cutting-optimizations/runs/${id}`),
+  createRun: (data: CuttingOptimizationRunCreatePayload) =>
+    api.post<CuttingOptimizationRunRecord>('/api/v1/cutting-optimizations/runs', data),
+  matchRemnants: (id: string, data?: CuttingRemnantMatchPayload) =>
+    api.post<CuttingRemnantMatchResponse>(
+      `/api/v1/cutting-optimizations/runs/${id}/match-remnants`,
+      data ?? {}
+    ),
+  exportRun: (id: string, format: 'DXF' | 'CSV' | 'GCODE' = 'DXF') =>
+    api.get<CuttingMachineExportResponse>(`/api/v1/cutting-optimizations/runs/${id}/export`, {
+      params: { format },
+    }),
+};
+
+// 8. AI Intelligence Suite (AI-001 through AI-020)
+export interface AiAuditDecisionRecord {
+  id: string;
+  aiModule: string;
+  modelName: string;
+  entityType: string;
+  entityId?: string | null;
+  confidence: number;
+  summary: string;
+  recommendation: string;
+  humanOverridden: boolean;
+  overrideReason?: string | null;
+  overriddenBy?: string | null;
+  overriddenAt?: string | null;
+  createdAt: string;
+}
+
+export const aiApi = {
+  // AI-001 Quotation Assist
+  assistQuotation: (data: {
+    customerId?: string;
+    customerName?: string;
+    glassType: string;
+    totalAreaSqm: number;
+    thicknessMm?: number;
+    urgency?: string;
+  }) =>
+    api.post<{
+      recommendedUnitPriceSqm: number;
+      recommendedSubtotal: number;
+      suggestedMarginPct: number;
+      winProbabilityPct: number;
+      leadTimeDays: number;
+      confidence: number;
+      rationale: string[];
+      auditDecisionId: string;
+    }>('/api/v1/ai/quotation-assist', data),
+
+  // AI-002 Document Extraction
+  extractDocument: (data: { documentType: string; fileName: string; rawText: string }) =>
+    api.post<{
+      documentType: string;
+      extractedFields: Record<string, string | number>;
+      lineItems: Array<{ description: string; qty: number; unitPrice: number; total: number }>;
+      confidence: number;
+      warnings: string[];
+      auditDecisionId: string;
+    }>('/api/v1/ai/document-extract', data),
+
+  // AI-003 Demand Forecasting
+  forecastDemand: (horizonMonths = 6) =>
+    api.get<{
+      horizonMonths: number;
+      projectedAreaSqm: number;
+      projectedRevenue: number;
+      growthTrendPct: number;
+      confidence: number;
+      series: Array<{ month: string; historicalSqm: number; forecastSqm: number; lowerBound: number; upperBound: number }>;
+      drivers: string[];
+    }>('/api/v1/ai/demand-forecast', { params: { horizonMonths } }),
+
+  // AI-004 Production Scheduling Optimizer
+  optimizeProduction: (data?: { shiftHours?: number; priorityMode?: string }) =>
+    api.post<{
+      currentBottleneck: string;
+      throughputGainPct: number;
+      setupTimeSavedMins: number;
+      schedule: Array<{
+        sequence: number;
+        orderNo: string;
+        workCenter: string;
+        glassSpec: string;
+        estimatedHours: number;
+        priority: string;
+        reason: string;
+      }>;
+      confidence: number;
+      auditDecisionId: string;
+    }>('/api/v1/ai/production-optimize', data ?? {}),
+
+  // AI-005 Material & Remnant Optimization
+  optimizeMaterial: (data: { sheetWidthMm?: number; sheetHeightMm?: number; requiredPartsCount?: number; glassType?: string }) =>
+    api.post<{
+      estimatedYieldPct: number;
+      wasteReductionPct: number;
+      remnantsMatched: number;
+      estimatedSavingsAmount: number;
+      currency: string;
+      recommendations: string[];
+      confidence: number;
+      auditDecisionId: string;
+    }>('/api/v1/ai/material-optimize', data),
+
+  // AI-006 Anomaly Detection
+  detectAnomalies: () =>
+    api.get<{
+      scannedModules: number;
+      anomalies: Array<{
+        id: string;
+        module: string;
+        severity: 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW';
+        metric: string;
+        deviationPct: number;
+        description: string;
+        recommendedAction: string;
+        detectedAt: string;
+      }>;
+    }>('/api/v1/ai/anomalies'),
+
+  // AI-007 Executive Insights
+  getExecutiveInsights: () =>
+    api.get<{
+      healthScore: number;
+      headline: string;
+      kpis: Array<{ label: string; value: string; trend: string; sentiment: 'positive' | 'warning' | 'critical' }>;
+      insights: Array<{ category: string; title: string; impact: string; action: string; route: string }>;
+      generatedAt: string;
+    }>('/api/v1/ai/executive-insights'),
+
+  // AI-008 Module Recommendations
+  recommendForModule: (moduleKey: string) =>
+    api.get<{
+      moduleKey: string;
+      recommendations: Array<{ title: string; impact: string; priority: string; actionLabel: string; route: string }>;
+    }>('/api/v1/ai/recommendations', { params: { module: moduleKey } }),
+
+  // AI-009 Lead Scoring
+  scoreLead: (data: {
+    leadId?: string;
+    companyName?: string;
+    estimatedValue?: number;
+    source?: string;
+    engagementCount?: number;
+  }) =>
+    api.post<{
+      score: number;
+      grade: string;
+      winProbability: number;
+      signals: string[];
+      recommendedNextStep: string;
+      auditDecisionId: string;
+    }>('/api/v1/ai/lead-score', data),
+
+  // AI-010 & AI-011 Governance Audit & Human Override
+  listAuditDecisions: () => api.get<AiAuditDecisionRecord[]>('/api/v1/ai/audit-decisions'),
+  overrideDecision: (decisionId: string, data: { overrideReason: string; newAction?: string }) =>
+    api.post<AiAuditDecisionRecord>(`/api/v1/ai/audit-decisions/${decisionId}/override`, data),
+
+  // AI-012 Delivery Delay Forecast
+  forecastDelay: (data?: { orderId?: string }) =>
+    api.post<{
+      atRiskOrders: Array<{
+        orderId: string;
+        orderNo: string;
+        customerName: string;
+        delayProbabilityPct: number;
+        expectedSlipDays: number;
+        bottleneckStage: string;
+        mitigation: string;
+      }>;
+      overallOnTimeForecastPct: number;
+      confidence: number;
+    }>('/api/v1/ai/delay-forecast', data ?? {}),
+
+  // AI-013 Quality Defect Prediction
+  predictDefects: (data?: { glassType?: string; thicknessMm?: number; workCenterCode?: string }) =>
+    api.post<{
+      predictedDefectRatePct: number;
+      riskLevel: 'LOW' | 'MEDIUM' | 'HIGH';
+      topDefectModes: Array<{ defectType: string; probabilityPct: number; preventiveCheck: string }>;
+      confidence: number;
+    }>('/api/v1/ai/defect-predict', data ?? {}),
+
+  // AI-014 Customer Churn Risk
+  scoreChurn: () =>
+    api.post<{
+      portfolioRetentionPct: number;
+      accounts: Array<{
+        customerId: string;
+        customerName: string;
+        churnRiskScore: number;
+        riskTier: 'LOW' | 'MEDIUM' | 'HIGH';
+        daysSinceLastOrder: number;
+        openTickets: number;
+        retentionAction: string;
+      }>;
+    }>('/api/v1/ai/churn-risk', {}),
+
+  // AI-015 Optimal Pricing Engine
+  optimizePricing: (data: { baseCost: number; targetMarginPct?: number; customerTier?: string; orderVolumeSqm?: number }) =>
+    api.post<{
+      recommendedPrice: number;
+      floorPrice: number;
+      ceilingPrice: number;
+      projectedMarginPct: number;
+      elasticityNote: string;
+      confidence: number;
+    }>('/api/v1/ai/optimal-pricing', data),
+
+  // AI-016 AI Assistant / Operations Copilot
+  askAssistant: (data: { prompt: string; contextModule?: string }) =>
+    api.post<{
+      answer: string;
+      highlights: Array<{ label: string; value: string }>;
+      suggestedActions: Array<{ label: string; route: string }>;
+      confidence: number;
+      auditDecisionId: string;
+    }>('/api/v1/ai/assistant', data),
+
+  // AI-017 Cross-Sell & Up-Sell Recommendations
+  recommendCrossSell: (data?: { customerId?: string }) =>
+    api.post<{
+      opportunities: Array<{
+        customerName: string;
+        currentProduct: string;
+        recommendedUpsell: string;
+        estimatedIncrementalValue: number;
+        currency: string;
+        confidencePct: number;
+        pitch: string;
+      }>;
+    }>('/api/v1/ai/cross-sell', data ?? {}),
+
+  // AI-018 Natural Language ERP Query
+  runNaturalLanguageQuery: (data: { query: string }) =>
+    api.post<{
+      interpretedIntent: string;
+      sqlEquivalent: string;
+      summary: string;
+      columns: string[];
+      rows: Array<Record<string, string | number>>;
+      executionMs: number;
+    }>('/api/v1/ai/nl-query', data),
+
+  // AI-019 Resource & Crew Scheduling
+  optimizeResources: () =>
+    api.post<{
+      utilizationImprovementPct: number;
+      overtimeReductionHours: number;
+      assignments: Array<{
+        teamOrMachine: string;
+        shift: string;
+        assignedOrders: number;
+        utilizationPct: number;
+        recommendation: string;
+      }>;
+    }>('/api/v1/ai/resource-schedule', {}),
+
+  // AI-020 Supply Chain Risk Intelligence
+  predictSupplyChainRisk: () =>
+    api.post<{
+      overallRiskIndex: number;
+      riskLevel: 'LOW' | 'MODERATE' | 'ELEVATED';
+      suppliers: Array<{
+        supplierName: string;
+        materialCategory: string;
+        riskScore: number;
+        leadTimeVarianceDays: number;
+        riskDrivers: string[];
+        contingencyPlan: string;
+      }>;
+    }>('/api/v1/ai/supply-chain-risk', {}),
+};
+
+export const documentTemplatesApi = {
+  list: (params?: { category?: string; format?: string }) =>
+    api.get<import('../templates/types').DocumentTemplate[]>('/api/v1/document-templates', { params }),
+  create: (payload: import('../templates/types').DocumentTemplate) =>
+    api.post<import('../templates/types').DocumentTemplate>('/api/v1/document-templates', payload),
+  update: (id: string, payload: Partial<import('../templates/types').DocumentTemplate>) =>
+    api.put<import('../templates/types').DocumentTemplate>(`/api/v1/document-templates/${encodeURIComponent(id)}`, payload),
+  remove: (id: string) =>
+    api.delete<{ deleted: boolean; id: string }>(`/api/v1/document-templates/${encodeURIComponent(id)}`),
+};
+
+
+

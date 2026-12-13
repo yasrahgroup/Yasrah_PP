@@ -3,7 +3,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   CreditCard,
   History,
+  Receipt,
   RefreshCw,
+  RotateCcw,
   ShieldCheck,
   Sparkles,
 } from 'lucide-react';
@@ -16,19 +18,76 @@ import { useAppToast } from '../../../App';
 import { Button } from '../../../shared/components/ui/Button';
 import { StatusBadge } from '../../../shared/components/ui/StatusBadge';
 import { getApiErrorMessage } from '../../../shared/utilities/errors';
+import type { SubscriptionWorkspaceSection } from './subscriptions/types';
+import {
+  AnalyticsSection,
+  OverviewSection,
+  ReportsExportsSection,
+} from './subscriptions/OverviewAndAnalyticsSections';
+import { PlansPricingSection } from './subscriptions/PlansPricingSection';
+import {
+  InvoicesSection,
+  PaymentsSection,
+  TrialsSection,
+} from './subscriptions/TrialsInvoicesPaymentsSections';
+import {
+  DunningSection,
+  GatewaysSection,
+} from './subscriptions/GatewaysDunningSections';
+import {
+  CouponsSection,
+  EntitlementsSection,
+  UsageQuotasSection,
+} from './subscriptions/EntitlementsUsageCouponsSections';
+import {
+  AuditHistorySection,
+  BillingSettingsSection,
+  CustomersProfilesSection,
+  NotificationsSection,
+  TaxComplianceSection,
+} from './subscriptions/CustomersTaxNotificationsSettingsAuditSections';
+
+const WORKSPACE_SECTIONS: Array<{
+  id: SubscriptionWorkspaceSection;
+  label: string;
+  group: 'Operations' | 'Billing' | 'Growth & Enforcement' | 'Governance';
+}> = [
+  { id: 'overview', label: 'Overview', group: 'Operations' },
+  { id: 'plans', label: 'Plans & Pricing', group: 'Operations' },
+  { id: 'subscriptions', label: 'Subscriptions', group: 'Operations' },
+  { id: 'trials', label: 'Trials', group: 'Operations' },
+  { id: 'invoices', label: 'Invoices', group: 'Billing' },
+  { id: 'payments', label: 'Payments', group: 'Billing' },
+  { id: 'gateways', label: 'Payment Gateways', group: 'Billing' },
+  { id: 'dunning', label: 'Dunning & Recovery', group: 'Billing' },
+  { id: 'customers', label: 'Customers & Billing Profiles', group: 'Billing' },
+  { id: 'entitlements', label: 'Entitlements', group: 'Growth & Enforcement' },
+  { id: 'usage', label: 'Usage & Quotas', group: 'Growth & Enforcement' },
+  { id: 'coupons', label: 'Coupons & Discounts', group: 'Growth & Enforcement' },
+  { id: 'analytics', label: 'Subscription Analytics', group: 'Growth & Enforcement' },
+  { id: 'reports', label: 'Reports & Exports', group: 'Growth & Enforcement' },
+  { id: 'notifications', label: 'Notifications', group: 'Governance' },
+  { id: 'tax', label: 'Tax & Compliance', group: 'Governance' },
+  { id: 'settings', label: 'Billing Settings', group: 'Governance' },
+  { id: 'audit', label: 'Audit History', group: 'Governance' },
+];
 
 interface SubscriptionsPanelProps {
   companies: CompanySummary[];
+  initialSection?: SubscriptionWorkspaceSection;
 }
 
-export function SubscriptionsPanel({ companies }: SubscriptionsPanelProps) {
+export function SubscriptionsPanel({ companies, initialSection = 'subscriptions' }: SubscriptionsPanelProps) {
   const toast = useAppToast();
   const queryClient = useQueryClient();
+  const [activeSection, setActiveSection] = useState<SubscriptionWorkspaceSection>(initialSection);
 
   const [selectedTenantId, setSelectedTenantId] = useState<string>(companies[0]?.id ?? '');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [targetPlanCode, setTargetPlanCode] = useState<string>('');
   const [actionReason, setActionReason] = useState<string>('');
+  const [paymentAmount, setPaymentAmount] = useState<string>('');
+  const [paymentGateway, setPaymentGateway] = useState<string>('BANK_TRANSFER');
 
   const { data: allSubscriptions = [], isLoading: loadingAll } = useQuery({
     queryKey: ['platform', 'subscriptions', 'all'],
@@ -78,6 +137,12 @@ export function SubscriptionsPanel({ companies }: SubscriptionsPanelProps) {
     enabled: Boolean(activeTenantId && selectedSub),
   });
 
+  const { data: payments = [] } = useQuery({
+    queryKey: ['platform', 'subscriptions', activeTenantId, 'payments'],
+    queryFn: () => subscriptionsApi.listPaymentsForTenant(activeTenantId),
+    enabled: Boolean(activeTenantId && selectedSub),
+  });
+
   const { data: proration } = useQuery({
     queryKey: ['platform', 'subscriptions', activeTenantId, 'proration', targetPlanCode],
     queryFn: () =>
@@ -106,9 +171,45 @@ export function SubscriptionsPanel({ companies }: SubscriptionsPanelProps) {
       toast.success(`Subscription action ${vars.action} completed`);
       setActionReason('');
       void queryClient.invalidateQueries({ queryKey: ['platform', 'subscriptions'] });
+      void queryClient.invalidateQueries({ queryKey: ['platform-companies'] });
+      void queryClient.invalidateQueries({ queryKey: ['platform-company-features', vars.tenantId] });
     },
     onError: (err) => {
       toast.error(getApiErrorMessage(err, 'Failed to update subscription'));
+    },
+  });
+
+  const capturePaymentMutation = useMutation({
+    mutationFn: () => {
+      const amountNum = Number(paymentAmount);
+      return subscriptionsApi.capturePaymentForTenant(activeTenantId, {
+        amount: amountNum,
+        currency: selectedSub?.currency ?? 'AED',
+        gateway: paymentGateway,
+      });
+    },
+    onSuccess: (p) => {
+      toast.success(`Payment ${p.payment_ref} captured`);
+      setPaymentAmount('');
+      void queryClient.invalidateQueries({ queryKey: ['platform', 'subscriptions', activeTenantId, 'payments'] });
+    },
+    onError: (err) => {
+      toast.error(getApiErrorMessage(err, 'Failed to capture payment'));
+    },
+  });
+
+  const refundPaymentMutation = useMutation({
+    mutationFn: ({ paymentId, amount }: { paymentId: string; amount: number }) =>
+      subscriptionsApi.refundPaymentForTenant(activeTenantId, paymentId, {
+        refund_amount: amount,
+        reason: actionReason.trim() || 'Admin refund',
+      }),
+    onSuccess: (p) => {
+      toast.success(`Refund processed for ${p.payment_ref}`);
+      void queryClient.invalidateQueries({ queryKey: ['platform', 'subscriptions', activeTenantId, 'payments'] });
+    },
+    onError: (err) => {
+      toast.error(getApiErrorMessage(err, 'Failed to process refund'));
     },
   });
 
@@ -123,6 +224,49 @@ export function SubscriptionsPanel({ companies }: SubscriptionsPanelProps) {
   };
 
   return (
+    <div className="space-y-5">
+      {/* 18-Module Subscription Management V2 Workspace Navigation */}
+      <nav aria-label="Subscription Management Modules" className="rounded-xl border border-slate-200 bg-white p-3">
+        <div className="flex flex-wrap gap-1.5">
+          {WORKSPACE_SECTIONS.map((sec) => {
+            const active = activeSection === sec.id;
+            return (
+              <button
+                key={sec.id}
+                type="button"
+                onClick={() => setActiveSection(sec.id)}
+                className={`rounded-md px-2.5 py-1.5 text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
+                  active
+                    ? 'bg-slate-900 text-white'
+                    : 'bg-slate-50 text-slate-700 hover:bg-slate-100 border border-slate-200'
+                }`}
+              >
+                {sec.label}
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+
+      {activeSection === 'overview' && <OverviewSection onNavigate={setActiveSection} />}
+      {activeSection === 'plans' && <PlansPricingSection />}
+      {activeSection === 'trials' && <TrialsSection companies={companies} />}
+      {activeSection === 'invoices' && <InvoicesSection companies={companies} />}
+      {activeSection === 'payments' && <PaymentsSection companies={companies} />}
+      {activeSection === 'gateways' && <GatewaysSection />}
+      {activeSection === 'entitlements' && <EntitlementsSection companies={companies} />}
+      {activeSection === 'usage' && <UsageQuotasSection companies={companies} />}
+      {activeSection === 'coupons' && <CouponsSection />}
+      {activeSection === 'dunning' && <DunningSection />}
+      {activeSection === 'customers' && <CustomersProfilesSection companies={companies} />}
+      {activeSection === 'analytics' && <AnalyticsSection />}
+      {activeSection === 'reports' && <ReportsExportsSection />}
+      {activeSection === 'notifications' && <NotificationsSection />}
+      {activeSection === 'tax' && <TaxComplianceSection />}
+      {activeSection === 'settings' && <BillingSettingsSection />}
+      {activeSection === 'audit' && <AuditHistorySection />}
+
+      {activeSection === 'subscriptions' && (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
       {/* Left: Tenant Subscription Directory */}
       <div className="lg:col-span-4 bg-white border border-slate-200 rounded-xl p-4 space-y-4">
@@ -297,7 +441,8 @@ export function SubscriptionsPanel({ companies }: SubscriptionsPanelProps) {
                     )}
                     {selectedSub.status === 'SUSPENDED' ||
                     selectedSub.status === 'EXPIRED' ||
-                    selectedSub.status === 'CANCELLED' ? (
+                    selectedSub.status === 'CANCELLED' ||
+                    selectedSub.status === 'PAST_DUE' ? (
                       <Button
                         size="sm"
                         disabled={lifecycleMutation.isPending}
@@ -401,15 +546,26 @@ export function SubscriptionsPanel({ companies }: SubscriptionsPanelProps) {
             )}
 
             {/* Quota Usage & Entitled Features */}
-            {selectedSub && (usage || entitlements) && (
+            {selectedSub && (usage || entitlements) && (() => {
+              const usageQuotas = Array.isArray(usage?.quotas) ? usage.quotas : [];
+              const rawEntitlements = entitlements as
+                | { entitled_features?: string[]; features?: string[] }
+                | undefined;
+              const entitledFeatures = Array.isArray(rawEntitlements?.entitled_features)
+                ? rawEntitlements.entitled_features
+                : Array.isArray(rawEntitlements?.features)
+                  ? rawEntitlements.features
+                  : [];
+
+              return (
               <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
                 <h4 className="text-sm font-semibold text-slate-900 flex items-center gap-2">
                   <ShieldCheck className="w-4 h-4 text-emerald-600" />
                   Entitlements & Quota Metering
                 </h4>
-                {usage && usage.quotas.length > 0 && (
+                {usageQuotas.length > 0 && (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {usage.quotas.map((q) => {
+                    {usageQuotas.map((q) => {
                       const pct =
                         !q.unlimited && q.limit && q.limit > 0
                           ? Math.min(100, Math.round((q.used / q.limit) * 100))
@@ -443,10 +599,10 @@ export function SubscriptionsPanel({ companies }: SubscriptionsPanelProps) {
                 {entitlements && (
                   <div>
                     <span className="text-xs font-medium text-slate-600 block mb-2">
-                      Entitled Features ({entitlements.entitled_features.length})
+                      Entitled Features ({entitledFeatures.length})
                     </span>
                     <div className="flex flex-wrap gap-1.5">
-                      {entitlements.entitled_features.map((f) => (
+                      {entitledFeatures.map((f) => (
                         <span
                           key={f}
                           className="px-2 py-0.5 text-[11px] bg-slate-100 text-slate-700 rounded-md border border-slate-200"
@@ -455,6 +611,109 @@ export function SubscriptionsPanel({ companies }: SubscriptionsPanelProps) {
                         </span>
                       ))}
                     </div>
+                  </div>
+                )}
+              </div>
+              );
+            })()}
+
+            {/* Subscription Payments Capture & Refunds */}
+            {selectedSub && (
+              <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h4 className="text-sm font-semibold text-slate-900 flex items-center gap-2">
+                    <Receipt className="w-4 h-4 text-emerald-600" />
+                    Subscription Payments & Refunds
+                  </h4>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input
+                      type="number"
+                      min={0.01}
+                      step="0.01"
+                      placeholder={`Amount (${selectedSub.currency ?? 'AED'})`}
+                      value={paymentAmount}
+                      onChange={(e) => setPaymentAmount(e.target.value)}
+                      aria-label="Payment amount"
+                      className="w-36 text-xs border border-slate-300 rounded-lg px-2.5 py-1.5"
+                    />
+                    <select
+                      value={paymentGateway}
+                      onChange={(e) => setPaymentGateway(e.target.value)}
+                      aria-label="Payment method"
+                      className="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white"
+                    >
+                      <option value="BANK_TRANSFER">Bank Transfer</option>
+                      <option value="STRIPE">Stripe</option>
+                      <option value="CHEQUE">Cheque</option>
+                      <option value="MANUAL">Manual Invoice</option>
+                    </select>
+                    <Button
+                      size="sm"
+                      disabled={
+                        !paymentAmount ||
+                        Number(paymentAmount) <= 0 ||
+                        capturePaymentMutation.isPending
+                      }
+                      onClick={() => capturePaymentMutation.mutate()}
+                    >
+                      Record Payment
+                    </Button>
+                  </div>
+                </div>
+
+                {payments.length === 0 ? (
+                  <p className="text-xs text-slate-500">No subscription payments recorded yet.</p>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-xs text-left">
+                      <thead className="text-slate-500 border-b border-slate-200">
+                        <tr>
+                          <th className="py-2 pr-3">Reference</th>
+                          <th className="py-2 pr-3">Date</th>
+                          <th className="py-2 pr-3">Gateway</th>
+                          <th className="py-2 pr-3">Amount</th>
+                          <th className="py-2 pr-3">Refunded</th>
+                          <th className="py-2 pr-3">Status</th>
+                          <th className="py-2 text-right">Action</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {payments.map((p) => {
+                          const refundable = Math.max(0, Number(p.amount) - Number(p.refunded_amount ?? 0));
+                          return (
+                            <tr key={p.id}>
+                              <td className="py-2 pr-3 font-mono font-semibold text-slate-800">{p.payment_ref}</td>
+                              <td className="py-2 pr-3 text-slate-600">{new Date(p.created_at).toLocaleString()}</td>
+                              <td className="py-2 pr-3 text-slate-700">{p.gateway}</td>
+                              <td className="py-2 pr-3 font-medium text-slate-900">
+                                {p.currency} {Number(p.amount).toFixed(2)}
+                              </td>
+                              <td className="py-2 pr-3 text-slate-600">
+                                {p.currency} {Number(p.refunded_amount ?? 0).toFixed(2)}
+                              </td>
+                              <td className="py-2 pr-3">
+                                <StatusBadge status={p.status} />
+                              </td>
+                              <td className="py-2 text-right">
+                                {refundable > 0 && p.status !== 'REFUNDED' && (
+                                  <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    disabled={refundPaymentMutation.isPending}
+                                    onClick={() =>
+                                      refundPaymentMutation.mutate({ paymentId: p.id, amount: refundable })
+                                    }
+                                  >
+                                    <RotateCcw className="w-3 h-3 mr-1" />
+                                    Refund
+                                  </Button>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
                   </div>
                 )}
               </div>
@@ -510,6 +769,8 @@ export function SubscriptionsPanel({ companies }: SubscriptionsPanelProps) {
           </>
         )}
       </div>
+    </div>
+      )}
     </div>
   );
 }

@@ -41,6 +41,7 @@ public class FeatureAndBoundaryInterceptor implements HandlerInterceptor {
     static {
         // Order matters: more specific prefixes first
         ROUTE_FEATURE_MAP.put("/api/v1/glass-configurations", "GLASS_CONFIGURATOR");
+        ROUTE_FEATURE_MAP.put("/api/v1/engineering/design-revisions", "GLASS_CONFIGURATOR");
         ROUTE_FEATURE_MAP.put("/api/v1/cutting-optimizations", "CUTTING_OPTIMIZATION_AI");
         ROUTE_FEATURE_MAP.put("/api/v1/planning/finite-schedule", "ADVANCED_PLANNING");
         ROUTE_FEATURE_MAP.put("/api/v1/planning/bottlenecks", "ADVANCED_PLANNING");
@@ -56,8 +57,11 @@ public class FeatureAndBoundaryInterceptor implements HandlerInterceptor {
         ROUTE_FEATURE_MAP.put("/api/v1/quotations", "SALES");
         ROUTE_FEATURE_MAP.put("/api/v1/surveys", "SITE_SURVEY");
         ROUTE_FEATURE_MAP.put("/api/v1/estimations", "ESTIMATION");
+        ROUTE_FEATURE_MAP.put("/api/v1/boqs", "ESTIMATION");
+        ROUTE_FEATURE_MAP.put("/api/v1/products", "ESTIMATION.GLASS_AREA_CALCULATION");
         ROUTE_FEATURE_MAP.put("/api/v1/projects", "PROJECTS");
         ROUTE_FEATURE_MAP.put("/api/v1/planning", "PRODUCTION");
+        ROUTE_FEATURE_MAP.put("/api/v1/workflows", "PRODUCTION");
         ROUTE_FEATURE_MAP.put("/api/v1/job-cards", "PRODUCTION.JOB_CARD");
         ROUTE_FEATURE_MAP.put("/api/v1/scan", "PRODUCTION.QR_SCANNING");
         ROUTE_FEATURE_MAP.put("/api/v1/scans", "PRODUCTION.QR_SCANNING");
@@ -65,17 +69,25 @@ public class FeatureAndBoundaryInterceptor implements HandlerInterceptor {
         ROUTE_FEATURE_MAP.put("/api/v1/shift-handovers", "PRODUCTION.SHIFT_HANDOVER");
         ROUTE_FEATURE_MAP.put("/api/v1/work-centers/downtime", "PRODUCTION.WORK_CENTER_DOWNTIME");
         ROUTE_FEATURE_MAP.put("/api/v1/work-center-downtimes", "PRODUCTION.WORK_CENTER_DOWNTIME");
+        ROUTE_FEATURE_MAP.put("/api/v1/work-centers", "ORGANIZATION.MASTER_DATA");
         ROUTE_FEATURE_MAP.put("/api/v1/orders", "PRODUCTION.WORK_ORDER");
         ROUTE_FEATURE_MAP.put("/api/v1/records", "PRODUCTION.WORK_ORDER");
         ROUTE_FEATURE_MAP.put("/api/v1/packing", "PACKING.RACK_MANAGEMENT");
-        ROUTE_FEATURE_MAP.put("/api/v1/dispatch-notes", "INVENTORY.STOCK_MANAGEMENT");
-        ROUTE_FEATURE_MAP.put("/api/v1/dispatch", "INVENTORY.STOCK_MANAGEMENT");
+        ROUTE_FEATURE_MAP.put("/api/v1/dispatch-notes", "DISPATCH.DELIVERY");
+        ROUTE_FEATURE_MAP.put("/api/v1/dispatch", "DISPATCH.DELIVERY");
         ROUTE_FEATURE_MAP.put("/api/v1/procurement", "PROCUREMENT.PURCHASE_ORDER");
         ROUTE_FEATURE_MAP.put("/api/v1/raw-materials", "INVENTORY.STOCK_MANAGEMENT");
         ROUTE_FEATURE_MAP.put("/api/v1/inventory", "INVENTORY.STOCK_MANAGEMENT");
         ROUTE_FEATURE_MAP.put("/api/v1/reports", "REPORTS.PRODUCTION_DASHBOARD");
+        ROUTE_FEATURE_MAP.put("/api/v1/audit", "REPORTS.AUDIT_LOGS");
+        ROUTE_FEATURE_MAP.put("/api/v1/company/settings", "ORGANIZATION.SETTINGS");
+        ROUTE_FEATURE_MAP.put("/api/v1/company/users", "ORGANIZATION.USER_MANAGEMENT");
+        ROUTE_FEATURE_MAP.put("/api/v1/company/roles", "ORGANIZATION.USER_MANAGEMENT");
         ROUTE_FEATURE_MAP.put("/api/v1/finance/manufacturing-costs", "COST_INTELLIGENCE");
         ROUTE_FEATURE_MAP.put("/api/v1/finance", "FINANCE.CUSTOMER_INVOICE");
+        ROUTE_FEATURE_MAP.put("/api/glass3d/configurations", "GLASS_3D_STUDIO.CONFIGURATOR");
+        ROUTE_FEATURE_MAP.put("/api/glass3d/models", "GLASS_3D_STUDIO.MODEL_LIBRARY");
+        ROUTE_FEATURE_MAP.put("/api/glass3d/export", "GLASS_3D_STUDIO.EXPORT");
         ROUTE_FEATURE_MAP.put("/api/glass3d", "GLASS_3D_STUDIO");
     }
 
@@ -119,8 +131,14 @@ public class FeatureAndBoundaryInterceptor implements HandlerInterceptor {
         if (path == null || (!path.startsWith("/api/v1/") && !path.equals("/api/glass3d") && !path.startsWith("/api/glass3d/"))) {
             return true;
         }
-        if (path.startsWith("/api/v1/auth/") || path.startsWith("/api/v1/features/") || path.startsWith("/api/v1/subscriptions/")) {
-            attachConfigVersionHeader(response);
+        // Auth endpoints must never depend on feature-config or tenant-repository availability
+        if (path.equals("/api/v1/auth") || path.startsWith("/api/v1/auth/")) {
+            return true;
+        }
+        if (path.equals("/api/v1/features") || path.startsWith("/api/v1/features/")
+                || path.equals("/api/v1/subscriptions") || path.startsWith("/api/v1/subscriptions/")
+                || path.equals("/api/v1/authz") || path.startsWith("/api/v1/authz/")) {
+            attachConfigVersionHeaderSafely(response);
             return true;
         }
 
@@ -128,6 +146,11 @@ public class FeatureAndBoundaryInterceptor implements HandlerInterceptor {
         if (auth != null && auth.getPrincipal() instanceof UserPrincipal principal) {
             if (principal.isPlatformRole()) {
                 if (path.startsWith("/api/v1/platform/")) {
+                    if (principal.getRole() == UserRole.PLATFORM_AUDITOR && !"GET".equalsIgnoreCase(request.getMethod())) {
+                        writeForbidden(response, "FORBIDDEN", null,
+                                "Platform Auditor is restricted to read-only access.");
+                        return false;
+                    }
                     return true;
                 }
                 if (principal.getRole() == UserRole.PLATFORM_AUDITOR && !"GET".equalsIgnoreCase(request.getMethod())) {
@@ -154,35 +177,63 @@ public class FeatureAndBoundaryInterceptor implements HandlerInterceptor {
                     return false;
                 }
                 TenantContext.setTenantId(targetTenantId);
-                securityAuditService.recordEvent(principal.getId(), principal.getUsername(),
-                        "CROSS_COMPANY_DATA_ACCESS", request.getRemoteAddr(),
-                        Map.of("targetTenantId", targetTenantId.toString(), "method", request.getMethod(), "path", path));
-            } else if (subscriptionValidationService != null && !subscriptionValidationService.isActive()) {
-                writeForbidden(response, "SUBSCRIPTION_INACTIVE", null,
-                        "Company subscription is not active. Renew subscription to continue accessing ERP modules.");
-                return false;
+                try {
+                    securityAuditService.recordEvent(principal.getId(), principal.getUsername(),
+                            "CROSS_COMPANY_DATA_ACCESS", request.getRemoteAddr(),
+                            Map.of("targetTenantId", targetTenantId.toString(), "method", request.getMethod(), "path", path));
+                } catch (Exception ignored) {
+                    // Do not break authorized support access if audit logging is temporarily degraded
+                }
+            } else if (subscriptionValidationService != null) {
+                boolean active;
+                try {
+                    active = subscriptionValidationService.isActive();
+                } catch (Exception ex) {
+                    writeForbidden(response, "SUBSCRIPTION_CHECK_UNAVAILABLE", null,
+                            "Subscription verification is temporarily unavailable. Access denied fail-closed.");
+                    return false;
+                }
+                if (!active) {
+                    writeForbidden(response, "SUBSCRIPTION_INACTIVE", null,
+                            "Company subscription is not active. Renew subscription to continue accessing ERP modules.");
+                    return false;
+                }
             }
         }
 
-        attachConfigVersionHeader(response);
+        attachConfigVersionHeaderSafely(response);
 
         if (path.startsWith("/api/v1/platform/")) {
             return true;
         }
 
         String requiredFeature = resolveFeatureForPath(path);
-        if (requiredFeature != null && !featureAccessService.isEnabled(requiredFeature)) {
-            writeForbidden(response, "FEATURE_DISABLED", requiredFeature,
-                    "Feature '" + requiredFeature + "' is disabled for this company.");
-            return false;
+        if (requiredFeature != null) {
+            boolean enabled;
+            try {
+                enabled = featureAccessService.isEnabled(requiredFeature);
+            } catch (Exception ex) {
+                writeForbidden(response, "FEATURE_CHECK_UNAVAILABLE", requiredFeature,
+                        "Feature verification for '" + requiredFeature + "' is temporarily unavailable.");
+                return false;
+            }
+            if (!enabled) {
+                writeForbidden(response, "FEATURE_DISABLED", requiredFeature,
+                        "Feature '" + requiredFeature + "' is disabled for this company.");
+                return false;
+            }
         }
 
         return true;
     }
 
-    private void attachConfigVersionHeader(HttpServletResponse response) {
-        UUID tenantId = TenantContext.currentOrDefault();
-        response.setHeader("X-Feature-Config-Version", String.valueOf(featureAccessService.getConfigVersion(tenantId)));
+    private void attachConfigVersionHeaderSafely(HttpServletResponse response) {
+        try {
+            UUID tenantId = TenantContext.currentOrDefault();
+            response.setHeader("X-Feature-Config-Version", String.valueOf(featureAccessService.getConfigVersion(tenantId)));
+        } catch (Exception ignored) {
+            // Never fail a request solely due to optional cache-version header lookup
+        }
     }
 
     private String resolveFeatureForPath(String path) {

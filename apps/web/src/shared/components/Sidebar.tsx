@@ -640,15 +640,12 @@ export function Sidebar({
           </div>
         )}
 
-        {/* Server & Environment Indicator */}
+        {/* Workspace Edition Footer */}
         {!effectiveCollapsed ? (
           <div className="flex items-center justify-between px-2 pt-0.5 text-caption text-sidebar-text-muted">
-            <div className="flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-              <span>ERP Production Server</span>
-            </div>
-            <span className="text-overline bg-white/[0.08] px-1.5 py-0.5 rounded text-sidebar-accent-light">
-              (GST)
+            <span>Yasrah Glass ERP</span>
+            <span className="text-overline bg-white/[0.08] px-1.5 py-0.5 rounded text-sidebar-accent-light font-mono">
+              v2.5
             </span>
           </div>
         ) : (

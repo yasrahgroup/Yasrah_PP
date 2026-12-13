@@ -109,29 +109,43 @@ class CrmRlsEnforcementTest {
         UUID webhookA = UUID.randomUUID();
 
         try (Connection conn = rawDataSource.getConnection(); Statement stmt = conn.createStatement()) {
+            stmt.execute("DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'rls_test_user') THEN CREATE ROLE rls_test_user NOLOGIN NOINHERIT; END IF; END $$;");
+            stmt.execute("GRANT USAGE ON SCHEMA public TO rls_test_user");
+            stmt.execute("GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO rls_test_user");
+
             stmt.execute("INSERT INTO tenants (id, name, slug, status) VALUES ('" + tenantA + "', 'Tenant A', 'tenant-a-" + tenantA.toString().substring(0, 6) + "', 'ACTIVE')");
             stmt.execute("INSERT INTO tenants (id, name, slug, status) VALUES ('" + tenantB + "', 'Tenant B', 'tenant-b-" + tenantB.toString().substring(0, 6) + "', 'ACTIVE')");
 
-            stmt.execute("SET LOCAL ROLE rls_test_user");
-            stmt.execute("SELECT set_config('app.current_tenant_id', '" + tenantA + "', false)");
-            stmt.execute("INSERT INTO customers (id, tenant_id, name, code) VALUES ('" + customerA + "', '" + tenantA + "', 'Tenant A Glass', 'TA-01')");
-            stmt.execute("INSERT INTO integration_webhooks (id, tenant_id, target_url, event_types, encrypted_signing_secret) VALUES ('" + webhookA + "', '" + tenantA + "', 'https://hooks.tenant-a.example.com', '[\"*\"]', 'enc-secret')");
+            // SET LOCAL ROLE only takes effect inside an explicit transaction (autocommit = false).
+            conn.setAutoCommit(false);
+            try {
+                stmt.execute("SET LOCAL ROLE rls_test_user");
+                stmt.execute("SELECT set_config('app.current_tenant_id', '" + tenantA + "', true)");
+                stmt.execute("INSERT INTO customers (id, tenant_id, name, code) VALUES ('" + customerA + "', '" + tenantA + "', 'Tenant A Glass', 'TA-01')");
+                stmt.execute("INSERT INTO integration_webhooks (id, tenant_id, target_url, event_types, encrypted_signing_secret) VALUES ('" + webhookA + "', '" + tenantA + "', 'https://hooks.tenant-a.yasrah-glass.com', '[\"*\"]', 'enc-secret')");
 
-            // Switch to Tenant B: Tenant A customer and webhook must be invisible
-            stmt.execute("SELECT set_config('app.current_tenant_id', '" + tenantB + "', false)");
-            var rsCust = stmt.executeQuery("SELECT COUNT(*) FROM customers WHERE id = '" + customerA + "'");
-            rsCust.next();
-            assertThat(rsCust.getInt(1)).isZero();
+                // Switch to Tenant B: Tenant A customer and webhook must be invisible
+                stmt.execute("SELECT set_config('app.current_tenant_id', '" + tenantB + "', true)");
+                try (var rsCust = stmt.executeQuery("SELECT COUNT(*) FROM customers WHERE id = '" + customerA + "'")) {
+                    rsCust.next();
+                    assertThat(rsCust.getInt(1)).isZero();
+                }
 
-            var rsHook = stmt.executeQuery("SELECT COUNT(*) FROM integration_webhooks WHERE id = '" + webhookA + "'");
-            rsHook.next();
-            assertThat(rsHook.getInt(1)).isZero();
+                try (var rsHook = stmt.executeQuery("SELECT COUNT(*) FROM integration_webhooks WHERE id = '" + webhookA + "'")) {
+                    rsHook.next();
+                    assertThat(rsHook.getInt(1)).isZero();
+                }
 
-            // Fail-closed: clearing tenant context must return zero rows
-            stmt.execute("SELECT set_config('app.current_tenant_id', '', false)");
-            var rsClosed = stmt.executeQuery("SELECT COUNT(*) FROM customers WHERE id = '" + customerA + "'");
-            rsClosed.next();
-            assertThat(rsClosed.getInt(1)).isZero();
+                // Fail-closed: clearing tenant context must return zero rows
+                stmt.execute("SELECT set_config('app.current_tenant_id', '', true)");
+                try (var rsClosed = stmt.executeQuery("SELECT COUNT(*) FROM customers WHERE id = '" + customerA + "'")) {
+                    rsClosed.next();
+                    assertThat(rsClosed.getInt(1)).isZero();
+                }
+            } finally {
+                conn.rollback();
+                conn.setAutoCommit(true);
+            }
         }
     }
 }

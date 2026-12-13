@@ -38,6 +38,11 @@ export function WarehousesPage() {
     return filtered;
   }, [warehousesQuery.data, searchTerm]);
 
+  const viewingWarehouse = useMemo(
+    () => (warehousesQuery.data ?? []).find((w) => w.id === viewingId) ?? null,
+    [warehousesQuery.data, viewingId]
+  );
+
   if (!canView) {
     return (
       <div className="p-6">
@@ -157,6 +162,7 @@ export function WarehousesPage() {
                         <Button
                           variant="ghost"
                           size="sm"
+                          aria-label={`View warehouse ${w.code}`}
                           onClick={() => setViewingId(w.id)}
                           disabled={!canView}
                         >
@@ -214,9 +220,49 @@ export function WarehousesPage() {
       {/* View Modal */}
       {viewingId && (
         <Modal isOpen={!!viewingId} onClose={() => setViewingId(null)} title="Warehouse Details" size="lg">
-          <div className="space-y-4">
-            <p>Detail view for warehouse {viewingId} - to be implemented</p>
-          </div>
+          {viewingWarehouse ? (
+            <div className="space-y-4 text-sm">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="rounded-lg border border-[var(--color-border)] p-3">
+                  <div className="text-xs text-[var(--color-text-muted)]">Warehouse Code</div>
+                  <div className="font-mono font-semibold text-[var(--color-text-primary)]">{viewingWarehouse.code}</div>
+                </div>
+                <div className="rounded-lg border border-[var(--color-border)] p-3">
+                  <div className="text-xs text-[var(--color-text-muted)]">Name</div>
+                  <div className="font-semibold text-[var(--color-text-primary)]">{viewingWarehouse.name}</div>
+                </div>
+                <div className="rounded-lg border border-[var(--color-border)] p-3">
+                  <div className="text-xs text-[var(--color-text-muted)]">Status</div>
+                  <div className="mt-1 flex items-center gap-2">
+                    <StatusBadge status={viewingWarehouse.active !== false ? 'ACTIVE' : 'INACTIVE'} />
+                    {viewingWarehouse.is_default && (
+                      <span className="text-xs font-medium text-[var(--color-primary)]">Default Location</span>
+                    )}
+                  </div>
+                </div>
+                <div className="rounded-lg border border-[var(--color-border)] p-3">
+                  <div className="text-xs text-[var(--color-text-muted)]">Contact</div>
+                  <div className="text-[var(--color-text-primary)]">{viewingWarehouse.contact_person || '-'}</div>
+                  {viewingWarehouse.contact_phone && (
+                    <div className="text-xs text-[var(--color-text-muted)]">{viewingWarehouse.contact_phone}</div>
+                  )}
+                </div>
+              </div>
+
+              <div className="rounded-lg border border-[var(--color-border)] p-3">
+                <div className="text-xs text-[var(--color-text-muted)] mb-1">Address</div>
+                <div className="text-[var(--color-text-secondary)] whitespace-pre-wrap">
+                  {viewingWarehouse.address || 'No address recorded'}
+                </div>
+              </div>
+
+              <div className="flex justify-end border-t border-[var(--color-border)] pt-3">
+                <Button variant="secondary" onClick={() => setViewingId(null)}>Close</Button>
+              </div>
+            </div>
+          ) : (
+            <p className="text-sm text-[var(--color-text-muted)]">Warehouse record not found.</p>
+          )}
         </Modal>
       )}
     </div>

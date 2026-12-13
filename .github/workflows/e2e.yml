@@ -52,8 +52,13 @@ jobs:
           else
             pnpm install --no-frozen-lockfile
           fi
-      - name: Run Web Unit Tests
-        run: pnpm run test:web
+      - name: Build shared packages
+        run: pnpm run build:packages
+      - name: Typecheck, lint & run Web Unit Tests
+        run: |
+          pnpm run typecheck
+          pnpm run lint
+          pnpm run test:web
 
   # Mobile unit tests (prerequisite for E2E)
   mobile-tests:
@@ -74,10 +79,12 @@ jobs:
           else
             pnpm install --no-frozen-lockfile
           fi
+      - name: Build shared packages
+        run: pnpm run build:packages
       - name: Typecheck & Test Mobile App
         run: |
           pnpm --filter @yasrah/mobile typecheck
-          pnpm run test:mobile
+          pnpm --filter @yasrah/mobile test
 
   # E2E API Tests
   e2e-api:
@@ -117,10 +124,12 @@ jobs:
           for i in {1..30}; do
             if curl -sf http://127.0.0.1:8001/health; then
               echo "Backend is ready"
-              break
+              exit 0
             fi
             sleep 5
           done
+          echo "::error::Backend failed to become healthy on port 8001"
+          exit 1
       - name: Run E2E API Tests
         run: pnpm run test:e2e:api
       - name: Upload Playwright Report
@@ -166,8 +175,10 @@ jobs:
           fi
       - name: Install Playwright
         run: npx playwright install --with-deps chromium
-      - name: Build Web App
-        run: pnpm run build:web
+      - name: Build Shared Packages & Web App
+        run: |
+          pnpm run build:packages
+          pnpm run build:web
       - name: Start E2E Backend
         run: |
           cd backend/java
@@ -178,10 +189,12 @@ jobs:
           for i in {1..30}; do
             if curl -sf http://127.0.0.1:8001/health; then
               echo "Backend is ready"
-              break
+              exit 0
             fi
             sleep 5
           done
+          echo "::error::Backend failed to become healthy on port 8001"
+          exit 1
       - name: Start Web Server
         run: |
           cd apps/web
@@ -192,10 +205,12 @@ jobs:
           for i in {1..20}; do
             if curl -sf http://127.0.0.1:5173; then
               echo "Web UI is ready"
-              break
+              exit 0
             fi
             sleep 3
           done
+          echo "::error::Web UI failed to start on port 5173"
+          exit 1
       - name: Run E2E Web Tests
         run: pnpm run test:e2e:web
       - name: Upload Playwright Report
@@ -251,10 +266,12 @@ jobs:
           for i in {1..30}; do
             if curl -sf http://127.0.0.1:8001/health; then
               echo "Backend is ready"
-              break
+              exit 0
             fi
             sleep 5
           done
+          echo "::error::Backend failed to become healthy on port 8001"
+          exit 1
       - name: Run E2E Security Tests
         run: pnpm run test:e2e:security
       - name: Upload Playwright Report
@@ -293,20 +310,31 @@ jobs:
           else
             pnpm install --no-frozen-lockfile
           fi
+      - name: Build shared packages
+        run: pnpm run build:packages
+      - name: Validate Expo Mobile Configuration (Android & iOS)
+        run: |
+          cd apps/mobile
+          npx expo config --type public --json > /dev/null
+      - name: Build Mobile App (EAS Android & iOS Preview)
+        if: ${{ secrets.EXPO_TOKEN != '' }}
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          cd apps/mobile
+          npx eas-cli build --platform android --profile preview --non-interactive --no-wait
+          npx eas-cli build --platform ios --profile preview --non-interactive --no-wait
       - name: Install Maestro
+        if: ${{ vars.ENABLE_MOBILE_E2E == 'true' }}
         run: |
           curl -Ls "https://get.maestro.mobile.dev" | bash
           echo "$HOME/.maestro/bin" >> $GITHUB_PATH
-      - name: Build Mobile App (EAS)
-        run: |
-          cd apps/mobile
-          eas build --platform android --profile preview --non-interactive || true
-      - name: Run Maestro Tests
-        if: false  # Enable when physical device/emulator is available
+      - name: Run Maestro Mobile E2E Tests
+        if: ${{ vars.ENABLE_MOBILE_E2E == 'true' }}
         run: |
           maestro test e2e/mobile/
       - name: Upload Maestro Artifacts
-        if: always()
+        if: always() && vars.ENABLE_MOBILE_E2E == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: maestro-artifacts
@@ -358,10 +386,12 @@ jobs:
           for i in {1..30}; do
             if curl -sf http://127.0.0.1:8001/health; then
               echo "Backend is ready"
-              break
+              exit 0
             fi
             sleep 5
           done
+          echo "::error::Backend failed to become healthy on port 8001"
+          exit 1
       - name: Run k6 Load Test
         env:
           E2E_API_URL: http://127.0.0.1:8001
