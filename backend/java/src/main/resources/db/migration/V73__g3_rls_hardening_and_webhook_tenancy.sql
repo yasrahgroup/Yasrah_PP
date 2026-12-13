@@ -1,17 +1,18 @@
--- V59: G3.1 Complete Fail-Closed RLS Hardening & Webhook Tenant Isolation
+-- V73: G3.1 Complete Fail-Closed RLS Hardening & Webhook Tenant Isolation
 --
--- Remediates two P0/P1 multi-tenant security gaps discovered on main:
---   1. V58 (unified_lifecycle_missing_modules) ran after V55 and re-introduced:
---        * Default zero-UUID tenant_id values
---        * Fail-open RLS policies (NULLIF(current_setting(...), '') IS NULL OR ...)
---        * Missing FORCE ROW LEVEL SECURITY and missing trg_rls_audit triggers
---      on crm_opportunities, boq_records, boq_items, project_warranties,
---      after_sales_service_tickets, project_lifecycle_references, and
---      integration_outbox_events.
---   2. V5 (integrations_conformance) created global webhook tables without tenant_id:
+-- Re-sequenced from duplicate V59__g3_rls_hardening_and_webhook_tenancy.sql to V73 so
+-- V59__fix_platform_user_login_rls.sql remains the sole canonical V59 migration without
+-- breaking Flyway checksum history on existing databases.
+--
+-- Remediates multi-tenant security gaps across all migrations through V72:
+--   1. Adds tenant_id, NOT NULL, FK, tenant-scoped idempotency uniqueness, and indexes
+--      to V5 webhook integration tables:
 --        * integration_webhooks
 --        * integration_events
 --        * webhook_deliveries
+--   2. Re-applies fail-closed FORCE ROW LEVEL SECURITY, drops tenant_id DEFAULT values,
+--      re-creates tenant_isolation_policy (USING + WITH CHECK via rls_tenant_isolation_check),
+--      and attaches trg_rls_audit across ALL tenant-owned tables (including V58-V72 tables).
 --
 -- This migration is idempotent, forward-only, and ends with a failing DO $$
 -- verification block guaranteeing 100% fail-closed RLS coverage across public.
@@ -104,7 +105,7 @@ CREATE INDEX IF NOT EXISTS ix_webhook_deliveries_tenant_due
 
 -- ============================================================================
 -- Part 2: Apply fail-closed FORCE RLS, drop tenant_id defaults, and attach
---         trg_rls_audit across ALL tenant-owned tables (including V58 & V59)
+--         trg_rls_audit across ALL tenant-owned tables (including V58-V72)
 -- ============================================================================
 
 DO $$
@@ -134,7 +135,7 @@ BEGIN
     END LOOP;
 
     IF array_length(webhook_tables_missing_tenant, 1) > 0 THEN
-        RAISE EXCEPTION 'V59 FAILED: webhook tables missing tenant_id: %',
+        RAISE EXCEPTION 'V73 FAILED: webhook tables missing tenant_id: %',
             array_to_string(webhook_tables_missing_tenant, ', ');
     END IF;
 
@@ -247,21 +248,27 @@ BEGIN
     END LOOP;
 
     IF array_length(missing_rls, 1) > 0 THEN
-        RAISE EXCEPTION 'V59 FAILED: tables without ENABLE RLS: %', array_to_string(missing_rls, ', ');
+        RAISE EXCEPTION 'V73 FAILED: tables without ENABLE RLS: %', array_to_string(missing_rls, ', ');
     END IF;
     IF array_length(missing_force_rls, 1) > 0 THEN
-        RAISE EXCEPTION 'V59 FAILED: tables without FORCE RLS: %', array_to_string(missing_force_rls, ', ');
+        RAISE EXCEPTION 'V73 FAILED: tables without FORCE RLS: %', array_to_string(missing_force_rls, ', ');
     END IF;
     IF array_length(missing_policy, 1) > 0 THEN
-        RAISE EXCEPTION 'V59 FAILED: tables without fail-closed USING policy: %', array_to_string(missing_policy, ', ');
+        RAISE EXCEPTION 'V73 FAILED: tables without fail-closed USING policy: %', array_to_string(missing_policy, ', ');
     END IF;
     IF array_length(missing_with_check, 1) > 0 THEN
-        RAISE EXCEPTION 'V59 FAILED: tables without fail-closed WITH CHECK policy: %', array_to_string(missing_with_check, ', ');
+        RAISE EXCEPTION 'V73 FAILED: tables without fail-closed WITH CHECK policy: %', array_to_string(missing_with_check, ', ');
     END IF;
     IF array_length(remaining_default, 1) > 0 THEN
-        RAISE EXCEPTION 'V59 FAILED: tables still defining tenant_id DEFAULT: %', array_to_string(remaining_default, ', ');
+        RAISE EXCEPTION 'V73 FAILED: tables still defining tenant_id DEFAULT: %', array_to_string(remaining_default, ', ');
     END IF;
     IF array_length(missing_audit_trigger, 1) > 0 THEN
-        RAISE EXCEPTION 'V59 FAILED: tables missing trg_rls_audit trigger: %', array_to_string(missing_audit_trigger, ', ');
+        RAISE EXCEPTION 'V73 FAILED: tables missing trg_rls_audit trigger: %', array_to_string(missing_audit_trigger, ', ');
+    END IF;
+
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'rls_test_user') THEN
+        GRANT USAGE ON SCHEMA public TO rls_test_user;
+        GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO rls_test_user;
+        GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO rls_test_user;
     END IF;
 END $$;

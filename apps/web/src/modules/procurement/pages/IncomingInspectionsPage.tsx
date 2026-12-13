@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { FileText, Plus, RefreshCw, Search, Eye, CheckCircle, XCircle } from 'lucide-react';
 import { useAppToast } from '../../../App';
+import { useAuth } from '../../../platform/authentication/auth-context';
 import { Button } from '../../../shared/components/ui/Button';
 import { Input } from '../../../shared/components/ui/Input';
 import { Modal } from '../../../shared/components/ui/Modal';
@@ -18,6 +19,7 @@ import type { InspectionStatus } from '../types/procurement.types';
 
 export function IncomingInspectionsPage() {
   const toast = useAppToast();
+  const { user } = useAuth();
   const { canView, canManage } = useProcurementPermissions();
 
   const [searchTerm, setSearchTerm] = useState('');
@@ -46,6 +48,11 @@ export function IncomingInspectionsPage() {
     }
     return filtered;
   }, [inspectionsQuery.data, searchTerm, statusFilter]);
+
+  const viewingInspection = useMemo(
+    () => (inspectionsQuery.data ?? []).find((item) => item.id === viewingId) ?? null,
+    [inspectionsQuery.data, viewingId]
+  );
 
   if (!canView) {
     return (
@@ -81,7 +88,7 @@ export function IncomingInspectionsPage() {
       await createInspection.mutateAsync({
         grn_id: formData.get('grn_id') as string,
         grn_item_id: formData.get('grn_item_id') as string,
-        inspected_by: formData.get('inspected_by') as string,
+        inspected_by: (formData.get('inspected_by') as string) || user?.id || '',
         sampled_qty: parseFloat(formData.get('sampled_qty') as string),
         passed_qty: parseFloat(formData.get('passed_qty') as string) || 0,
         failed_qty: parseFloat(formData.get('failed_qty') as string) || 0,
@@ -189,6 +196,7 @@ export function IncomingInspectionsPage() {
                         <Button
                           variant="ghost"
                           size="sm"
+                          aria-label={`View inspection ${insp.inspection_number}`}
                           onClick={() => setViewingId(insp.id)}
                           disabled={!canView}
                         >
@@ -240,7 +248,7 @@ export function IncomingInspectionsPage() {
             </div>
             <div>
               <label className="block text-xs font-medium text-[var(--color-text-secondary)] mb-1">Inspected By *</label>
-              <Input name="inspected_by" required placeholder="User UUID" />
+              <Input name="inspected_by" required defaultValue={user?.id ?? ''} placeholder="User UUID" />
             </div>
             <div>
               <label className="block text-xs font-medium text-[var(--color-text-secondary)] mb-1">Sampled Qty *</label>
@@ -281,9 +289,79 @@ export function IncomingInspectionsPage() {
       {/* View Modal */}
       {viewingId && (
         <Modal isOpen={!!viewingId} onClose={() => setViewingId(null)} title="Inspection Details" size="lg">
-          <div className="space-y-4">
-            <p>Detail view for inspection {viewingId} - to be implemented</p>
-          </div>
+          {viewingInspection ? (
+            <div className="space-y-4 text-sm">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="rounded-lg border border-[var(--color-border)] p-3">
+                  <div className="text-xs text-[var(--color-text-muted)]">Inspection Number</div>
+                  <div className="font-mono font-semibold text-[var(--color-text-primary)]">{viewingInspection.inspection_number}</div>
+                </div>
+                <div className="rounded-lg border border-[var(--color-border)] p-3">
+                  <div className="text-xs text-[var(--color-text-muted)]">Status</div>
+                  <div className="mt-1">
+                    <StatusBadge status={viewingInspection.status?.toLowerCase() || 'pending'} />
+                  </div>
+                </div>
+                <div className="rounded-lg border border-[var(--color-border)] p-3">
+                  <div className="text-xs text-[var(--color-text-muted)]">GRN ID</div>
+                  <div className="font-mono text-xs text-[var(--color-text-primary)] break-all">{viewingInspection.grn_id}</div>
+                </div>
+                <div className="rounded-lg border border-[var(--color-border)] p-3">
+                  <div className="text-xs text-[var(--color-text-muted)]">GRN Item ID</div>
+                  <div className="font-mono text-xs text-[var(--color-text-primary)] break-all">{viewingInspection.grn_item_id}</div>
+                </div>
+                <div className="rounded-lg border border-[var(--color-border)] p-3">
+                  <div className="text-xs text-[var(--color-text-muted)]">Inspected By</div>
+                  <div className="text-[var(--color-text-primary)]">{viewingInspection.inspected_by || '-'}</div>
+                </div>
+                <div className="rounded-lg border border-[var(--color-border)] p-3">
+                  <div className="text-xs text-[var(--color-text-muted)]">Inspected At</div>
+                  <div className="text-[var(--color-text-primary)]">
+                    {viewingInspection.inspected_at ? formatDate(viewingInspection.inspected_at) : '-'}
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-4">
+                <div className="rounded-lg border border-[var(--color-border)] p-3 text-center">
+                  <div className="text-xs text-[var(--color-text-muted)]">Sampled</div>
+                  <div className="font-mono text-base font-semibold text-[var(--color-text-primary)]">{viewingInspection.sampled_qty}</div>
+                </div>
+                <div className="rounded-lg border border-[var(--color-border)] p-3 text-center">
+                  <div className="text-xs text-[var(--color-text-muted)]">Passed</div>
+                  <div className="font-mono text-base font-semibold text-[var(--color-status-success-text)]">{viewingInspection.passed_qty}</div>
+                </div>
+                <div className="rounded-lg border border-[var(--color-border)] p-3 text-center">
+                  <div className="text-xs text-[var(--color-text-muted)]">Failed</div>
+                  <div className="font-mono text-base font-semibold text-[var(--color-status-error-text)]">{viewingInspection.failed_qty}</div>
+                </div>
+                <div className="rounded-lg border border-[var(--color-border)] p-3 text-center">
+                  <div className="text-xs text-[var(--color-text-muted)]">Requires Rework</div>
+                  <div className="font-semibold text-[var(--color-text-primary)]">{viewingInspection.requires_rework ? 'Yes' : 'No'}</div>
+                </div>
+              </div>
+
+              {viewingInspection.defect_codes && (
+                <div className="rounded-lg border border-[var(--color-border)] p-3">
+                  <div className="text-xs text-[var(--color-text-muted)] mb-1">Defect Codes</div>
+                  <div className="font-mono text-xs text-[var(--color-text-primary)]">{viewingInspection.defect_codes}</div>
+                </div>
+              )}
+
+              {viewingInspection.remarks && (
+                <div className="rounded-lg border border-[var(--color-border)] p-3">
+                  <div className="text-xs text-[var(--color-text-muted)] mb-1">Remarks</div>
+                  <div className="text-[var(--color-text-secondary)] whitespace-pre-wrap">{viewingInspection.remarks}</div>
+                </div>
+              )}
+
+              <div className="flex justify-end border-t border-[var(--color-border)] pt-3">
+                <Button variant="secondary" onClick={() => setViewingId(null)}>Close</Button>
+              </div>
+            </div>
+          ) : (
+            <p className="text-sm text-[var(--color-text-muted)]">Inspection record not found.</p>
+          )}
         </Modal>
       )}
 

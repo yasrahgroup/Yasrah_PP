@@ -30,11 +30,13 @@ public class FeatureController {
     }
 
     @GetMapping("/features/enabled")
+    @PreAuthorize("isAuthenticated()")
     public Map<String, Boolean> getEnabledFeatures() {
         return featureAccessService.listEffectiveFeatures();
     }
 
     @GetMapping("/features/effective")
+    @PreAuthorize("isAuthenticated()")
     public EffectiveFeatureSetResponse getEffectiveFeatures() {
         return featureAccessService.getEffectiveFeaturesForTenant(TenantContext.currentOrDefault());
     }
@@ -87,32 +89,38 @@ public class FeatureController {
             @AuthenticationPrincipal UserPrincipal principal
     ) {
         UpdateCompanyFeaturesRequest request;
-        if (requestBody instanceof Map) {
-            // Handle map format: { "features": { "FEATURE_KEY": true/false } }
+        if (requestBody instanceof Map<?, ?> rawBody) {
             @SuppressWarnings("unchecked")
-            Map<String, Object> body = (Map<String, Object>) requestBody;
+            Map<String, Object> body = (Map<String, Object>) rawBody;
             List<FeatureUpdateEntry> features = List.of();
             if (body.containsKey("features")) {
                 Object featuresObj = body.get("features");
-                if (featuresObj instanceof Map) {
-                    @SuppressWarnings("unchecked")
-                    Map<String, Boolean> featuresMap = (Map<String, Boolean>) featuresObj;
-                    features = featuresMap.entrySet().stream()
-                            .map(e -> new FeatureUpdateEntry(e.getKey(), e.getValue(), "ACTIVE", null, null, null))
+                if (featuresObj instanceof Map<?, ?> rawMap) {
+                    features = rawMap.entrySet().stream()
+                            .map(e -> new FeatureUpdateEntry(
+                                    String.valueOf(e.getKey()),
+                                    Boolean.TRUE.equals(e.getValue()),
+                                    "ACTIVE", null, null, null))
                             .collect(Collectors.toList());
-                } else if (featuresObj instanceof List) {
-                    features = ((List<?>) featuresObj).stream()
+                } else if (featuresObj instanceof List<?> list) {
+                    features = list.stream()
                             .map(e -> objectMapper.convertValue(e, FeatureUpdateEntry.class))
                             .collect(Collectors.toList());
                 }
             }
-            Map<String, Object> capabilities = body.containsKey("companyCapabilities")
-                ? (Map<String, Object>) body.get("companyCapabilities")
-                : Map.of();
-            String reason = body.containsKey("reason") ? (String) body.get("reason") : "E2E feature update";
+            Object rawCaps = body.containsKey("company_capabilities")
+                    ? body.get("company_capabilities")
+                    : body.get("companyCapabilities");
+            @SuppressWarnings("unchecked")
+            Map<String, Object> capabilities = rawCaps instanceof Map<?, ?>
+                    ? (Map<String, Object>) rawCaps
+                    : Map.of();
+            String reason = body.get("reason") instanceof String r && !r.isBlank()
+                    ? r
+                    : "Feature configuration updated";
             request = new UpdateCompanyFeaturesRequest(features, capabilities, reason);
-        } else if (requestBody instanceof UpdateCompanyFeaturesRequest) {
-            request = (UpdateCompanyFeaturesRequest) requestBody;
+        } else if (requestBody instanceof UpdateCompanyFeaturesRequest typed) {
+            request = typed;
         } else {
             throw new IllegalArgumentException("Invalid request format");
         }

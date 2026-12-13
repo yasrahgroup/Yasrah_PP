@@ -149,7 +149,7 @@ interface MockJournal {
 interface TenantSubscription {
   tenant_id: string;
   tier: string;
-  status: 'ACTIVE' | 'EXPIRED' | 'SUSPENDED' | 'CANCELLED';
+  status: 'ACTIVE' | 'TRIAL' | 'PAST_DUE' | 'EXPIRED' | 'SUSPENDED' | 'CANCELLED';
   max_users: number;
 }
 
@@ -581,8 +581,8 @@ function createInitialState() {
   ];
 
   const companies = [
-    { id: TENANT_ID, slug: 'yasrah-glass', name: 'Yasrah Glass Manufacturing LLC', status: 'ACTIVE', subscription_tier: 'ENTERPRISE', is_demo: true, config_version: 1, contact_email: 'ops@yasrah.example', custom_domain: null, deployment_url: null, active_users: users.filter((u) => u.tenant_id === TENANT_ID).length, created_at: NOW, updated_at: NOW },
-    { id: TENANT_2_ID, slug: 'horizon-glass', name: 'Horizon Architectural Glass LLC', status: 'ACTIVE', subscription_tier: 'PROFESSIONAL', is_demo: false, config_version: 1, contact_email: 'ops@horizon.example', custom_domain: null, deployment_url: null, active_users: users.filter((u) => u.tenant_id === TENANT_2_ID).length, created_at: NOW, updated_at: NOW },
+    { id: TENANT_ID, slug: 'yasrah-glass', name: 'Yasrah Glass Manufacturing LLC', status: 'ACTIVE', subscription_tier: 'ENTERPRISE', is_demo: true, config_version: 1, contact_email: 'ops@yasrah.example', custom_domain: null as string | null, deployment_url: null as string | null, active_users: users.filter((u) => u.tenant_id === TENANT_ID).length, created_at: NOW, updated_at: NOW },
+    { id: TENANT_2_ID, slug: 'horizon-glass', name: 'Horizon Architectural Glass LLC', status: 'ACTIVE', subscription_tier: 'PROFESSIONAL', is_demo: false, config_version: 1, contact_email: 'ops@horizon.example', custom_domain: null as string | null, deployment_url: null as string | null, active_users: users.filter((u) => u.tenant_id === TENANT_2_ID).length, created_at: NOW, updated_at: NOW },
   ];
 
   const glass3dCategories = [
@@ -1250,18 +1250,139 @@ export function createMockApiHandler() {
         return makeJson({ items, total: items.length, page: 0, size: 50 });
       }
 
+      if (pathname === '/api/v1/platform/features/registry' && method === 'GET') {
+        return makeJson(
+          FEATURE_KEYS.map((key, idx) => ({
+            feature_key: key,
+            name: key.replace(/[._]/g, ' '),
+            description: `${key} module capability`,
+            is_module: !key.includes('.'),
+            parent_module: key.includes('.') ? key.split('.')[0] : null,
+            globally_enabled: true,
+            dependencies: [],
+            display_order: idx + 1,
+          }))
+        );
+      }
+
+      const globalFeatureMatch = pathname.match(/^\/api\/v1\/platform\/features\/([^/]+)$/);
+      if (globalFeatureMatch && method === 'PUT') {
+        if (!userHasGranularPerm(currentUser, 'platform.features.manage')) {
+          return deny(currentUser, activeTenantId, method, pathname, 403, 'FORBIDDEN', 'Feature management requires Platform Super Admin / Admin');
+        }
+        const featureKey = decodeURIComponent(globalFeatureMatch[1]);
+        const enabled = Boolean(body.enabled);
+        Object.keys(state.tenantFeatures).forEach((tid) => {
+          state.tenantFeatures[tid][featureKey] = enabled;
+        });
+        recordAudit(currentUser, activeTenantId, method, pathname, 'ALLOWED', 'GLOBAL_FEATURE_UPDATED', `${featureKey}=${enabled}`);
+        return makeJson({ [featureKey]: enabled });
+      }
+
+      const companyStatusMatch = pathname.match(/^\/api\/v1\/platform\/companies\/([^/]+)\/status$/);
+      if (companyStatusMatch && method === 'PATCH') {
+        const company = state.companies.find((c) => c.id === companyStatusMatch[1]);
+        if (!company) return makeJson({ detail: 'Company not found' }, 404);
+        if (typeof body.status === 'string' && body.status.trim()) company.status = body.status.trim().toUpperCase();
+        if (typeof body.custom_domain === 'string') company.custom_domain = body.custom_domain.trim() || null;
+        if (typeof body.deployment_url === 'string') company.deployment_url = body.deployment_url.trim() || null;
+        company.config_version = (company.config_version ?? 1) + 1;
+        company.updated_at = new Date().toISOString();
+        return makeJson(company);
+      }
+
+      const companyHealthMatch = pathname.match(/^\/api\/v1\/platform\/companies\/([^/]+)\/health$/);
+      if (companyHealthMatch && method === 'GET') {
+        const company = state.companies.find((c) => c.id === companyHealthMatch[1]);
+        if (!company) return makeJson({ detail: 'Company not found' }, 404);
+        const features = state.tenantFeatures[company.id] ?? createDefaultFeatureMap();
+        return makeJson({
+          company_id: company.id,
+          company_name: company.name,
+          status: company.status,
+          config_version: company.config_version ?? 1,
+          active_users: state.users.filter((u) => u.tenant_id === company.id && u.active).length,
+          enabled_feature_count: Object.values(features).filter(Boolean).length,
+          healthy: company.status === 'ACTIVE' || company.status === 'TRIAL',
+          checked_at: new Date().toISOString(),
+        });
+      }
+
+      if (pathname === '/api/v1/platform/cross-company-access' && method === 'GET') {
+        return makeJson(
+          state.crossCompanyGrants.map((g, i) => ({
+            id: `grant-${i + 1}`,
+            admin_user_id: g.admin_user_id,
+            admin_username: currentUser.username,
+            target_tenant_id: g.target_tenant_id,
+            reason: g.ticket_ref,
+            granted_at: NOW,
+            expires_at: g.expires_at,
+          }))
+        );
+      }
+
+      if (pathname === '/api/v1/platform/cross-company-access' && method === 'POST') {
+        const grant: CrossCompanyGrant = {
+          admin_user_id: currentUser.id,
+          target_tenant_id: String(body.target_tenant_id ?? TENANT_ID),
+          ticket_ref: String(body.reason ?? 'Support access'),
+          expires_at: new Date(Date.now() + Number(body.duration_minutes ?? 30) * 60_000).toISOString(),
+        };
+        state.crossCompanyGrants.push(grant);
+        return makeJson({
+          id: `grant-${state.crossCompanyGrants.length}`,
+          admin_user_id: grant.admin_user_id,
+          admin_username: currentUser.username,
+          target_tenant_id: grant.target_tenant_id,
+          reason: grant.ticket_ref,
+          granted_at: new Date().toISOString(),
+          expires_at: grant.expires_at,
+        }, 201);
+      }
+
+      const revokeGrantMatch = pathname.match(/^\/api\/v1\/platform\/cross-company-access\/([^/]+)$/);
+      if (revokeGrantMatch && method === 'DELETE') {
+        const idx = Number(revokeGrantMatch[1].replace('grant-', '')) - 1;
+        if (idx >= 0 && idx < state.crossCompanyGrants.length) {
+          state.crossCompanyGrants.splice(idx, 1);
+        }
+        return makeJson({ revoked: true });
+      }
+
       if (pathname === '/api/v1/platform/audit-logs' && method === 'GET') {
         if (!userHasGranularPerm(currentUser, 'platform.audit.view')) {
           return deny(currentUser, activeTenantId, method, pathname, 403, 'FORBIDDEN', 'Platform audit log access denied');
         }
-        return makeJson({ items: state.auditLogs, total: state.auditLogs.length });
+        return makeJson(state.auditLogs);
       }
 
-      if (pathname === '/api/v1/platform/health' && method === 'GET') {
+      if (pathname === '/api/v1/platform/audit-logs/export' && method === 'GET') {
+        if (!userHasGranularPerm(currentUser, 'platform.audit.view')) {
+          return deny(currentUser, activeTenantId, method, pathname, 403, 'FORBIDDEN', 'Platform audit log access denied');
+        }
+        const header = 'timestamp,actor,event_type,outcome,tenant_id,reason';
+        const rows = state.auditLogs.map((l) =>
+          `"${l.timestamp}","${l.actor_user_id ?? ''}","${l.code}","${l.outcome}","${l.tenant_id ?? ''}","${String(l.reason ?? '').replace(/"/g, '""')}"`
+        );
+        return {
+          status: 200,
+          headers: { 'Content-Type': 'text/csv; charset=utf-8' },
+          body: [header, ...rows].join('\n'),
+        };
+      }
+
+      if ((pathname === '/api/v1/platform/system-health' || pathname === '/api/v1/platform/health') && method === 'GET') {
         if (!userHasGranularPerm(currentUser, 'platform.monitoring.view')) {
           return deny(currentUser, activeTenantId, method, pathname, 403, 'FORBIDDEN', 'System monitoring access denied');
         }
-        return makeJson({ status: 'HEALTHY', uptime_sec: 86400, active_tenants: state.companies.length });
+        return makeJson({
+          status: 'UP',
+          checked_at: new Date().toISOString(),
+          database: { status: 'UP', latency_ms: 2, active_connections: 1, max_connections: 20 },
+          redis: { status: 'NOT_CONFIGURED', connected: false },
+          jvm: { heap_used_mb: 128, heap_max_mb: 512, heap_usage_pct: 25, active_threads: 18, available_processors: 4 },
+        });
       }
 
       return deny(currentUser, activeTenantId, method, pathname, 403, 'FORBIDDEN', 'Unknown or unauthorized platform endpoint');
@@ -1356,7 +1477,7 @@ export function createMockApiHandler() {
 
     // SUBSCRIPTION STATUS CHECK FOR TENANT BUSINESS ENDPOINTS
     const tenantSub = state.subscriptions[activeTenantId];
-    if (tenantSub && tenantSub.status !== 'ACTIVE') {
+    if (tenantSub && tenantSub.status !== 'ACTIVE' && tenantSub.status !== 'TRIAL') {
       return deny(
         currentUser,
         activeTenantId,

@@ -24,14 +24,31 @@ export const pushService = {
       await queueRepository.markProcessing(row.operation_id);
     }
 
-    const operations: SyncPushOperation[] = readyRows.map((row) => ({
-      operation_id: row.operation_id,
-      operation_type: row.operation_type,
-      entity_type: row.entity_type,
-      entity_id: row.entity_id ?? undefined,
-      expected_version: row.expected_version ?? undefined,
-      payload: JSON.parse(row.payload_json) as Record<string, unknown>,
-    }));
+    const validRows: typeof readyRows = [];
+    const operations: SyncPushOperation[] = [];
+    let malformedFailed = 0;
+
+    for (const row of readyRows) {
+      try {
+        const parsed = JSON.parse(row.payload_json) as Record<string, unknown>;
+        validRows.push(row);
+        operations.push({
+          operation_id: row.operation_id,
+          operation_type: row.operation_type,
+          entity_type: row.entity_type,
+          entity_id: row.entity_id ?? undefined,
+          expected_version: row.expected_version ?? undefined,
+          payload: parsed,
+        });
+      } catch {
+        malformedFailed++;
+        await queueManager.recordPermanentFailure(row.operation_id, 'Corrupted offline payload JSON');
+      }
+    }
+
+    if (operations.length === 0) {
+      return { attempted: readyRows.length, applied: 0, conflicts: 0, failed: malformedFailed, deferred: 0 };
+    }
 
     try {
       const response = await mesApi.sync.push({
@@ -41,10 +58,10 @@ export const pushService = {
 
       let applied = 0;
       let conflicts = 0;
-      let failed = 0;
+      let failed = malformedFailed;
 
       const byId = new Map(response.data.results.map((r) => [r.operation_id, r]));
-      for (const row of readyRows) {
+      for (const row of validRows) {
         const res: SyncOperationResult | undefined = byId.get(row.operation_id);
         if (!res) {
           await queueManager.recordTransientFailure(row, 'Missing operation result from server');
@@ -89,16 +106,17 @@ export const pushService = {
       const status = axios.isAxiosError(error) ? error.response?.status : undefined;
       const msg = error instanceof Error ? error.message : 'Network error during sync push';
 
-      if (status && status >= 400 && status < 500 && status !== 408 && status !== 429) {
-        for (const row of readyRows) {
+      // Preserve queued operations on 401 (expired session awaiting refresh/re-login), 408, and 429
+      if (status && status >= 400 && status < 500 && status !== 401 && status !== 408 && status !== 429) {
+        for (const row of validRows) {
           await queueManager.recordPermanentFailure(row.operation_id, `HTTP ${status}: ${msg}`);
         }
-        return { attempted: readyRows.length, applied: 0, conflicts: 0, failed: readyRows.length, deferred: 0 };
+        return { attempted: readyRows.length, applied: 0, conflicts: 0, failed: malformedFailed + validRows.length, deferred: 0 };
       }
 
       let deferred = 0;
-      let failed = 0;
-      for (const row of readyRows) {
+      let failed = malformedFailed;
+      for (const row of validRows) {
         const outcome = await queueManager.recordTransientFailure(row, msg);
         if (outcome === 'MAX_RETRIES') failed++;
         else deferred++;

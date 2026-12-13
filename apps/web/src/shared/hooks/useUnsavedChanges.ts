@@ -1,4 +1,4 @@
-import { useEffect, useRef, useCallback } from 'react';
+import { useEffect, useRef, useCallback, useState } from 'react';
 
 interface UseUnsavedChangesOptions {
   /** Whether there are unsaved changes in the form */
@@ -12,8 +12,9 @@ interface UseUnsavedChangesOptions {
 }
 
 /**
- * Hook to detect unsaved changes and prompt user before navigating away
- * Handles both browser refresh/close (beforeunload) and in-app navigation (popstate)
+ * Hook to detect unsaved changes and prompt user before navigating away.
+ * Handles browser refresh/close (beforeunload) and in-app navigation (popstate)
+ * using non-blocking React confirmation state instead of window.confirm.
  */
 export function useUnsavedChanges({
   hasUnsavedChanges,
@@ -21,8 +22,9 @@ export function useUnsavedChanges({
   onConfirmLeave,
   onCancelLeave,
 }: UseUnsavedChangesOptions) {
-  const hasWarnedRef = useRef(false);
   const isUnloadingRef = useRef(false);
+  const pendingActionRef = useRef<(() => void) | null>(null);
+  const [isPromptOpen, setIsPromptOpen] = useState(false);
 
   // Handle beforeunload event (browser refresh/close/tab close)
   useEffect(() => {
@@ -31,7 +33,6 @@ export function useUnsavedChanges({
     const handleBeforeUnload = (event: BeforeUnloadEvent) => {
       event.preventDefault();
       event.returnValue = message;
-      hasWarnedRef.current = true;
       isUnloadingRef.current = true;
       return message;
     };
@@ -43,53 +44,63 @@ export function useUnsavedChanges({
     };
   }, [hasUnsavedChanges, message]);
 
-  // Handle navigation within the app (React Router via popstate)
+  // Handle navigation within the app (browser back/forward via popstate)
   useEffect(() => {
     if (!hasUnsavedChanges) return;
 
     const handlePopState = () => {
       if (isUnloadingRef.current) return;
-
-      // If we already warned in this session, don't warn again
-      if (hasWarnedRef.current) {
-        hasWarnedRef.current = false;
-        return;
-      }
-
-      const confirmed = window.confirm(message);
-      if (confirmed) {
-        onConfirmLeave?.();
-      } else {
-        // Push the current state back to prevent navigation
-        window.history.pushState(null, '', window.location.href);
-        onCancelLeave?.();
-      }
+      // Hold navigation on the current URL until the user confirms in the React modal
+      window.history.pushState(null, '', window.location.href);
+      pendingActionRef.current = () => {
+        window.history.back();
+      };
+      setIsPromptOpen(true);
     };
 
     window.addEventListener('popstate', handlePopState);
-    // Push a state to intercept back button
     window.history.pushState(null, '', window.location.href);
 
     return () => {
       window.removeEventListener('popstate', handlePopState);
     };
-  }, [hasUnsavedChanges, message, onConfirmLeave, onCancelLeave]);
+  }, [hasUnsavedChanges]);
 
-  // Function to manually check and confirm before programmatic navigation
-  const confirmLeave = useCallback((): boolean => {
-    if (!hasUnsavedChanges) return true;
-
-    const confirmed = window.confirm(message);
-    if (confirmed) {
-      onConfirmLeave?.();
-      return true;
-    } else {
-      onCancelLeave?.();
+  // Request leave programmatically; returns true immediately if clean, or opens confirmation modal if dirty
+  const confirmLeave = useCallback(
+    (onProceed?: () => void): boolean => {
+      if (!hasUnsavedChanges) {
+        onProceed?.();
+        return true;
+      }
+      pendingActionRef.current = onProceed ?? null;
+      setIsPromptOpen(true);
       return false;
-    }
-  }, [hasUnsavedChanges, message, onConfirmLeave, onCancelLeave]);
+    },
+    [hasUnsavedChanges]
+  );
 
-  return { confirmLeave };
+  const proceedLeave = useCallback(() => {
+    setIsPromptOpen(false);
+    const pending = pendingActionRef.current;
+    pendingActionRef.current = null;
+    void onConfirmLeave?.();
+    pending?.();
+  }, [onConfirmLeave]);
+
+  const cancelLeave = useCallback(() => {
+    setIsPromptOpen(false);
+    pendingActionRef.current = null;
+    onCancelLeave?.();
+  }, [onCancelLeave]);
+
+  return {
+    confirmLeave,
+    isPromptOpen,
+    promptMessage: message,
+    proceedLeave,
+    cancelLeave,
+  };
 }
 
 /**

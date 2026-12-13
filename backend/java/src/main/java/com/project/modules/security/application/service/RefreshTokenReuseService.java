@@ -20,7 +20,7 @@ import java.util.UUID;
 @Service
 public class RefreshTokenReuseService {
     private final RefreshTokenRepository refreshTokenRepository;
-    private final SecurityAuditService securityAuditService;
+    private final AuthAuditPublisher authAuditPublisher;
     private final TokenRevocationService tokenRevocationService;
     private final AppProperties properties;
 
@@ -28,19 +28,19 @@ public class RefreshTokenReuseService {
             RefreshTokenRepository refreshTokenRepository,
             SecurityAuditService securityAuditService
     ) {
-        this(refreshTokenRepository, securityAuditService, (TokenRevocationService) null, null);
+        this(refreshTokenRepository, new AuthAuditPublisher(securityAuditService, null), (TokenRevocationService) null, null);
     }
 
     @Autowired
     public RefreshTokenReuseService(
             RefreshTokenRepository refreshTokenRepository,
-            SecurityAuditService securityAuditService,
+            AuthAuditPublisher authAuditPublisher,
             ObjectProvider<TokenRevocationService> tokenRevocationServiceProvider,
             ObjectProvider<AppProperties> propertiesProvider
     ) {
         this(
                 refreshTokenRepository,
-                securityAuditService,
+                authAuditPublisher,
                 tokenRevocationServiceProvider != null ? tokenRevocationServiceProvider.getIfAvailable() : null,
                 propertiesProvider != null ? propertiesProvider.getIfAvailable() : null
         );
@@ -52,8 +52,17 @@ public class RefreshTokenReuseService {
             TokenRevocationService tokenRevocationService,
             AppProperties properties
     ) {
+        this(refreshTokenRepository, new AuthAuditPublisher(securityAuditService, null), tokenRevocationService, properties);
+    }
+
+    public RefreshTokenReuseService(
+            RefreshTokenRepository refreshTokenRepository,
+            AuthAuditPublisher authAuditPublisher,
+            TokenRevocationService tokenRevocationService,
+            AppProperties properties
+    ) {
         this.refreshTokenRepository = refreshTokenRepository;
-        this.securityAuditService = securityAuditService;
+        this.authAuditPublisher = authAuditPublisher != null ? authAuditPublisher : new AuthAuditPublisher(null, null);
         this.tokenRevocationService = tokenRevocationService;
         this.properties = properties;
     }
@@ -68,7 +77,7 @@ public class RefreshTokenReuseService {
             long minutes = properties != null ? properties.getAccessTokenMinutes() : 30L;
             tokenRevocationService.revokeAllForUser(userId, Duration.ofMinutes(minutes));
         }
-        securityAuditService.recordEvent(userId, null, "REFRESH_TOKEN_REUSE", ipAddress,
+        authAuditPublisher.publish(userId, null, "REFRESH_TOKEN_REUSE", ipAddress,
                 Map.of("revoked_sessions", activeTokens.size()));
     }
 }

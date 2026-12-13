@@ -2,6 +2,18 @@ import axios, { type AxiosRequestConfig, type InternalAxiosRequestConfig } from 
 
 const baseURL = import.meta.env.VITE_API_URL || '';
 
+export const SESSION_EXPIRED_EVENT = 'auth:session-expired';
+
+/**
+ * Returns true only when the server explicitly rejected authentication/refresh credentials
+ * (HTTP 401 or 403). Network errors, timeouts, and 5xx server outages return false so
+ * transient failures never destroy a potentially valid user session.
+ */
+export function isAuthRejectionError(error: unknown): boolean {
+  const status = (error as { response?: { status?: number } } | null | undefined)?.response?.status;
+  return status === 401 || status === 403;
+}
+
 const instance = axios.create({
   baseURL,
   headers: {
@@ -36,13 +48,27 @@ instance.interceptors.request.use((config) => {
   return config;
 });
 
-let refreshPromise: Promise<string | null> | null = null;
+type RefreshOutcome =
+  | { status: 'REFRESHED'; accessToken: string }
+  | { status: 'REJECTED' }
+  | { status: 'TRANSIENT_FAILURE' };
+
+let refreshPromise: Promise<RefreshOutcome> | null = null;
 
 interface RetryableConfig extends InternalAxiosRequestConfig {
   _retry?: boolean;
 }
 
 let lastSeenFeatureVersion: string | null = null;
+
+function clearSessionAndNotify(): void {
+  sessionStorage.removeItem('access_token');
+  sessionStorage.removeItem('refresh_token');
+  sessionStorage.removeItem('user');
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(SESSION_EXPIRED_EVENT));
+  }
+}
 
 instance.interceptors.response.use(
   (response) => {
@@ -67,51 +93,58 @@ instance.interceptors.response.use(
       url.includes('/auth/mfa/verify') ||
       url.includes('/auth/password-reset');
 
+    // Never invalidate authentication on 403 Forbidden (authorization failure) or 5xx/network errors
     if (error.response?.status === 401 && original && !original._retry && !isAuthPath) {
       const refreshToken = sessionStorage.getItem('refresh_token');
       if (refreshToken) {
         original._retry = true;
-        try {
-          if (!refreshPromise) {
-            refreshPromise = axios
-              .post<{ access_token: string; refresh_token?: string }>(
-                `${baseURL}/api/v1/auth/refresh`,
-                { refresh_token: refreshToken }
-              )
-              .then((res) => {
-                const nextAccess = res.data?.access_token;
-                if (nextAccess) {
-                  sessionStorage.setItem('access_token', nextAccess);
-                }
-                if (res.data?.refresh_token) {
-                  sessionStorage.setItem('refresh_token', res.data.refresh_token);
-                }
-                return nextAccess || null;
-              })
-              .catch(() => null)
-              .finally(() => {
-                refreshPromise = null;
-              });
-          }
-          const newToken = await refreshPromise;
-          if (newToken) {
-            original.headers.Authorization = `Bearer ${newToken}`;
-            return instance(original);
-          }
-        } catch {
-          // Fall through to logout redirect
+        if (!refreshPromise) {
+          refreshPromise = axios
+            .post<{ access_token: string; refresh_token?: string }>(
+              `${baseURL}/api/v1/auth/refresh`,
+              { refresh_token: refreshToken }
+            )
+            .then((res): RefreshOutcome => {
+              const nextAccess = res.data?.access_token;
+              if (nextAccess) {
+                sessionStorage.setItem('access_token', nextAccess);
+              }
+              if (res.data?.refresh_token) {
+                sessionStorage.setItem('refresh_token', res.data.refresh_token);
+              }
+              return nextAccess
+                ? { status: 'REFRESHED', accessToken: nextAccess }
+                : { status: 'REJECTED' };
+            })
+            .catch((refreshError): RefreshOutcome => {
+              if (isAuthRejectionError(refreshError)) {
+                return { status: 'REJECTED' };
+              }
+              // Preserve existing session on transient network/5xx refresh failures
+              return { status: 'TRANSIENT_FAILURE' };
+            })
+            .finally(() => {
+              refreshPromise = null;
+            });
         }
+
+        const outcome = await refreshPromise;
+        if (outcome.status === 'REFRESHED') {
+          original.headers.Authorization = `Bearer ${outcome.accessToken}`;
+          return instance(original);
+        }
+        if (outcome.status === 'TRANSIENT_FAILURE') {
+          // Do not destroy the user's session during a temporary refresh API outage
+          return Promise.reject(error);
+        }
+        clearSessionAndNotify();
+        return Promise.reject(error);
       }
+
+      // No refresh token available and access token rejected with 401
+      clearSessionAndNotify();
     }
 
-    if (error.response?.status === 401 && !isAuthPath) {
-      sessionStorage.removeItem('access_token');
-      sessionStorage.removeItem('refresh_token');
-      sessionStorage.removeItem('user');
-      if (typeof window !== 'undefined' && window.location.pathname !== '/login') {
-        window.location.href = '/login';
-      }
-    }
     return Promise.reject(error);
   }
 );

@@ -3,7 +3,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   CreditCard,
   History,
+  Receipt,
   RefreshCw,
+  RotateCcw,
   ShieldCheck,
   Sparkles,
 } from 'lucide-react';
@@ -29,6 +31,8 @@ export function SubscriptionsPanel({ companies }: SubscriptionsPanelProps) {
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [targetPlanCode, setTargetPlanCode] = useState<string>('');
   const [actionReason, setActionReason] = useState<string>('');
+  const [paymentAmount, setPaymentAmount] = useState<string>('');
+  const [paymentGateway, setPaymentGateway] = useState<string>('BANK_TRANSFER');
 
   const { data: allSubscriptions = [], isLoading: loadingAll } = useQuery({
     queryKey: ['platform', 'subscriptions', 'all'],
@@ -78,6 +82,12 @@ export function SubscriptionsPanel({ companies }: SubscriptionsPanelProps) {
     enabled: Boolean(activeTenantId && selectedSub),
   });
 
+  const { data: payments = [] } = useQuery({
+    queryKey: ['platform', 'subscriptions', activeTenantId, 'payments'],
+    queryFn: () => subscriptionsApi.listPaymentsForTenant(activeTenantId),
+    enabled: Boolean(activeTenantId && selectedSub),
+  });
+
   const { data: proration } = useQuery({
     queryKey: ['platform', 'subscriptions', activeTenantId, 'proration', targetPlanCode],
     queryFn: () =>
@@ -106,9 +116,45 @@ export function SubscriptionsPanel({ companies }: SubscriptionsPanelProps) {
       toast.success(`Subscription action ${vars.action} completed`);
       setActionReason('');
       void queryClient.invalidateQueries({ queryKey: ['platform', 'subscriptions'] });
+      void queryClient.invalidateQueries({ queryKey: ['platform-companies'] });
+      void queryClient.invalidateQueries({ queryKey: ['platform-company-features', vars.tenantId] });
     },
     onError: (err) => {
       toast.error(getApiErrorMessage(err, 'Failed to update subscription'));
+    },
+  });
+
+  const capturePaymentMutation = useMutation({
+    mutationFn: () => {
+      const amountNum = Number(paymentAmount);
+      return subscriptionsApi.capturePaymentForTenant(activeTenantId, {
+        amount: amountNum,
+        currency: selectedSub?.currency ?? 'AED',
+        gateway: paymentGateway,
+      });
+    },
+    onSuccess: (p) => {
+      toast.success(`Payment ${p.payment_ref} captured`);
+      setPaymentAmount('');
+      void queryClient.invalidateQueries({ queryKey: ['platform', 'subscriptions', activeTenantId, 'payments'] });
+    },
+    onError: (err) => {
+      toast.error(getApiErrorMessage(err, 'Failed to capture payment'));
+    },
+  });
+
+  const refundPaymentMutation = useMutation({
+    mutationFn: ({ paymentId, amount }: { paymentId: string; amount: number }) =>
+      subscriptionsApi.refundPaymentForTenant(activeTenantId, paymentId, {
+        refund_amount: amount,
+        reason: actionReason.trim() || 'Admin refund',
+      }),
+    onSuccess: (p) => {
+      toast.success(`Refund processed for ${p.payment_ref}`);
+      void queryClient.invalidateQueries({ queryKey: ['platform', 'subscriptions', activeTenantId, 'payments'] });
+    },
+    onError: (err) => {
+      toast.error(getApiErrorMessage(err, 'Failed to process refund'));
     },
   });
 
@@ -297,7 +343,8 @@ export function SubscriptionsPanel({ companies }: SubscriptionsPanelProps) {
                     )}
                     {selectedSub.status === 'SUSPENDED' ||
                     selectedSub.status === 'EXPIRED' ||
-                    selectedSub.status === 'CANCELLED' ? (
+                    selectedSub.status === 'CANCELLED' ||
+                    selectedSub.status === 'PAST_DUE' ? (
                       <Button
                         size="sm"
                         disabled={lifecycleMutation.isPending}
@@ -455,6 +502,108 @@ export function SubscriptionsPanel({ companies }: SubscriptionsPanelProps) {
                         </span>
                       ))}
                     </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Subscription Payments Capture & Refunds */}
+            {selectedSub && (
+              <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h4 className="text-sm font-semibold text-slate-900 flex items-center gap-2">
+                    <Receipt className="w-4 h-4 text-emerald-600" />
+                    Subscription Payments & Refunds
+                  </h4>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input
+                      type="number"
+                      min={0.01}
+                      step="0.01"
+                      placeholder={`Amount (${selectedSub.currency ?? 'AED'})`}
+                      value={paymentAmount}
+                      onChange={(e) => setPaymentAmount(e.target.value)}
+                      aria-label="Payment amount"
+                      className="w-36 text-xs border border-slate-300 rounded-lg px-2.5 py-1.5"
+                    />
+                    <select
+                      value={paymentGateway}
+                      onChange={(e) => setPaymentGateway(e.target.value)}
+                      aria-label="Payment method"
+                      className="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white"
+                    >
+                      <option value="BANK_TRANSFER">Bank Transfer</option>
+                      <option value="STRIPE">Stripe</option>
+                      <option value="CHEQUE">Cheque</option>
+                      <option value="MANUAL">Manual Invoice</option>
+                    </select>
+                    <Button
+                      size="sm"
+                      disabled={
+                        !paymentAmount ||
+                        Number(paymentAmount) <= 0 ||
+                        capturePaymentMutation.isPending
+                      }
+                      onClick={() => capturePaymentMutation.mutate()}
+                    >
+                      Record Payment
+                    </Button>
+                  </div>
+                </div>
+
+                {payments.length === 0 ? (
+                  <p className="text-xs text-slate-500">No subscription payments recorded yet.</p>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-xs text-left">
+                      <thead className="text-slate-500 border-b border-slate-200">
+                        <tr>
+                          <th className="py-2 pr-3">Reference</th>
+                          <th className="py-2 pr-3">Date</th>
+                          <th className="py-2 pr-3">Gateway</th>
+                          <th className="py-2 pr-3">Amount</th>
+                          <th className="py-2 pr-3">Refunded</th>
+                          <th className="py-2 pr-3">Status</th>
+                          <th className="py-2 text-right">Action</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {payments.map((p) => {
+                          const refundable = Math.max(0, Number(p.amount) - Number(p.refunded_amount ?? 0));
+                          return (
+                            <tr key={p.id}>
+                              <td className="py-2 pr-3 font-mono font-semibold text-slate-800">{p.payment_ref}</td>
+                              <td className="py-2 pr-3 text-slate-600">{new Date(p.created_at).toLocaleString()}</td>
+                              <td className="py-2 pr-3 text-slate-700">{p.gateway}</td>
+                              <td className="py-2 pr-3 font-medium text-slate-900">
+                                {p.currency} {Number(p.amount).toFixed(2)}
+                              </td>
+                              <td className="py-2 pr-3 text-slate-600">
+                                {p.currency} {Number(p.refunded_amount ?? 0).toFixed(2)}
+                              </td>
+                              <td className="py-2 pr-3">
+                                <StatusBadge status={p.status} />
+                              </td>
+                              <td className="py-2 text-right">
+                                {refundable > 0 && p.status !== 'REFUNDED' && (
+                                  <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    disabled={refundPaymentMutation.isPending}
+                                    onClick={() =>
+                                      refundPaymentMutation.mutate({ paymentId: p.id, amount: refundable })
+                                    }
+                                  >
+                                    <RotateCcw className="w-3 h-3 mr-1" />
+                                    Refund
+                                  </Button>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
                   </div>
                 )}
               </div>

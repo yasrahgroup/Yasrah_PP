@@ -146,13 +146,13 @@ public class SubscriptionController {
     public record PaymentRefundRequest(java.math.BigDecimal refundAmount, String reason) {}
 
     @GetMapping("/{tenantId}/payments")
-    @PreAuthorize("hasAnyRole('PLATFORM_SUPER_ADMIN','PLATFORM_ADMIN')")
+    @PreAuthorize("hasAnyRole('PLATFORM_SUPER_ADMIN','PLATFORM_ADMIN','PLATFORM_FINANCE_ADMIN','PLATFORM_AUDITOR')")
     public List<SubscriptionPaymentEntity> listPaymentsForTenant(@PathVariable UUID tenantId) {
         return lifecycleService.listPayments(tenantId);
     }
 
     @PostMapping("/{tenantId}/payments")
-    @PreAuthorize("hasAnyRole('PLATFORM_SUPER_ADMIN','PLATFORM_ADMIN')")
+    @PreAuthorize("hasAnyRole('PLATFORM_SUPER_ADMIN','PLATFORM_ADMIN','PLATFORM_FINANCE_ADMIN')")
     public SubscriptionPaymentEntity capturePaymentForTenant(
             @PathVariable UUID tenantId,
             @RequestBody PaymentCaptureRequest req
@@ -161,7 +161,7 @@ public class SubscriptionController {
     }
 
     @PostMapping("/{tenantId}/payments/{paymentId}/refund")
-    @PreAuthorize("hasAnyRole('PLATFORM_SUPER_ADMIN','PLATFORM_ADMIN')")
+    @PreAuthorize("hasAnyRole('PLATFORM_SUPER_ADMIN','PLATFORM_ADMIN','PLATFORM_FINANCE_ADMIN')")
     public SubscriptionPaymentEntity refundPaymentForTenant(
             @PathVariable UUID tenantId,
             @PathVariable UUID paymentId,

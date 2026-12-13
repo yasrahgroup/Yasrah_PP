@@ -18,7 +18,7 @@ public class HealthController {
         this.jdbcTemplate = jdbcTemplate;
     }
 
-    @GetMapping("/health")
+    @GetMapping({"/health", "/health/ready"})
     public ResponseEntity<Map<String, Object>> health() {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("status", "ok");
@@ -32,6 +32,13 @@ public class HealthController {
             return ResponseEntity.status(503).body(body);
         }
         return ResponseEntity.ok(body);
+    }
+
+    @GetMapping("/health/live")
+    public ResponseEntity<Map<String, Object>> liveness() {
+        return ResponseEntity.ok(Map.of(
+                "status", "alive",
+                "timestamp", Instant.now().toString()));
     }
 
     @GetMapping("/")

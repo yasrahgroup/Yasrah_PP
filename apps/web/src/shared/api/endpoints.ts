@@ -1,4 +1,4 @@
-﻿import api from './client';
+import api from './client';
 import type {
   ApiPayload,
   ApInvoiceRecord,
@@ -1161,6 +1161,19 @@ export interface BillingHistoryEntry {
   recorded_at: string;
 }
 
+export interface SubscriptionPaymentItem {
+  id: string;
+  tenant_id: string;
+  payment_ref: string;
+  amount: number;
+  refunded_amount: number;
+  currency: string;
+  gateway: string;
+  status: string;
+  failure_reason?: string | null;
+  created_at: string;
+}
+
 export const subscriptionsApi = {
   getCurrent: () => api.get<TenantSubscriptionStatus>('/api/v1/subscriptions/current'),
   getEntitlements: () => api.get<SubscriptionEntitlementSnapshot>('/api/v1/subscriptions/entitlements'),
@@ -1182,6 +1195,17 @@ export const subscriptionsApi = {
     api.get<BillingHistoryEntry[]>(`/api/v1/subscriptions/${tenantId}/billing-history`),
   previewProrationForTenant: (tenantId: string, planCode: string) =>
     api.get<ProrationPreview>(`/api/v1/subscriptions/${tenantId}/proration`, { params: { planCode } }),
+  listPaymentsForTenant: (tenantId: string) =>
+    api.get<SubscriptionPaymentItem[]>(`/api/v1/subscriptions/${tenantId}/payments`),
+  capturePaymentForTenant: (
+    tenantId: string,
+    data: { amount: number; currency?: string; gateway?: string }
+  ) => api.post<SubscriptionPaymentItem>(`/api/v1/subscriptions/${tenantId}/payments`, data),
+  refundPaymentForTenant: (
+    tenantId: string,
+    paymentId: string,
+    data?: { refund_amount?: number; reason?: string }
+  ) => api.post<SubscriptionPaymentItem>(`/api/v1/subscriptions/${tenantId}/payments/${paymentId}/refund`, data ?? {}),
   upsertForTenant: (
     tenantId: string,
     data: {
@@ -1291,3 +1315,280 @@ export const financeApi = {
 export const analyticsApi = {
   getExecutiveAnalytics: () => api.get<ExecutiveAnalyticsRecord>('/api/v1/reports/executive-analytics'),
 };
+
+// 7.16 Glass Engineering — Configurations & Cutting Optimizations
+export type GlassGlazingType = 'SINGLE' | 'DOUBLE' | 'TRIPLE' | 'LAMINATED' | 'CUSTOM';
+export type GlassLayerType =
+  | 'GLASS_PANE'
+  | 'SPACER_CAVITY'
+  | 'PVB_INTERLAYER'
+  | 'SGP_INTERLAYER'
+  | 'COATING';
+
+export interface GlassLayerPayload {
+  layer_sequence: number;
+  layer_type: GlassLayerType;
+  material_id?: string | null;
+  glass_type?: string | null;
+  thickness_mm: number;
+  tint?: string | null;
+  coating?: string | null;
+  spacer_material?: string | null;
+  gas_fill?: string | null;
+  interlayer_type?: string | null;
+  properties_json?: string | null;
+}
+
+export interface GlassLayerRecord extends GlassLayerPayload {
+  id: string;
+}
+
+export interface GlassValidationIssueRecord {
+  code: string;
+  severity: string;
+  field?: string | null;
+  message: string;
+}
+
+export interface GlassValidationResult {
+  valid: boolean;
+  validation_status: string;
+  total_thickness_mm: number;
+  estimated_u_value_wm2k: number;
+  estimated_acoustic_db: number;
+  light_transmission_pct: number;
+  shgc: number;
+  tempering_required: boolean;
+  heat_soak_required: boolean;
+  issues: GlassValidationIssueRecord[];
+}
+
+export interface GlassBomComponentRecord {
+  line_no: number;
+  component_type: string;
+  material_code: string;
+  description: string;
+  quantity: number;
+  unit: string;
+  notes?: string | null;
+}
+
+export interface GlassRoutingStepRecord {
+  sequence: number;
+  stage: string;
+  operation_code: string;
+  operation_name: string;
+  work_center_code?: string | null;
+  qty_type: string;
+  setup_minutes: number;
+  run_minutes_per_unit: number;
+  estimated_minutes: number;
+  rate_per_unit: number;
+}
+
+export interface GlassBomAndRoutingResult {
+  configuration_id: string;
+  glazing_type: GlassGlazingType | string;
+  bom: GlassBomComponentRecord[];
+  routing: GlassRoutingStepRecord[];
+}
+
+export interface GlassConfigurationCreatePayload {
+  code: string;
+  name: string;
+  description?: string;
+  glazing_type: GlassGlazingType;
+  shape?: string;
+  width_mm: number;
+  height_mm: number;
+  tempering_required?: boolean;
+  heat_soak_required?: boolean;
+  edge_process_type?: string;
+  drilling_count?: number;
+  cutout_count?: number;
+  custom_properties_json?: string;
+  layers: GlassLayerPayload[];
+}
+
+export interface GlassConfigurationUpdatePayload {
+  name?: string;
+  description?: string;
+  glazing_type?: GlassGlazingType;
+  shape?: string;
+  width_mm?: number;
+  height_mm?: number;
+  tempering_required?: boolean;
+  heat_soak_required?: boolean;
+  edge_process_type?: string;
+  drilling_count?: number;
+  cutout_count?: number;
+  custom_properties_json?: string;
+  layers?: GlassLayerPayload[];
+  expected_version?: number;
+}
+
+export interface GlassConfigurationRecord {
+  id: string;
+  tenant_id: string;
+  code: string;
+  name: string;
+  description?: string | null;
+  glazing_type: GlassGlazingType;
+  shape: string;
+  width_mm: number;
+  height_mm: number;
+  total_thickness_mm: number;
+  u_value_wm2k?: number | null;
+  acoustic_db?: number | null;
+  light_transmission_pct?: number | null;
+  shgc?: number | null;
+  tempering_required: boolean;
+  heat_soak_required: boolean;
+  edge_process_type?: string | null;
+  drilling_count: number;
+  cutout_count: number;
+  custom_properties_json?: string | null;
+  validation_status: string;
+  validation_issues: GlassValidationIssueRecord[];
+  bom: GlassBomComponentRecord[];
+  routing: GlassRoutingStepRecord[];
+  status: string;
+  approved_by?: string | null;
+  approved_at?: string | null;
+  version: number;
+  created_at: string;
+  updated_at: string;
+  layers: GlassLayerRecord[];
+}
+
+export const glassConfigurationApi = {
+  list: () => api.get<GlassConfigurationRecord[]>('/api/v1/glass-configurations'),
+  get: (id: string) => api.get<GlassConfigurationRecord>(`/api/v1/glass-configurations/${id}`),
+  create: (data: GlassConfigurationCreatePayload) =>
+    api.post<GlassConfigurationRecord>('/api/v1/glass-configurations', data),
+  update: (id: string, data: GlassConfigurationUpdatePayload) =>
+    api.put<GlassConfigurationRecord>(`/api/v1/glass-configurations/${id}`, data),
+  validate: (id: string) =>
+    api.post<GlassValidationResult>(`/api/v1/glass-configurations/${id}/validate`),
+  generateBomAndRouting: (id: string) =>
+    api.post<GlassBomAndRoutingResult>(`/api/v1/glass-configurations/${id}/generate-bom-routing`),
+  approve: (id: string, expectedVersion?: number) =>
+    api.post<GlassConfigurationRecord>(
+      `/api/v1/glass-configurations/${id}/approve`,
+      expectedVersion !== undefined ? { expected_version: expectedVersion } : {}
+    ),
+};
+
+export interface CuttingOrderPartDemandPayload {
+  order_ref?: string;
+  production_order_id?: string;
+  part_name: string;
+  width_mm: number;
+  height_mm: number;
+  quantity: number;
+  allow_rotation?: boolean;
+}
+
+export interface CuttingOptimizationRunCreatePayload {
+  name: string;
+  description?: string;
+  estimation_id?: string;
+  material_id?: string;
+  glass_type?: string;
+  glass_spec: string;
+  sheet_width_mm: number;
+  sheet_height_mm: number;
+  sheet_thickness_mm: number;
+  kerf_mm?: number;
+  trim_margin_mm?: number;
+  allow_rotation?: boolean;
+  engine_code?: string;
+  use_remnants?: boolean;
+  apply_remnants?: boolean;
+  create_offcut_remnants?: boolean;
+  min_remnant_width_mm?: number;
+  min_remnant_height_mm?: number;
+  parts: CuttingOrderPartDemandPayload[];
+}
+
+export interface CuttingOptimizationRunRecord {
+  id: string;
+  tenant_id: string;
+  estimation_id?: string | null;
+  name: string;
+  description?: string | null;
+  engine_code: string;
+  algorithm_version: string;
+  sheet_width_mm: number;
+  sheet_height_mm: number;
+  sheet_thickness_mm: number;
+  glass_spec: string;
+  pattern_count: number;
+  total_sheets_used: number;
+  total_waste_qty: number;
+  waste_percent: number;
+  optimization_score: number;
+  remnants_used_count: number;
+  remnants_created_count: number;
+  status: string;
+  generated_at: string;
+  completed_at?: string | null;
+  notes?: string | null;
+  sheets: Record<string, unknown>[];
+  unplaced_parts: CuttingOrderPartDemandPayload[];
+  created_remnant_ids: string[];
+  version: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CuttingRemnantMatchPayload {
+  apply?: boolean;
+  glass_type?: string;
+}
+
+export interface CuttingMatchedRemnantRecord {
+  remnant_id: string;
+  remnant_code: string;
+  width_mm: number;
+  height_mm: number;
+  area_sqm: number;
+  status: string;
+  version: number;
+}
+
+export interface CuttingRemnantMatchResponse {
+  run_id: string;
+  applied: boolean;
+  matched_remnants: CuttingMatchedRemnantRecord[];
+  total_matched_area_sqm: number;
+}
+
+export interface CuttingMachineExportResponse {
+  export_id: string;
+  run_id: string;
+  format: string;
+  file_name: string;
+  content_type: string;
+  checksum_sha256: string;
+  payload: string;
+  exported_at: string;
+}
+
+export const cuttingOptimizationApi = {
+  listRuns: () => api.get<CuttingOptimizationRunRecord[]>('/api/v1/cutting-optimizations/runs'),
+  getRun: (id: string) =>
+    api.get<CuttingOptimizationRunRecord>(`/api/v1/cutting-optimizations/runs/${id}`),
+  createRun: (data: CuttingOptimizationRunCreatePayload) =>
+    api.post<CuttingOptimizationRunRecord>('/api/v1/cutting-optimizations/runs', data),
+  matchRemnants: (id: string, data?: CuttingRemnantMatchPayload) =>
+    api.post<CuttingRemnantMatchResponse>(
+      `/api/v1/cutting-optimizations/runs/${id}/match-remnants`,
+      data ?? {}
+    ),
+  exportRun: (id: string, format: 'DXF' | 'CSV' | 'GCODE' = 'DXF') =>
+    api.get<CuttingMachineExportResponse>(`/api/v1/cutting-optimizations/runs/${id}/export`, {
+      params: { format },
+    }),
+};
+

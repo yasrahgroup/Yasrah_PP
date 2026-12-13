@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
-import { FileText, Plus, RefreshCw, Search, Eye, RotateCcw } from 'lucide-react';
+import { FileText, Plus, RefreshCw, Search, Eye, RotateCcw, Trash2 } from 'lucide-react';
 import { useAppToast } from '../../../App';
+import { useAuth } from '../../../platform/authentication/auth-context';
 import { Button } from '../../../shared/components/ui/Button';
 import { Input } from '../../../shared/components/ui/Input';
 import { Modal } from '../../../shared/components/ui/Modal';
@@ -16,8 +17,35 @@ import {
 } from '../queries/useProcurementQueries';
 import type { ReturnStatus } from '../types/procurement.types';
 
+interface ReturnItemDraft {
+  id: string;
+  grn_item_id: string;
+  po_item_id: string;
+  material_code: string;
+  description: string;
+  unit_of_measure: string;
+  return_qty: string;
+  unit_price: string;
+  reason_code: string;
+  reason_description: string;
+}
+
+const createEmptyReturnItem = (): ReturnItemDraft => ({
+  id: crypto.randomUUID(),
+  grn_item_id: '',
+  po_item_id: '',
+  material_code: '',
+  description: '',
+  unit_of_measure: 'SQM',
+  return_qty: '',
+  unit_price: '',
+  reason_code: '',
+  reason_description: '',
+});
+
 export function PurchaseReturnsPage() {
   const toast = useAppToast();
+  const { user } = useAuth();
   const { canView, canManage } = useProcurementPermissions();
 
   const [searchTerm, setSearchTerm] = useState('');
@@ -26,6 +54,7 @@ export function PurchaseReturnsPage() {
   const [viewingId, setViewingId] = useState<string | null>(null);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [newStatus, setNewStatus] = useState<ReturnStatus>('DRAFT');
+  const [draftItems, setDraftItems] = useState<ReturnItemDraft[]>([createEmptyReturnItem()]);
 
   const returnsQuery = usePurchaseReturns(canView);
   const createReturn = useCreatePurchaseReturn();
@@ -38,7 +67,7 @@ export function PurchaseReturnsPage() {
       filtered = filtered.filter(
         (r) =>
           r.return_number?.toLowerCase().includes(term) ||
-          r.reason_description?.toLowerCase().includes(term)
+          r.return_type?.toLowerCase().includes(term)
       );
     }
     if (statusFilter !== 'ALL') {
@@ -46,6 +75,11 @@ export function PurchaseReturnsPage() {
     }
     return filtered;
   }, [returnsQuery.data, searchTerm, statusFilter]);
+
+  const viewingReturn = useMemo(
+    () => (viewingId ? (returnsQuery.data ?? []).find((r) => r.id === viewingId) ?? null : null),
+    [returnsQuery.data, viewingId]
+  );
 
   if (!canView) {
     return (
@@ -74,41 +108,48 @@ export function PurchaseReturnsPage() {
     }
   };
 
+  const updateDraftItem = (id: string, field: keyof ReturnItemDraft, value: string) => {
+    setDraftItems((prev) => prev.map((item) => (item.id === id ? { ...item, [field]: value } : item)));
+  };
+
   const handleCreate = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const formData = new FormData(e.currentTarget);
-    const items: Array<Record<string, unknown>> = [];
-    let lineNumber = 1;
-    while (formData.get(`material_code_${lineNumber}`)) {
-      items.push({
-        grn_item_id: formData.get(`grn_item_id_${lineNumber}`) as string || undefined,
-        po_item_id: formData.get(`po_item_id_${lineNumber}`) as string || undefined,
-        material_code: formData.get(`material_code_${lineNumber}`) as string,
-        description: formData.get(`description_${lineNumber}`) as string,
-        unit_of_measure: formData.get(`unit_of_measure_${lineNumber}`) as string,
-        return_qty: parseFloat(formData.get(`return_qty_${lineNumber}`) as string),
-        unit_price: parseFloat(formData.get(`unit_price_${lineNumber}`) as string),
-        reason_code: formData.get(`reason_code_${lineNumber}`) as string,
-        reason_description: formData.get(`reason_description_${lineNumber}`) as string,
-      });
-      lineNumber++;
+    const items = draftItems
+      .filter((item) => item.material_code.trim())
+      .map((item) => ({
+        grn_item_id: item.grn_item_id.trim() || undefined,
+        po_item_id: item.po_item_id.trim() || undefined,
+        material_code: item.material_code.trim(),
+        description: item.description.trim(),
+        unit_of_measure: item.unit_of_measure.trim() || 'SQM',
+        return_qty: parseFloat(item.return_qty) || 0,
+        unit_price: parseFloat(item.unit_price) || 0,
+        reason_code: item.reason_code.trim() || undefined,
+        reason_description: item.reason_description.trim() || undefined,
+      }));
+
+    if (items.length === 0) {
+      toast.error('Validation Failed', 'Add at least one return item');
+      return;
     }
 
     try {
       await createReturn.mutateAsync({
         supplier_id: formData.get('supplier_id') as string,
-        grn_id: formData.get('grn_id') as string || undefined,
-        purchase_order_id: formData.get('purchase_order_id') as string || undefined,
+        grn_id: (formData.get('grn_id') as string) || undefined,
+        purchase_order_id: (formData.get('purchase_order_id') as string) || undefined,
         return_type: formData.get('return_type') as string,
         return_date: formData.get('return_date') as string,
         expected_credit_amount: parseFloat(formData.get('expected_credit_amount') as string) || 0,
         carrier: formData.get('carrier') as string,
         tracking_number: formData.get('tracking_number') as string,
         notes: formData.get('notes') as string,
-        created_by: formData.get('created_by') as string,
+        created_by: (formData.get('created_by') as string) || user?.id || '',
         items,
       });
       toast.success('Return Created', 'Purchase return created successfully');
+      setDraftItems([createEmptyReturnItem()]);
       setModalOpen(false);
       handleRefresh();
     } catch (err) {
@@ -133,7 +174,15 @@ export function PurchaseReturnsPage() {
             Refresh
           </Button>
           {canManage && (
-            <Button variant="primary" size="sm" leftIcon={<Plus className="w-3.5 h-3.5" />} onClick={() => setModalOpen(true)}>
+            <Button
+              variant="primary"
+              size="sm"
+              leftIcon={<Plus className="w-3.5 h-3.5" />}
+              onClick={() => {
+                setDraftItems([createEmptyReturnItem()]);
+                setModalOpen(true);
+              }}
+            >
               New Return
             </Button>
           )}
@@ -211,6 +260,7 @@ export function PurchaseReturnsPage() {
                         <Button
                           variant="ghost"
                           size="sm"
+                          aria-label={`View return ${ret.return_number}`}
                           onClick={() => setViewingId(ret.id)}
                           disabled={!canView}
                         >
@@ -220,12 +270,20 @@ export function PurchaseReturnsPage() {
                           <Button
                             variant="ghost"
                             size="sm"
-                            onClick={() => { setUpdatingId(ret.id); setNewStatus(
-                              ret.status === 'DRAFT' ? 'SUBMITTED' :
-                              ret.status === 'SUBMITTED' ? 'APPROVED' :
-                              ret.status === 'APPROVED' ? 'IN_TRANSIT' :
-                              ret.status === 'IN_TRANSIT' ? 'RECEIVED_BY_SUPPLIER' : 'CREDIT_NOTED'
-                            ); }}
+                            onClick={() => {
+                              setUpdatingId(ret.id);
+                              setNewStatus(
+                                ret.status === 'DRAFT'
+                                  ? 'SUBMITTED'
+                                  : ret.status === 'SUBMITTED'
+                                    ? 'APPROVED'
+                                    : ret.status === 'APPROVED'
+                                      ? 'IN_TRANSIT'
+                                      : ret.status === 'IN_TRANSIT'
+                                        ? 'RECEIVED_BY_SUPPLIER'
+                                        : 'CREDIT_NOTED'
+                              );
+                            }}
                             leftIcon={<RotateCcw className="w-3.5 h-3.5" />}
                           >
                             Next Status
@@ -261,7 +319,9 @@ export function PurchaseReturnsPage() {
               <label className="block text-xs font-medium text-[var(--color-text-secondary)] mb-1">Return Type *</label>
               <select name="return_type" className="w-full px-3 py-2 border border-[var(--color-border)] rounded-lg bg-[var(--color-bg-secondary)] text-sm" required>
                 {returnTypes.map((t) => (
-                  <option key={t} value={t}>{t.replace('_', ' ')}</option>
+                  <option key={t} value={t}>
+                    {t.replace('_', ' ')}
+                  </option>
                 ))}
               </select>
             </div>
@@ -283,86 +343,218 @@ export function PurchaseReturnsPage() {
             </div>
             <div>
               <label className="block text-xs font-medium text-[var(--color-text-secondary)] mb-1">Created By *</label>
-              <Input name="created_by" required placeholder="User UUID" />
+              <Input name="created_by" required defaultValue={user?.id ?? ''} placeholder="User UUID" />
             </div>
           </div>
           <div>
             <label className="block text-xs font-medium text-[var(--color-text-secondary)] mb-1">Notes</label>
-            <textarea name="notes" rows={3} className="w-full px-3 py-2 border border-[var(--color-border)] rounded-lg bg-[var(--color-bg-secondary)] text-sm" />
+            <textarea name="notes" rows={2} className="w-full px-3 py-2 border border-[var(--color-border)] rounded-lg bg-[var(--color-bg-secondary)] text-sm" />
           </div>
 
-          <div className="border-t border-[var(--color-border)] pt-4">
-            <h3 className="text-sm font-medium text-[var(--color-text-primary)] mb-3">Return Items</h3>
-            <div id="ret-items">
-              <div className="grid grid-cols-12 gap-2 mb-2">
-                <Input placeholder="GRN Item ID (Optional)" name="grn_item_id_1" className="col-span-2" />
-                <Input placeholder="PO Item ID (Optional)" name="po_item_id_1" className="col-span-2" />
-                <Input placeholder="Material Code" name="material_code_1" className="col-span-2" required />
-                <Input placeholder="Description" name="description_1" className="col-span-2" required />
-                <Input placeholder="UOM" name="unit_of_measure_1" className="col-span-1" defaultValue="SQM" required />
-                <Input type="number" step="0.001" placeholder="Return Qty" name="return_qty_1" className="col-span-1" required />
-                <Input type="number" step="0.01" placeholder="Unit Price" name="unit_price_1" className="col-span-1" required />
-                <Input placeholder="Reason Code" name="reason_code_1" className="col-span-1" />
-              </div>
-              <div className="grid grid-cols-12 gap-2 mb-2">
-                <Input placeholder="Reason Description" name="reason_description_1" className="col-span-12" />
-              </div>
+          <div className="border-t border-[var(--color-border)] pt-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-medium text-[var(--color-text-primary)]">Return Items ({draftItems.length})</h3>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                leftIcon={<Plus className="w-3.5 h-3.5" />}
+                onClick={() => setDraftItems((prev) => [...prev, createEmptyReturnItem()])}
+              >
+                Add Item
+              </Button>
             </div>
-            <Button type="button" variant="secondary" size="sm" leftIcon={<Plus className="w-3.5 h-3.5" />} onClick={() => {
-              const container = document.getElementById('ret-items');
-              const count = (container?.children.length ?? 0) / 2;
-              const newLine = count + 1;
-              const div1 = document.createElement('div');
-              div1.className = 'grid grid-cols-12 gap-2 mb-2';
-              div1.innerHTML = `
-                <input placeholder="GRN Item ID (Optional)" name="grn_item_id_${newLine}" className="col-span-2" />
-                <input placeholder="PO Item ID (Optional)" name="po_item_id_${newLine}" className="col-span-2" />
-                <input placeholder="Material Code" name="material_code_${newLine}" className="col-span-2" required />
-                <input placeholder="Description" name="description_${newLine}" className="col-span-2" required />
-                <input placeholder="UOM" name="unit_of_measure_${newLine}" className="col-span-1" defaultValue="SQM" required />
-                <input type="number" step="0.001" placeholder="Return Qty" name="return_qty_${newLine}" className="col-span-1" required />
-                <input type="number" step="0.01" placeholder="Unit Price" name="unit_price_${newLine}" className="col-span-1" required />
-                <input placeholder="Reason Code" name="reason_code_${newLine}" className="col-span-1" />
-              `;
-              const div2 = document.createElement('div');
-              div2.className = 'grid grid-cols-12 gap-2 mb-2';
-              div2.innerHTML = `
-                <input placeholder="Reason Description" name="reason_description_${newLine}" className="col-span-12" />
-              `;
-              container?.appendChild(div1);
-              container?.appendChild(div2);
-            }}>
-              Add Item
-            </Button>
+
+            {draftItems.map((item, idx) => (
+              <div key={item.id} className="space-y-2 p-2.5 rounded-lg border border-[var(--color-border)]">
+                <div className="grid grid-cols-12 gap-2 items-center">
+                  <Input
+                    placeholder="Material Code"
+                    value={item.material_code}
+                    onChange={(e) => updateDraftItem(item.id, 'material_code', e.target.value)}
+                    className="col-span-2"
+                    required
+                  />
+                  <Input
+                    placeholder="Description"
+                    value={item.description}
+                    onChange={(e) => updateDraftItem(item.id, 'description', e.target.value)}
+                    className="col-span-3"
+                    required
+                  />
+                  <Input
+                    placeholder="UOM"
+                    value={item.unit_of_measure}
+                    onChange={(e) => updateDraftItem(item.id, 'unit_of_measure', e.target.value)}
+                    className="col-span-1"
+                    required
+                  />
+                  <Input
+                    type="number"
+                    step="0.001"
+                    placeholder="Qty"
+                    value={item.return_qty}
+                    onChange={(e) => updateDraftItem(item.id, 'return_qty', e.target.value)}
+                    className="col-span-2"
+                    required
+                  />
+                  <Input
+                    type="number"
+                    step="0.01"
+                    placeholder="Unit Price"
+                    value={item.unit_price}
+                    onChange={(e) => updateDraftItem(item.id, 'unit_price', e.target.value)}
+                    className="col-span-2"
+                    required
+                  />
+                  <Input
+                    placeholder="Reason Code"
+                    value={item.reason_code}
+                    onChange={(e) => updateDraftItem(item.id, 'reason_code', e.target.value)}
+                    className="col-span-1"
+                  />
+                  <div className="col-span-1 flex justify-end">
+                    {draftItems.length > 1 && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        aria-label={`Remove return item ${idx + 1}`}
+                        onClick={() => setDraftItems((prev) => prev.filter((row) => row.id !== item.id))}
+                      >
+                        <Trash2 className="w-3.5 h-3.5 text-rose-500" />
+                      </Button>
+                    )}
+                  </div>
+                </div>
+                <div className="grid grid-cols-12 gap-2">
+                  <Input
+                    placeholder="GRN Item ID (Optional)"
+                    value={item.grn_item_id}
+                    onChange={(e) => updateDraftItem(item.id, 'grn_item_id', e.target.value)}
+                    className="col-span-3"
+                  />
+                  <Input
+                    placeholder="PO Item ID (Optional)"
+                    value={item.po_item_id}
+                    onChange={(e) => updateDraftItem(item.id, 'po_item_id', e.target.value)}
+                    className="col-span-3"
+                  />
+                  <Input
+                    placeholder="Reason Description"
+                    value={item.reason_description}
+                    onChange={(e) => updateDraftItem(item.id, 'reason_description', e.target.value)}
+                    className="col-span-6"
+                  />
+                </div>
+              </div>
+            ))}
           </div>
 
           <div className="flex justify-end gap-2 border-t border-[var(--color-border)] pt-4">
             <Button type="button" variant="secondary" onClick={() => setModalOpen(false)}>Cancel</Button>
-            <Button type="submit" variant="primary">Create Return</Button>
+            <Button type="submit" variant="primary" disabled={createReturn.isPending}>Create Return</Button>
           </div>
         </form>
       </Modal>
 
-      {/* View Modal */}
-      {viewingId && (
-        <Modal isOpen={!!viewingId} onClose={() => setViewingId(null)} title="Return Details" size="lg">
-          <div className="space-y-4">
-            <p>Detail view for return {viewingId} - to be implemented</p>
+      {/* View Detail Modal */}
+      {viewingReturn && (
+        <Modal
+          isOpen={Boolean(viewingReturn)}
+          onClose={() => setViewingId(null)}
+          title={`Purchase Return ${viewingReturn.return_number}`}
+          size="lg"
+        >
+          <div className="space-y-4 text-sm">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 p-3 rounded-lg bg-[var(--color-bg-tertiary)] text-xs">
+              <div>
+                <span className="text-[var(--color-text-muted)] block">Status</span>
+                <StatusBadge status={viewingReturn.status?.toLowerCase().replace('_', '-') || 'draft'} />
+              </div>
+              <div>
+                <span className="text-[var(--color-text-muted)] block">Return Type</span>
+                <span className="font-medium">{viewingReturn.return_type}</span>
+              </div>
+              <div>
+                <span className="text-[var(--color-text-muted)] block">Return Date</span>
+                <span>{viewingReturn.return_date ? formatDate(viewingReturn.return_date) : '-'}</span>
+              </div>
+              <div>
+                <span className="text-[var(--color-text-muted)] block">Supplier</span>
+                <span className="font-mono">{viewingReturn.supplier_id}</span>
+              </div>
+              <div>
+                <span className="text-[var(--color-text-muted)] block">Expected / Actual Credit</span>
+                <span className="font-mono font-semibold">
+                  {viewingReturn.expected_credit_amount?.toLocaleString() ?? 0}
+                  {viewingReturn.actual_credit_amount != null
+                    ? ` / ${viewingReturn.actual_credit_amount.toLocaleString()}`
+                    : ''}
+                </span>
+              </div>
+              <div>
+                <span className="text-[var(--color-text-muted)] block">Carrier / Tracking</span>
+                <span>
+                  {viewingReturn.carrier || '-'}
+                  {viewingReturn.tracking_number ? ` · ${viewingReturn.tracking_number}` : ''}
+                </span>
+              </div>
+            </div>
+
+            <div>
+              <h4 className="text-xs font-semibold uppercase tracking-wider text-[var(--color-text-secondary)] mb-2">
+                Returned Items ({viewingReturn.items?.length ?? 0})
+              </h4>
+              {viewingReturn.items && viewingReturn.items.length > 0 ? (
+                <div className="overflow-x-auto border border-[var(--color-border)] rounded-lg">
+                  <table className="w-full text-xs">
+                    <thead className="bg-[var(--color-bg-tertiary)]">
+                      <tr>
+                        <th className="px-3 py-2 text-left">Material</th>
+                        <th className="px-3 py-2 text-left">Description</th>
+                        <th className="px-3 py-2 text-right">Qty</th>
+                        <th className="px-3 py-2 text-left">UOM</th>
+                        <th className="px-3 py-2 text-right">Unit Price</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[var(--color-border)]">
+                      {viewingReturn.items.map((item, idx) => (
+                        <tr key={item.id ?? `${item.material_code}-${idx}`}>
+                          <td className="px-3 py-2 font-mono">{item.material_code}</td>
+                          <td className="px-3 py-2">{item.description}</td>
+                          <td className="px-3 py-2 text-right font-mono">{item.return_qty}</td>
+                          <td className="px-3 py-2">{item.unit_of_measure}</td>
+                          <td className="px-3 py-2 text-right font-mono">{item.unit_price}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <p className="text-xs text-[var(--color-text-muted)]">No line items recorded on this return.</p>
+              )}
+            </div>
           </div>
         </Modal>
       )}
 
       {/* Status Update Modal */}
       {updatingId && (
-        <Modal isOpen={!!updatingId}
-          onClose={() => setUpdatingId(null)}
-          title="Update Return Status"
-        >
+        <Modal isOpen={!!updatingId} onClose={() => setUpdatingId(null)} title="Update Return Status">
           <div className="space-y-4">
-            <p>Change return status to <strong>{newStatus.replace('_', ' ')}</strong>?</p>
+            <p>
+              Change return status to <strong>{newStatus.replace('_', ' ')}</strong>?
+            </p>
             <div className="flex justify-end gap-2">
               <Button variant="secondary" onClick={() => setUpdatingId(null)}>Cancel</Button>
-              <Button variant="primary" onClick={() => { handleUpdateStatus(updatingId!, newStatus); setUpdatingId(null); }}>
+              <Button
+                variant="primary"
+                onClick={() => {
+                  void handleUpdateStatus(updatingId, newStatus);
+                  setUpdatingId(null);
+                }}
+              >
                 Confirm
               </Button>
             </div>

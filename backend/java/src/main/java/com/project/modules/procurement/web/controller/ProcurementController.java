@@ -142,6 +142,12 @@ public class ProcurementController {
         return procurementService.rejectPurchaseRequisition(id, principal);
     }
 
+    @GetMapping("/requisitions/{id}/comparison")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PROCUREMENT.READ')")
+    public Map<String, Object> compareRequisitionQuotations(@PathVariable UUID id, @AuthenticationPrincipal UserPrincipal principal) {
+        return procurementService.compareQuotationsForRequisition(id, principal);
+    }
+
     // Supplier Quotations
     @GetMapping("/quotations")
     @PreAuthorize("@authz.hasPermission(authentication, 'PROCUREMENT.READ')")
@@ -160,6 +166,12 @@ public class ProcurementController {
     @PreAuthorize("@authz.hasPermission(authentication, 'PROCUREMENT.WRITE')")
     public SupplierQuotationResponse reviewQuotation(@PathVariable UUID id, @RequestParam SupplierQuotationStatus status, @AuthenticationPrincipal UserPrincipal principal) {
         return procurementService.reviewSupplierQuotation(id, status, principal);
+    }
+
+    @PostMapping("/quotations/{id}/award")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PROCUREMENT.WRITE')")
+    public SupplierQuotationResponse awardQuotation(@PathVariable UUID id, @AuthenticationPrincipal UserPrincipal principal) {
+        return procurementService.awardSupplierQuotation(id, principal);
     }
 
     // Goods Receipt Notes (GRN)
@@ -220,6 +232,12 @@ public class ProcurementController {
     @PreAuthorize("@authz.hasPermission(authentication, 'PROCUREMENT.WRITE')")
     public SupplierInvoiceResponse updateInvoiceStatus(@PathVariable UUID id, @RequestParam SupplierInvoiceStatus status, @AuthenticationPrincipal UserPrincipal principal) {
         return procurementService.updateInvoiceStatus(id, status, principal);
+    }
+
+    @PostMapping("/invoices/{id}/approve")
+    @PreAuthorize("@authz.hasPermission(authentication, 'PROCUREMENT.WRITE')")
+    public SupplierInvoiceResponse approveInvoice(@PathVariable UUID id, @AuthenticationPrincipal UserPrincipal principal) {
+        return procurementService.updateInvoiceStatus(id, SupplierInvoiceStatus.APPROVED, principal);
     }
 
     // Purchase Returns

@@ -1,0 +1,335 @@
+# **Yasrah Glass ERP/MES — execution baseline**
+
+I’ll treat this as a **release-readiness audit first, not an instruction to start changing code blindly**.
+
+The audit will use the actual repository state and distinguish:
+
+- **Implemented** — code exists and its behaviour is supported by evidence.
+- **Partially implemented** — some layers or workflow steps exist, but the end-to-end capability is incomplete.
+- **Missing** — no implementation found after checking the relevant code paths.
+- **Broken** — implementation exists but has a reproducible defect.
+- **Unverified** — evidence is insufficient; it cannot be counted as complete.
+
+Authentication isolation is the first remediation gate. It will not be marked complete merely because the login screen loads or an authentication unit test passes. The required module-failure scenarios must pass.
+
+**Execution boundary:** I can inspect repository files, commits, pull requests and CI evidence through the connected GitHub tools. That does not give me a live application runtime, PostgreSQL instance, browser session or Maven shell. I will not claim to have run tests or changed code unless an available execution environment actually supports that work.
+
+## **1. Repository snapshot established**
+
+
+
+Repository connected
+
+Audit in progress
+
+
+
+| Item                               | Observed value                                                                                                                                                            |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Repository                         | `yasrahgroup/Yasrah_PP`                                                                                                                                                   |
+| Branch inspected                   | `commercial-readiness/orchestration`                                                                                                                                      |
+| Current branch commit              | `5400c79d06d3852c2ab65cb9d794cdf67fadee1f`                                                                                                                                |
+| Default branch                     | `main`                                                                                                                                                                    |
+| Repository tree                    | 1,805 entries; recursive tree was not truncated                                                                                                                           |
+| Backend module packages            | 26                                                                                                                                                                        |
+| Web application module directories | 14                                                                                                                                                                        |
+| Existing E2E test areas            | Authentication, CRM, dispatch, estimation, finance, Glass 3D, inventory, MES, mobile, platform admin, procurement, production, quality, RBAC, sales, tenancy and security |
+
+The branch has moved since the earlier inspection: its current SHA is different from the previously observed `dbc5f297...` snapshot. The commercial-readiness report inside this branch also refers to `05644bc`, so its reported commit is not the branch head I inspected. I will use the actual branch head above as the baseline, not assume the report describes the current code exactly.
+
+Sources: [current branch commit](https://github.com/yasrahgroup/Yasrah_PP/commit/5400c79d06d3852c2ab65cb9d794cdf67fadee1f?utm_source=chatgpt.com) · [repository](https://github.com/yasrahgroup/Yasrah_PP/tree/commercial-readiness/orchestration?utm_source=chatgpt.com)
+
+## **2. Authentication isolation — first critical finding**
+
+P0 — Not verified; architectural coupling found
+
+The repository has a dedicated `security` module and separate `identity` module, but the current login path is not fully independent of other modules.
+
+| Evidence in current code                                                                                                                               | Risk                                                                                                                                  | Assessment                    |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| `AuthService` directly calls `SecurityAuditService` during failed login and account/tenant checks.                                                     | An audit-service exception can interrupt the login request unless it is isolated.                                                     | **P0 candidate**              |
+| `AuthService` depends on `TenantRepository` and executes `resolve_login_user_tenant_id(...)` before looking up the user when tenant context is absent. | Tenant resolution and its database function are part of the login critical path.                                                      | **P0 candidate**              |
+| `JwtAuthenticationFilter` has a constructor dependency on `PermissionService`.                                                                         | Authorization-module bean availability is coupled to authentication-filter construction.                                              | **P0 architectural coupling** |
+| `AuthController` depends on `RateLimitService`, `UserRepository` and `AuthService`.                                                                    | These dependencies need explicit failure-mode tests.                                                                                  | **Review required**           |
+| The web app mounts `AuthProvider`, `FeatureProvider` and `PermissionProvider` as global providers.                                                     | A business feature or permission-loading problem can affect the authenticated application shell, even if token login itself succeeds. | **P1 isolation concern**      |
+| A top-level React `ErrorBoundary` exists, but it wraps routes rather than providing independent boundaries around each business module.                | It can display a recovery screen, but does not itself isolate module API failures or provider failures.                               | **P1 isolation concern**      |
+
+Relevant source files: [AuthService](https://github.com/yasrahgroup/Yasrah_PP/blob/commercial-readiness/orchestration/backend/java/src/main/java/com/project/modules/security/application/service/AuthService.java?utm_source=chatgpt.com) · [JWT filter](https://github.com/yasrahgroup/Yasrah_PP/blob/commercial-readiness/orchestration/backend/java/src/main/java/com/project/modules/security/infrastructure/JwtAuthenticationFilter.java?utm_source=chatgpt.com) · [AuthController](https://github.com/yasrahgroup/Yasrah_PP/blob/commercial-readiness/orchestration/backend/java/src/main/java/com/project/modules/security/web/controller/AuthController.java?utm_source=chatgpt.com) · [web bootstrap](https://github.com/yasrahgroup/Yasrah_PP/blob/commercial-readiness/orchestration/apps/web/src/main.tsx?utm_source=chatgpt.com)
+
+**Important distinction:** a modular monolith can isolate request-time failures, but it cannot guarantee that a fatal JVM failure or an eagerly created bean that prevents Spring application startup will leave login available in the same process. We must distinguish:
+
+1. A business module API or service throws during a request.
+2. A business module's external dependency is unavailable.
+3. A module bean fails during application startup.
+4. The shared database or JVM itself becomes unavailable.
+
+The first two can generally be isolated with dependency boundaries, timeouts, circuit breakers and graceful degradation. The third may require lazy/conditional module initialization or a separately deployable authentication boundary. The fourth requires infrastructure-level redundancy; no in-process error boundary can solve it.
+
+**Current conclusion:** authentication isolation is not verified and should be treated as a release blocker. I have not found evidence yet that the requested module-failure matrix has been implemented and passed.
+
+## **3. Additional P0 defects and verification gaps**
+
+| Priority | Finding                                             | Evidence                                                                                                                                                                    | Consequence                                                                                                                                    |
+| -------- | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| **P0**   | Duplicate Flyway version `V59`                      | Both `V59__fix_platform_user_login_rls.sql` and `V59__g3_rls_hardening_and_webhook_tenancy.sql` exist.                                                                      | The migration set has a duplicate version. This is a likely application-startup blocker and must be resolved before relying on any login test. |
+| **P0**   | Login audit is a synchronous dependency             | `AuthService.login()` calls `SecurityAuditService.recordEvent()` for successful and failed logins. The audit service writes in a separate transaction using `REQUIRES_NEW`. | An audit persistence exception can still fail the login request.                                                                               |
+| **P0**   | Authentication filter depends on authorization      | `JwtAuthenticationFilter` injects `PermissionService` and calls `resolveEffectivePermissionCodes()` while authenticating bearer-token requests.                             | Authorization-service failures can interrupt authenticated API requests and prevent normal use of a valid session.                             |
+| **P1**   | Permission loading is global in the web application | `PermissionProvider` calls the permission API after authentication; on failure it builds fallback permissions locally.                                                      | The application needs an explicit degraded-permissions state. Local fallback must never be treated as backend authorization.                   |
+| **P1**   | E2E backend launch command appears invalid          | The E2E script and workflow use `spring-boot:test-run`; the inspected Maven POM declares the standard Spring Boot Maven plugin without a custom `test-run` goal.            | The backend may never start, causing the reported connection-refused E2E failures.                                                             |
+| **P1**   | Mobile release compatibility is unverified          | `apps/mobile/package.json` still declares Expo `~52.0.25`; the readiness documents discuss SDK 58 compatibility as unresolved.                                              | Mobile commercial readiness cannot be certified.                                                                                               |
+
+Sources: [V59 login migration](https://github.com/yasrahgroup/Yasrah_PP/blob/commercial-readiness/orchestration/backend/java/src/main/resources/db/migration/V59__fix_platform_user_login_rls.sql?utm_source=chatgpt.com) · [V59 RLS migration](https://github.com/yasrahgroup/Yasrah_PP/blob/commercial-readiness/orchestration/backend/java/src/main/resources/db/migration/V59__g3_rls_hardening_and_webhook_tenancy.sql?utm_source=chatgpt.com) · [AuthService](https://github.com/yasrahgroup/Yasrah_PP/blob/commercial-readiness/orchestration/backend/java/src/main/java/com/project/modules/security/application/service/AuthService.java?utm_source=chatgpt.com) · [JWT filter](https://github.com/yasrahgroup/Yasrah_PP/blob/commercial-readiness/orchestration/backend/java/src/main/java/com/project/modules/security/infrastructure/JwtAuthenticationFilter.java?utm_source=chatgpt.com) · [E2E runner](https://github.com/yasrahgroup/Yasrah_PP/blob/commercial-readiness/orchestration/e2e/scripts/run-e2e.mjs?utm_source=chatgpt.com) · [E2E workflow](https://github.com/yasrahgroup/Yasrah_PP/blob/commercial-readiness/orchestration/.github/workflows/e2e.yml?utm_source=chatgpt.com) · [Mobile dependencies](https://github.com/yasrahgroup/Yasrah_PP/blob/commercial-readiness/orchestration/apps/mobile/package.json?utm_source=chatgpt.com)
+
+The duplicate migration finding is based on the current repository tree, not a completed Flyway execution. I am therefore treating it as a **P0 migration defect requiring immediate reproduction**, not claiming that I have observed a live startup failure.
+
+### **Authentication acceptance tests still required**
+
+The repository contains authentication tests for login, refresh-token rotation, logout, rate limiting and tenant filtering. I did not find evidence in the inspected test inventory of the complete requested matrix that deliberately makes each business module fail while testing login and session continuity.
+
+The missing proof includes:
+
+- Login with CRM, Sales, Finance, MES and Procurement failures injected individually.
+- Login with multiple module failures simultaneously.
+- Login when authorization and audit dependencies fail independently.
+- Token validation and session persistence while unrelated module APIs are unavailable.
+- Access to unaffected modules while failed modules show isolated degraded states.
+- Logout and refresh behaviour under the same failure conditions.
+
+Existing tests are useful foundations, but they do not establish the acceptance criteria.
+
+## **4. Module-wise implementation matrix**
+
+The repository contains 26 backend module packages and 14 web module directories. The following is the current **source-presence and documented-gap assessment**, not a claim that all 26 modules have passed end-to-end verification.
+
+Legend: **Core** = meaningful implementation exists; **Partial** = incomplete or integration gaps documented; **Missing** = a major capability is absent; **Unverified** = runtime behaviour has not been demonstrated.
+
+| Module                    | Implemented                                    | Partially implemented                        | Missing / unverified                                         | Backend status   | Frontend status                        | Commercial readiness | Required action                                                      |
+| ------------------------- | ---------------------------------------------- | -------------------------------------------- | ------------------------------------------------------------ | ---------------- | -------------------------------------- | -------------------- | -------------------------------------------------------------------- |
+| Security & Authentication | JWT, login, refresh, logout                    | Audit/tenant/authorization coupling          | Failure-isolation proof                                      | Core, P0 defects | Login and session UI exists            | **No**               | Isolate auth critical path; execute failure matrix                   |
+| Identity & Users          | User entities and repository                   | User lifecycle and account workflows         | Full invitation/activation lifecycle verification            | Core, partial    | No independent user module directory   | **No**               | Complete lifecycle and test identity boundary                        |
+| Authorization / RBAC      | Permission engine and role mapping             | API enforcement and role-scope verification  | Complete negative/API bypass proof                           | Core, partial    | Permission context and gates exist     | **No**               | Verify backend enforcement and degraded mode                         |
+| Tenancy                   | Tenant filter and context                      | RLS coverage and login tenant resolution     | Full table/repository isolation proof                        | Core, partial    | Tenant context exists                  | **No**               | Resolve migration conflict; test every tenant-owned table            |
+| Company Management        | Company entities and services                  | Multi-company hierarchy and switching        | Complete cross-company workflow proof                        | Partial          | Organization pages                     | **No**               | Finish hierarchy and tenant-bound workflows                          |
+| Platform Administration   | Platform APIs and services                     | User/role/configuration workflows            | Complete operational validation                              | Partial          | Platform admin page and panels         | **No**               | Verify platform operations and least privilege                       |
+| Platform Settings         | Configuration properties and services          | Persistent settings workflows                | Full settings audit and rollback proof                       | Partial          | Settings page                          | **No**               | Validate persistence, tenant scope and audit                         |
+| Subscription Management   | Subscription APIs, entities and services       | UI, lifecycle and enforcement alignment      | Commercial payment and billing proof                         | Partial          | Subscription panel exists              | **No**               | Verify onboarding, entitlements, expiry, suspension and cancellation |
+| Feature Management        | Feature registry and access services           | Entitlement-to-navigation consistency        | Complete negative API tests                                  | Core, partial    | Feature provider exists                | **No**               | Enforce feature entitlements server-side                             |
+| Audit Management          | Security audit service and audit entities      | Cross-module audit completeness              | Resilience when audit storage fails                          | Core, partial    | Audit/reporting page                   | **No**               | Decouple audit failure from login; verify durable audit trail        |
+| CRM                       | Leads, customers and opportunities             | Status machine, follow-ups and documents     | Support tickets, lead scoring and some integrations          | Partial          | CRM page                               | **No**               | Complete lead lifecycle and CRM-to-Sales E2E                         |
+| Sales                     | Quotations, orders and sales services          | Approval and estimation/engineering linkage  | Complete lead-to-cash proof                                  | Partial          | Sales and orders pages                 | **No**               | Complete quotation approval and order conversion                     |
+| Estimation                | Estimation and BOQ capabilities                | Pricing, revisions and engineering linkage   | Verified full quotation-to-production path                   | Partial          | Estimation page                        | **No**               | Verify calculations, revisions and quote integration                 |
+| Glass Engineering         | Configuration, BOM and cutting capabilities    | CAD/CAM and production integration           | Full engineering release workflow                            | Partial          | Engineering pages                      | **No**               | Validate design-to-estimation and production handoff                 |
+| Glass 3D Studio           | Viewer, configurator, geometry and export code | Persistence and engineering linkage          | Complete V4 production workflow                              | Partial          | Multiple 3D screens                    | **No**               | Verify save/reload, export, estimation and production integration    |
+| Procurement               | Requisitions, purchase orders and receipts     | Supplier quotation and invoice matching      | Complete procure-to-pay proof                                | Partial          | Procurement pages                      | **No**               | Complete RFQ comparison, approvals, matching and reconciliation      |
+| Inventory                 | Stock, movements, adjustments and remnants     | Allocation, traceability and remnant reuse   | Full remnant lifecycle proof                                 | Partial          | Inventory and warehouse pages          | **No**               | Complete warehouse-to-production material workflows                  |
+| Production / MES          | Job cards, work orders and planning            | Scheduling, costing and quality linkage      | CNC/processing integration and complete production lifecycle | Partial          | Production pages                       | **No**               | Complete plan-to-produce workflow                                    |
+| Quality Management        | Inspection and defect capabilities             | CAPA and production-release integration      | Complete traceability proof                                  | Partial          | Quality page                           | **No**               | Integrate inspection gates, NCR/CAPA and release                     |
+| Projects                  | Project and milestone capabilities             | Installation and financial closure           | Complete installation workflow                               | Partial          | Projects page                          | **No**               | Complete site installation and project closure                       |
+| Site Survey               | Survey and measurement capabilities            | Engineering and installation handoff         | Complete sign-off workflow                                   | Partial          | Site survey page                       | **No**               | Link survey to engineering, installation and project                 |
+| Finance                   | GL, AP/AR and invoicing foundations            | Reconciliation and ERP workflow integration  | Full financial close and payment lifecycle proof             | Partial          | Finance page                           | **No**               | Validate accounting entries, tax and reconciliation                  |
+| Reporting                 | Reports and dashboards                         | KPI accuracy and source-data filtering       | Reconciled reporting and export proof                        | Partial          | Reports and dashboard pages            | **No**               | Reconcile reports to operational and financial records               |
+| AI                        | AI service and decision audit code             | Business workflow integration                | Validated production AI capabilities                         | Partial          | No dedicated AI module directory found | **No**               | Verify use cases, controls and measurable outcomes                   |
+| Observability             | Health/metrics foundations                     | Production alerting and operational coverage | Verified incident and recovery operations                    | Core, unverified | No dedicated user-facing module        | **No**               | Verify metrics, logs, traces, alerts and runbooks                    |
+
+**Interpretation:** “Core” does not mean commercially complete. No module in this matrix is marked `VERIFIED`, because this repository inspection did not execute its tests or real workflows.
+
+## **5. Enterprise readiness assessment**
+
+| Assessment area | Current finding                                                                                                      | Status              |
+| --------------- | -------------------------------------------------------------------------------------------------------------------- | ------------------- |
+| Architecture    | Spring Boot modular monolith with 26 backend packages; boundaries and dependencies are documented.                   | PARTIALLY COMPLETED |
+| Authentication  | Dedicated security module exists, but audit, tenancy and authorization dependencies compromise isolation.            | BLOCKED             |
+| Authorization   | Role and permission infrastructure exists; API enforcement and degraded-mode behaviour need verification.            | PARTIALLY COMPLETED |
+| Backend         | Controllers, services, validation and repositories exist across business modules. Runtime reliability is unverified. | PARTIALLY COMPLETED |
+| Database        | Flyway migrations through V72; duplicate V59 versions and unresolved RLS verification gaps.                          | BLOCKED             |
+| Frontend        | React/Vite application with 14 module directories and shared UI packages.                                            | PARTIALLY COMPLETED |
+| UX/UI           | Design system and module screens exist. Full workflow usability and accessibility are not independently verified.    | PARTIALLY COMPLETED |
+| Security        | JWT, RBAC, tenant filters and PostgreSQL RLS exist. Cross-tenant and authorization proof remains incomplete.         | BLOCKED             |
+| Performance     | No accepted performance baseline or verified load-test result for this commit.                                       | NOT STARTED         |
+| Error handling  | React error boundary and backend exception infrastructure exist; module-level isolation is incomplete.               | PARTIALLY COMPLETED |
+| Integrations    | Outbox, webhooks and API infrastructure exist; end-to-end integration remains incomplete.                            | PARTIALLY COMPLETED |
+| Reporting       | Dashboard and reporting capabilities exist; KPI accuracy and reconciliation remain unverified.                       | PARTIALLY COMPLETED |
+| Audit trails    | Security audit service and audit entities exist, but login is coupled to audit persistence.                          | PARTIALLY COMPLETED |
+| Testing         | Large unit, integration and E2E test inventory exists; current-commit execution evidence is absent.                  | BLOCKED             |
+| Deployment      | Docker Compose, production configuration and CI workflows exist; production deployment is unverified.                | PARTIALLY COMPLETED |
+| Monitoring      | Observability module and Prometheus dependency exist; production alerting and incident response are unverified.      | PARTIALLY COMPLETED |
+| Documentation   | Architecture, security, module and remediation documentation exists, but some reports are inconsistent or stale.     | PARTIALLY COMPLETED |
+
+### **Important reporting inconsistencies**
+
+The existing readiness documentation cannot yet serve as a reliable single source of truth:
+
+1. `FEATURE_REGISTRY.md` reports category totals of 28 implemented, 67 partial, 91 missing, 5 broken, 0 insecure, 10 not integrated and 73 unverified. These total **274**, not 310.
+2. `IMPLEMENTATION_STATUS_AND_COMMERCIAL_READINESS.md` says there are 82 blueprint modules, but its counts of 20 fully implemented, 38 partial and 54 missing total **112**.
+3. The commercial-readiness scorecard assigns values such as 30/20 for UI/UX and 12/10 for accessibility. Its reported 42/100 score therefore needs recalculation before it can be used for release decisions.
+4. The reports describe 24 backend modules, while the current source tree contains 26.
+
+Sources: [Feature registry](https://github.com/yasrahgroup/Yasrah_PP/blob/commercial-readiness/orchestration/FEATURE_REGISTRY.md?utm_source=chatgpt.com) · [Implementation status](https://github.com/yasrahgroup/Yasrah_PP/blob/commercial-readiness/orchestration/IMPLEMENTATION_STATUS_AND_COMMERCIAL_READINESS.md?utm_source=chatgpt.com) · [Commercial readiness report](https://github.com/yasrahgroup/Yasrah_PP/blob/commercial-readiness/orchestration/COMMERCIAL_READINESS_REPORT.md?utm_source=chatgpt.com)
+
+These discrepancies mean the existing readiness percentages and feature totals must not be used to approve a commercial release.
+
+## **6. Dependency order for remediation**
+
+The application should be stabilized in this order:
+
+P0 — Foundation
+
+**Authentication, Identity, Tenancy, Security, Database**
+
+Authentication must be independent of business-module failures. Resolve migration integrity and establish a reliable identity/session boundary.
+
+P1 — Platform controls
+
+**Authorization, Feature Management, Subscription, Audit, Platform Administration**
+
+Establish backend permission enforcement, tenant entitlements, audit resilience and platform administration.
+
+P1 — Core commercial workflows
+
+**CRM → Sales → Estimation → Glass Engineering / 3D Studio**
+
+Complete lead qualification, quotations, approvals, design handoff and order conversion.
+
+P1 — Operations
+
+**Procurement → Inventory → Production / MES → Quality → Dispatch → Projects**
+
+Complete material planning, purchasing, manufacturing, inspection, delivery and installation.
+
+P2 — Business closure
+
+**Finance → Reporting → Integrations → AI**
+
+Reconcile operational and financial data, validate reporting and complete external integration workflows.
+
+P2 — Release hardening
+
+**Mobile, Offline Sync, Observability, Deployment, Backup and Disaster Recovery**
+
+Verify native builds, offline conflict handling, monitoring, recovery and production operations.
+
+## **7. Consolidated execution tracker**
+
+This is the initial tracker. It records work actually performed in this audit and does not imply that remediation has begun.
+
+| Workstream                | Current status | Identified gaps                                   | Priority | Dependencies                   | Action taken                                | Test result            | Final status |
+| ------------------------- | -------------- | ------------------------------------------------- | -------- | ------------------------------ | ------------------------------------------- | ---------------------- | ------------ |
+| Repository inventory      | IN PROGRESS    | Detailed feature-to-code verification outstanding | P0       | None                           | Current branch and source tree inspected    | Static inspection only | IN PROGRESS  |
+| Authentication isolation  | IN PROGRESS    | Audit, tenancy and permission dependencies        | P0       | Identity, tenancy, security    | Critical paths inspected                    | Failure matrix not run | IN PROGRESS  |
+| Flyway integrity          | IN PROGRESS    | Duplicate V59 versions                            | P0       | PostgreSQL, migration history  | Migration inventory inspected               | Migration not executed | IN PROGRESS  |
+| Tenant isolation / RLS    | NOT STARTED    | Full table and repository coverage                | P0       | Database, tenancy              | Gaps identified from existing evidence      | Not executed           | NOT STARTED  |
+| RBAC and permissions      | NOT STARTED    | API enforcement and degraded-mode handling        | P0       | Identity, authorization        | Source paths identified                     | Not executed           | NOT STARTED  |
+| Core ERP modules          | NOT STARTED    | Business workflow integration                     | P1       | Platform foundation            | Module matrix prepared                      | Not executed           | NOT STARTED  |
+| MES and manufacturing     | NOT STARTED    | CNC and production workflow integration           | P1       | Engineering, inventory         | Gaps identified                             | Not executed           | NOT STARTED  |
+| Finance and reporting     | NOT STARTED    | Reconciliation and source-data validation         | P1       | Sales, procurement, production | Gaps identified                             | Not executed           | NOT STARTED  |
+| Mobile and offline        | NOT STARTED    | SDK compatibility and synchronization             | P1       | API, tenancy, RBAC             | Dependency version inspected                | Not executed           | NOT STARTED  |
+| Deployment and operations | NOT STARTED    | Production monitoring, backup and recovery        | P1       | All release modules            | Existing configuration inventory identified | Not executed           | NOT STARTED  |
+
+## **8. Execution plan and acceptance gates**
+
+### **Phase 1 — Finish discovery and establish a reproducible baseline**
+
+Before modifying application code:
+
+- Reconcile the current branch and commit against the previous reports.
+- Resolve the duplicate Flyway version using migration-history evidence from existing environments.
+- Establish the actual canonical feature count and one status per feature.
+- Map all backend packages, frontend routes, APIs, database tables and dependencies.
+- Record the current backend, web and mobile build/test results.
+- Preserve the existing implementation and create a baseline report.
+
+**Exit gate:** Every module and feature has an identifiable owner, implementation status, dependency and verification requirement.
+
+### **Phase 2 — Authentication stabilization**
+
+This is the first implementation workstream.
+
+| Remediation                                                                 | Expected outcome                                                                                                            |
+| --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Separate identity authentication from business authorization resolution     | A valid user can authenticate even when authorization services are degraded.                                                |
+| Remove synchronous business-audit dependency from the login critical path   | Audit storage failure does not prevent authentication; failures are recorded through a resilient independent mechanism.     |
+| Isolate tenant resolution behind a dedicated authentication-facing boundary | Tenant lookup does not require the business tenancy module's service availability.                                          |
+| Separate token validation from permission resolution                        | A valid session remains valid when permission resolution is temporarily unavailable.                                        |
+| Add explicit degraded permission handling                                   | A user can reach the authenticated application shell, but protected operations fail closed until permissions are available. |
+| Make refresh handling resilient to transient network failures               | A temporary refresh outage does not automatically erase a potentially valid session.                                        |
+| Introduce lazy-loaded business routes and module-level error boundaries     | A module rendering or loading failure does not prevent the login route from rendering.                                      |
+| Add independent authentication logging and health monitoring                | Authentication failures are observable without relying on business-module health.                                           |
+
+**Authentication acceptance gate**
+
+All of these scenarios must pass before marking authentication `VERIFIED`:
+
+| Test scenario                         | Required result                                         |
+| ------------------------------------- | ------------------------------------------------------- |
+| All modules operational               | Login, logout and refresh work                          |
+| CRM unavailable                       | Login and unaffected modules work                       |
+| Sales unavailable                     | Login and unaffected modules work                       |
+| Finance unavailable                   | Login and unaffected modules work                       |
+| Procurement unavailable               | Login and unaffected modules work                       |
+| Production/MES unavailable            | Login and unaffected modules work                       |
+| Multiple business modules unavailable | Login and unaffected modules work                       |
+| Audit service unavailable             | Login succeeds and audit degradation is recorded        |
+| Permission service unavailable        | Login succeeds; protected actions fail closed           |
+| Transient refresh API failure         | Session is not prematurely destroyed                    |
+| Restart after successful login        | Session restoration follows the documented token policy |
+
+The tests must use deliberate failure injection, not just mocks that bypass the relevant application wiring.
+
+### **Phase 3 — Module-wise remediation**
+
+After the authentication gate:
+
+1. Finish platform foundation and tenant security.
+2. Finish CRM and Sales.
+3. Finish Estimation and Glass Engineering / 3D Studio.
+4. Finish Procurement and Inventory.
+5. Finish Production and Quality.
+6. Finish Dispatch, Site Survey and Projects.
+7. Finish Finance and Reporting.
+8. Finish Subscription, Integrations and remaining platform capabilities.
+9. Finish Mobile and Offline Sync.
+
+Each module must pass backend tests, frontend tests, API contract tests, permission tests, tenant-isolation tests and its real business workflow tests before being marked verified.
+
+### **Phase 4 — Integration and regression**
+
+Test the complete workflows:
+
+- Lead-to-Cash.
+- Procure-to-Pay.
+- Plan-to-Produce.
+- Remnant Reuse.
+- Quality Traceability.
+- Site Installation.
+
+Test module failures at each workflow boundary, including recovery and retry behaviour.
+
+### **Phase 5 — Commercial release validation**
+
+Required release evidence:
+
+- Clean PostgreSQL installation and upgrade migrations.
+- Full tenant-isolation and RBAC verification.
+- Backend, frontend and mobile build/test results.
+- E2E reports for critical workflows.
+- Performance and load-test baselines.
+- Production configuration and secrets audit.
+- Backup restoration and disaster recovery test.
+- Monitoring, alerting and operational runbooks.
+- Security review and release sign-off.
+
+## **9. Current release decision**
+
+NO-GO — Commercial release blocked
+
+The current evidence supports three immediate priorities:
+
+1. **Resolve the duplicate Flyway V59 migration issue.**
+2. **Remove authentication's failure dependencies on audit and authorization, and isolate tenant resolution appropriately.**
+3. **Establish the real PostgreSQL and E2E execution baseline before broader remediation.**
+
+No code was changed, no commits were created and no tests were executed in this audit session. The current report is a source-based audit baseline, not a successful runtime certification.
+
+**One important limitation to the requested execution:** the connected GitHub interface lets me inspect and modify repository files, but it does not provide the Maven, PostgreSQL, Docker and Playwright runtime needed to execute and verify this programme. I will not mark a fix `COMPLETED` or `VERIFIED` based on a source edit alone.
+
+The next implementation session should begin with the **P0 migration and authentication workstream**, on the same repository branch, with the existing migration history and test environment available. No unrelated module should be refactored while this foundation is being stabilized.

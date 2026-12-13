@@ -158,6 +158,9 @@ public class SubscriptionLifecycleService {
             sub.setTrialEnd(now.plus(plan.getTrialDays(), ChronoUnit.DAYS));
         }
         applyBillingPeriod(sub, plan, now);
+        if (trial && sub.getTrialEnd() != null) {
+            sub.setValidUntil(sub.getTrialEnd());
+        }
         sub.setAutoRenew(req.autoRenew() != null ? req.autoRenew() : false);
         sub.setCurrency(plan.getCurrency());
         sub.setMonthlyPrice(req.priceOverride() != null ? req.priceOverride() : plan.getPrice());
@@ -452,11 +455,17 @@ public class SubscriptionLifecycleService {
         sub.setStatus(target);
         switch (target) {
             case "ACTIVE" -> {
-                // Reactivation/renewal: start a fresh billing period.
+                // Reactivation/renewal: start a fresh billing period and restore plan features
+                // (critical when reactivating from CANCELLED where tenant features were disabled).
                 SubscriptionPlanEntity plan = sub.getPlanId() != null
                         ? planRepository.findById(sub.getPlanId()).orElse(null) : null;
-                if (plan != null) applyBillingPeriod(sub, plan, now);
+                if (plan != null) {
+                    applyBillingPeriod(sub, plan, now);
+                }
                 sub.setCancelledAt(null);
+                if ("CANCELLED".equals(prev) || "EXPIRED".equals(prev) || "SUSPENDED".equals(prev)) {
+                    initializeTenantFeatureOverrides(sub);
+                }
             }
             case "CANCELLED" -> {
                 sub.setCancelledAt(now);
@@ -503,10 +512,14 @@ public class SubscriptionLifecycleService {
         sub.setBillingPeriodStart(periodStart);
         sub.setBillingPeriodEnd(advanceByCycle(periodStart, plan.getBillingCycle()));
         sub.setRenewalDate(sub.getBillingPeriodEnd());
+        sub.setValidUntil(sub.getBillingPeriodEnd());
         sub.setStatus("ACTIVE");
         sub.setCancelledAt(null);
         sub.setChangedBy(actorId);
         sub.setChangeReason(reason != null ? reason : "Renewed");
+        if ("EXPIRED".equals(prev) || "PAST_DUE".equals(prev)) {
+            initializeTenantFeatureOverrides(sub);
+        }
         TenantSubscriptionEntity saved = subscriptionRepository.saveAndFlush(sub);
         recordHistory(saved, prev, null, actorId, actorUsername, sub.getChangeReason());
         featureAccessService.invalidateCache(tenantId);
@@ -545,6 +558,7 @@ public class SubscriptionLifecycleService {
         sub.setBillingPeriodStart(now);
         sub.setBillingPeriodEnd(advanceByCycle(now, plan.getBillingCycle()));
         sub.setRenewalDate(sub.getBillingPeriodEnd());
+        sub.setValidUntil(sub.getBillingPeriodEnd());
     }
 
     private Instant advanceByCycle(Instant from, String cycle) {

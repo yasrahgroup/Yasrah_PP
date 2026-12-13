@@ -12,6 +12,8 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,17 +28,31 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicLong;
 
+/**
+ * Authenticates Bearer JWT tokens independently from business-module and permission-store failures.
+ *
+ * Phase 1 (Authentication): validates JWT signature/type, checks token revocation, loads active user,
+ * and binds authoritative TenantContext (strictly rejecting cross-tenant header mismatches).
+ * Phase 2 (Authorization enrichment): resolves effective permissions via optional {@link PermissionService}.
+ * If {@link PermissionService} is unavailable or throws, the user remains authenticated with
+ * {@code permissionsDegraded = true} and an empty permission set (fail-closed for protected operations).
+ */
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
+    private static final Logger log = LoggerFactory.getLogger(JwtAuthenticationFilter.class);
     private static final String TENANT_HEADER = "X-Tenant-Id";
+    public static final String PERMISSIONS_DEGRADED_HEADER = "X-Permissions-Degraded";
 
     private final JwtService jwtService;
     private final UserRepository userRepository;
-    private final PermissionService permissionService;
+    private final ObjectProvider<PermissionService> permissionServiceProvider;
+    private final PermissionService directPermissionService;
     private final JdbcTemplate jdbcTemplate;
     private final TokenRevocationService tokenRevocationService;
+    private final AtomicLong permissionDegradationCount = new AtomicLong();
 
     public JwtAuthenticationFilter(
             JwtService jwtService,
@@ -50,17 +66,16 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     public JwtAuthenticationFilter(
             JwtService jwtService,
             UserRepository userRepository,
-            PermissionService permissionService,
+            ObjectProvider<PermissionService> permissionServiceProvider,
             ObjectProvider<JdbcTemplate> jdbcTemplateProvider,
             ObjectProvider<TokenRevocationService> tokenRevocationServiceProvider
     ) {
-        this(
-                jwtService,
-                userRepository,
-                permissionService,
-                jdbcTemplateProvider != null ? jdbcTemplateProvider.getIfAvailable() : null,
-                tokenRevocationServiceProvider != null ? tokenRevocationServiceProvider.getIfAvailable() : null
-        );
+        this.jwtService = jwtService;
+        this.userRepository = userRepository;
+        this.permissionServiceProvider = permissionServiceProvider;
+        this.directPermissionService = null;
+        this.jdbcTemplate = jdbcTemplateProvider != null ? jdbcTemplateProvider.getIfAvailable() : null;
+        this.tokenRevocationService = tokenRevocationServiceProvider != null ? tokenRevocationServiceProvider.getIfAvailable() : null;
     }
 
     public JwtAuthenticationFilter(
@@ -81,7 +96,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     ) {
         this.jwtService = jwtService;
         this.userRepository = userRepository;
-        this.permissionService = permissionService;
+        this.permissionServiceProvider = null;
+        this.directPermissionService = permissionService;
         this.jdbcTemplate = jdbcTemplate;
         this.tokenRevocationService = tokenRevocationService;
     }
@@ -155,8 +171,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                         }
                     }
 
-                    Set<String> perms = permissionService.resolveEffectivePermissionCodes(user);
-                    UserPrincipal principal = new UserPrincipal(user, perms);
+                    // Phase 2: Optional permission enrichment — fail-closed on protected operations
+                    // without invalidating identity authentication when authorization resolution fails.
+                    UserPrincipal principal = buildAuthenticatedPrincipal(user, response);
                     UsernamePasswordAuthenticationToken authToken = new UsernamePasswordAuthenticationToken(
                             principal, null, principal.getAuthorities());
                     authToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
@@ -167,6 +184,46 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             }
         }
         filterChain.doFilter(request, response);
+    }
+
+    private UserPrincipal buildAuthenticatedPrincipal(UserEntity user, HttpServletResponse response) {
+        PermissionService service = resolvePermissionService();
+        if (service == null) {
+            permissionDegradationCount.incrementAndGet();
+            response.setHeader(PERMISSIONS_DEGRADED_HEADER, "true");
+            log.warn("PermissionService unavailable during JWT authentication for user {}; proceeding with degraded fail-closed principal",
+                    user.getId());
+            return new UserPrincipal(user, Set.of(), true);
+        }
+        try {
+            Set<String> perms = service.resolveEffectivePermissionCodes(user);
+            return new UserPrincipal(user, perms, false);
+        } catch (RuntimeException ex) {
+            permissionDegradationCount.incrementAndGet();
+            response.setHeader(PERMISSIONS_DEGRADED_HEADER, "true");
+            log.warn("Permission resolution degraded for user {}; keeping authentication valid with fail-closed permissions: {}",
+                    user.getId(), ex.getMessage());
+            return new UserPrincipal(user, Set.of(), true);
+        }
+    }
+
+    private PermissionService resolvePermissionService() {
+        if (directPermissionService != null) {
+            return directPermissionService;
+        }
+        if (permissionServiceProvider != null) {
+            try {
+                return permissionServiceProvider.getIfAvailable();
+            } catch (RuntimeException ex) {
+                log.warn("PermissionService bean lookup failed: {}", ex.getMessage());
+                return null;
+            }
+        }
+        return null;
+    }
+
+    public long getPermissionDegradationCount() {
+        return permissionDegradationCount.get();
     }
 
     private UUID resolveActiveUserTenantId(UUID userId) {

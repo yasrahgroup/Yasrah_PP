@@ -8,6 +8,7 @@ import com.project.modules.featuremanagement.application.service.FeatureAccessSe
 import com.project.modules.identity.domain.model.UserEntity;
 import com.project.modules.identity.domain.model.UserRole;
 import com.project.modules.identity.infrastructure.repository.UserRepository;
+import com.project.modules.security.application.service.AuthService;
 import com.project.modules.subscriptionmanagement.application.service.SubscriptionLifecycleService;
 import com.project.modules.subscriptionmanagement.application.service.SubscriptionLifecycleService.CreateSubscriptionRequest;
 import com.project.modules.subscriptionmanagement.domain.model.SubscriptionPlanEntity;
@@ -16,12 +17,21 @@ import com.project.modules.tenancy.domain.model.CrossCompanyAccessGrantEntity;
 import com.project.modules.tenancy.domain.model.TenantEntity;
 import com.project.modules.tenancy.infrastructure.repository.CrossCompanyAccessGrantRepository;
 import com.project.modules.tenancy.infrastructure.repository.TenantRepository;
+import com.zaxxer.hikari.HikariDataSource;
+import com.zaxxer.hikari.HikariPoolMXBean;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import javax.sql.DataSource;
+import java.lang.management.ManagementFactory;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
@@ -87,11 +97,16 @@ public class PlatformAdminService {
             UUID id,
             String username,
             String fullName,
+            String role,
             boolean active,
             Instant createdAt
     ) {}
 
-    public record CreatePlatformAdminRequest(String username, String fullName, String password) {}
+    public record CreatePlatformAdminRequest(String username, String fullName, String password, String role) {
+        public CreatePlatformAdminRequest(String username, String fullName, String password) {
+            this(username, fullName, password, UserRole.PLATFORM_SUPER_ADMIN.name());
+        }
+    }
 
     public record CrossCompanyAccessRequest(UUID targetTenantId, String reason, Integer durationMinutes) {}
 
@@ -104,6 +119,9 @@ public class PlatformAdminService {
     private final PasswordEncoder passwordEncoder;
     private final SubscriptionPlanRepository subscriptionPlanRepository;
     private final SubscriptionLifecycleService subscriptionLifecycleService;
+    private final AuthService authService;
+    private final DataSource dataSource;
+    private final StringRedisTemplate redisTemplate;
 
     public PlatformAdminService(
             TenantRepository tenantRepository,
@@ -116,6 +134,56 @@ public class PlatformAdminService {
             SubscriptionPlanRepository subscriptionPlanRepository,
             SubscriptionLifecycleService subscriptionLifecycleService
     ) {
+        this(tenantRepository, userRepository, auditLogRepository, grantRepository, featureAccessService,
+                securityAuditService, passwordEncoder, subscriptionPlanRepository, subscriptionLifecycleService,
+                (AuthService) null, (DataSource) null, (StringRedisTemplate) null);
+    }
+
+    @Autowired
+    public PlatformAdminService(
+            TenantRepository tenantRepository,
+            UserRepository userRepository,
+            SecurityAuditLogRepository auditLogRepository,
+            CrossCompanyAccessGrantRepository grantRepository,
+            FeatureAccessService featureAccessService,
+            SecurityAuditService securityAuditService,
+            PasswordEncoder passwordEncoder,
+            SubscriptionPlanRepository subscriptionPlanRepository,
+            SubscriptionLifecycleService subscriptionLifecycleService,
+            ObjectProvider<AuthService> authServiceProvider,
+            ObjectProvider<DataSource> dataSourceProvider,
+            ObjectProvider<StringRedisTemplate> redisTemplateProvider
+    ) {
+        this(
+                tenantRepository,
+                userRepository,
+                auditLogRepository,
+                grantRepository,
+                featureAccessService,
+                securityAuditService,
+                passwordEncoder,
+                subscriptionPlanRepository,
+                subscriptionLifecycleService,
+                authServiceProvider != null ? authServiceProvider.getIfAvailable() : null,
+                dataSourceProvider != null ? dataSourceProvider.getIfAvailable() : null,
+                redisTemplateProvider != null ? redisTemplateProvider.getIfAvailable() : null
+        );
+    }
+
+    public PlatformAdminService(
+            TenantRepository tenantRepository,
+            UserRepository userRepository,
+            SecurityAuditLogRepository auditLogRepository,
+            CrossCompanyAccessGrantRepository grantRepository,
+            FeatureAccessService featureAccessService,
+            SecurityAuditService securityAuditService,
+            PasswordEncoder passwordEncoder,
+            SubscriptionPlanRepository subscriptionPlanRepository,
+            SubscriptionLifecycleService subscriptionLifecycleService,
+            AuthService authService,
+            DataSource dataSource,
+            StringRedisTemplate redisTemplate
+    ) {
         this.tenantRepository = tenantRepository;
         this.userRepository = userRepository;
         this.auditLogRepository = auditLogRepository;
@@ -125,6 +193,9 @@ public class PlatformAdminService {
         this.passwordEncoder = passwordEncoder;
         this.subscriptionPlanRepository = subscriptionPlanRepository;
         this.subscriptionLifecycleService = subscriptionLifecycleService;
+        this.authService = authService;
+        this.dataSource = dataSource;
+        this.redisTemplate = redisTemplate;
     }
 
     public PlatformDashboardView getDashboard() {
@@ -231,9 +302,16 @@ public class PlatformAdminService {
 
         if (req.adminUsername() != null && !req.adminUsername().isBlank()
                 && req.adminPassword() != null && !req.adminPassword().isBlank()) {
+            String trimmedUsername = req.adminUsername().trim();
+            if (req.adminPassword().length() < 8) {
+                throw new IllegalArgumentException("Initial company admin password must be at least 8 characters");
+            }
+            if (userRepository.findByUsername(trimmedUsername).isPresent()) {
+                throw new IllegalArgumentException("Admin username already exists: " + trimmedUsername);
+            }
             UserEntity companyAdmin = new UserEntity();
             companyAdmin.setTenantId(saved.getId());
-            companyAdmin.setUsername(req.adminUsername().trim());
+            companyAdmin.setUsername(trimmedUsername);
             companyAdmin.setFullName(req.adminFullName() != null && !req.adminFullName().isBlank()
                     ? req.adminFullName().trim() : saved.getName() + " Super Admin");
             companyAdmin.setPasswordHash(passwordEncoder.encode(req.adminPassword()));
@@ -257,13 +335,15 @@ public class PlatformAdminService {
     public CompanySummaryView updateCompanyStatus(UUID companyId, UpdateCompanyStatusRequest req, UUID actorId, String actorUsername) {
         TenantEntity tenant = tenantRepository.findById(companyId)
                 .orElseThrow(() -> new IllegalArgumentException("Company not found: " + companyId));
-        String nextStatus = req.status() != null ? req.status().trim().toUpperCase() : "";
-        if (!Set.of("ACTIVE", "SUSPENDED", "DEACTIVATED", "TRIAL").contains(nextStatus)) {
-            throw new IllegalArgumentException("Invalid company status: " + nextStatus);
-        }
         String prev = tenant.getStatus();
+        String effectiveStatus = prev;
         if (req.status() != null && !req.status().isBlank()) {
+            String nextStatus = req.status().trim().toUpperCase();
+            if (!Set.of("ACTIVE", "SUSPENDED", "DEACTIVATED", "TRIAL").contains(nextStatus)) {
+                throw new IllegalArgumentException("Invalid company status: " + nextStatus);
+            }
             tenant.setStatus(nextStatus);
+            effectiveStatus = nextStatus;
         }
         if (req.customDomain() != null) {
             String domain = req.customDomain().trim().toLowerCase();
@@ -285,13 +365,20 @@ public class PlatformAdminService {
         TenantEntity saved = tenantRepository.save(tenant);
         featureAccessService.invalidateCache(companyId);
 
+        // Revoke active sessions for all company users when suspending or deactivating a tenant
+        if (authService != null && ("SUSPENDED".equals(effectiveStatus) || "DEACTIVATED".equals(effectiveStatus))) {
+            for (UserEntity user : userRepository.findByTenantId(companyId)) {
+                authService.revokeAllUserSessions(user.getId(), actorId, actorUsername);
+            }
+        }
+
         securityAuditService.recordAudit(new AuditEventRequest(
                 actorId, actorUsername, null, companyId,
                 "COMPANY_MANAGEMENT", null,
-                prev, nextStatus,
+                prev, effectiveStatus,
                 null, req.reason(), "PLATFORM_ADMIN", "SUCCESS",
                 "COMPANY_STATUS_CHANGED", null,
-                Map.of("companyId", companyId.toString(), "previousStatus", prev, "newStatus", nextStatus)
+                Map.of("companyId", companyId.toString(), "previousStatus", prev, "newStatus", effectiveStatus)
         ));
         return toSummary(saved);
     }
@@ -310,8 +397,11 @@ public class PlatformAdminService {
     }
 
     public List<PlatformAdminUserView> listPlatformAdmins() {
-        return userRepository.findByRole(UserRole.PLATFORM_SUPER_ADMIN).stream()
-                .map(u -> new PlatformAdminUserView(u.getId(), u.getUsername(), u.getFullName(), u.isActive(), u.getCreatedAt()))
+        return userRepository.findAll().stream()
+                .filter(u -> u.getRole() != null && u.getRole().isPlatformRole())
+                .sorted(Comparator.comparing(UserEntity::getCreatedAt, Comparator.nullsLast(Comparator.naturalOrder())))
+                .map(u -> new PlatformAdminUserView(
+                        u.getId(), u.getUsername(), u.getFullName(), u.getRole().name(), u.isActive(), u.getCreatedAt()))
                 .toList();
     }
 
@@ -320,37 +410,60 @@ public class PlatformAdminService {
         if (req.username() == null || req.username().isBlank() || req.password() == null || req.password().isBlank()) {
             throw new IllegalArgumentException("Username and password are required");
         }
-        if (userRepository.findByUsername(req.username().trim()).isPresent()) {
-            throw new IllegalArgumentException("Username already exists: " + req.username());
+        if (req.password().length() < 8) {
+            throw new IllegalArgumentException("Password must be at least 8 characters");
+        }
+        String username = req.username().trim();
+        if (userRepository.findByUsername(username).isPresent()) {
+            throw new IllegalArgumentException("Username already exists: " + username);
+        }
+        UserRole targetRole = UserRole.PLATFORM_SUPER_ADMIN;
+        if (req.role() != null && !req.role().isBlank()) {
+            try {
+                targetRole = UserRole.valueOf(req.role().trim().toUpperCase(Locale.ROOT));
+            } catch (IllegalArgumentException ex) {
+                throw new IllegalArgumentException("Invalid platform role: " + req.role());
+            }
+            if (!targetRole.isPlatformRole()) {
+                throw new IllegalArgumentException("Role is not a platform role: " + req.role());
+            }
         }
         UserEntity admin = new UserEntity();
         admin.setTenantId(null);
-        admin.setUsername(req.username().trim());
-        admin.setFullName(req.fullName() != null && !req.fullName().isBlank() ? req.fullName().trim() : req.username().trim());
+        admin.setUsername(username);
+        admin.setFullName(req.fullName() != null && !req.fullName().isBlank() ? req.fullName().trim() : username);
         admin.setPasswordHash(passwordEncoder.encode(req.password()));
-        admin.setRole(UserRole.PLATFORM_SUPER_ADMIN);
+        admin.setRole(targetRole);
         admin.setActive(true);
         UserEntity saved = userRepository.save(admin);
 
         securityAuditService.recordAudit(new AuditEventRequest(
                 actorId, actorUsername, null, null,
                 "PLATFORM_ADMIN", null,
-                null, saved.getUsername(),
+                null, saved.getUsername() + ":" + saved.getRole().name(),
                 null, "Platform admin created", "PLATFORM_ADMIN", "SUCCESS",
                 "PLATFORM_ADMIN_CREATED", null,
-                Map.of("targetUserId", saved.getId().toString(), "targetUsername", saved.getUsername())
+                Map.of("targetUserId", saved.getId().toString(), "targetUsername", saved.getUsername(),
+                        "role", saved.getRole().name())
         ));
-        return new PlatformAdminUserView(saved.getId(), saved.getUsername(), saved.getFullName(), saved.isActive(), saved.getCreatedAt());
+        return new PlatformAdminUserView(
+                saved.getId(), saved.getUsername(), saved.getFullName(), saved.getRole().name(), saved.isActive(), saved.getCreatedAt());
     }
 
     @Transactional
     public PlatformAdminUserView setPlatformAdminActive(UUID userId, boolean active, UUID actorId, String actorUsername) {
+        if (!active && actorId != null && actorId.equals(userId)) {
+            throw new IllegalArgumentException("Cannot deactivate your own platform administrator account");
+        }
         UserEntity admin = userRepository.findById(userId)
-                .filter(u -> u.getRole() == UserRole.PLATFORM_SUPER_ADMIN)
+                .filter(u -> u.getRole() != null && u.getRole().isPlatformRole())
                 .orElseThrow(() -> new IllegalArgumentException("Platform admin not found: " + userId));
         boolean prevActive = admin.isActive();
         admin.setActive(active);
         UserEntity saved = userRepository.save(admin);
+        if (!active && authService != null) {
+            authService.revokeAllUserSessions(userId, actorId, actorUsername);
+        }
         securityAuditService.recordAudit(new AuditEventRequest(
                 actorId, actorUsername, null, null,
                 "PLATFORM_ADMIN", null,
@@ -360,22 +473,143 @@ public class PlatformAdminService {
                 active ? "USER_ACTIVATED" : "USER_DEACTIVATED", null,
                 Map.of("targetUserId", userId.toString(), "active", active)
         ));
-        return new PlatformAdminUserView(saved.getId(), saved.getUsername(), saved.getFullName(), saved.isActive(), saved.getCreatedAt());
+        return new PlatformAdminUserView(
+                saved.getId(), saved.getUsername(), saved.getFullName(), saved.getRole().name(), saved.isActive(), saved.getCreatedAt());
     }
 
     public List<SecurityAuditLogEntity> listPlatformAuditLogs(UUID companyId, String eventType, String outcome, int limit) {
-        int clamped = Math.max(1, Math.min(limit, 200));
-        PageRequest page = PageRequest.of(0, clamped, Sort.by(Sort.Direction.DESC, "createdAt"));
+        int clamped = Math.max(1, Math.min(limit, 500));
+        boolean hasEvent = eventType != null && !eventType.isBlank();
+        boolean hasOutcome = outcome != null && !outcome.isBlank();
+        String normEvent = hasEvent ? eventType.trim() : null;
+        String normOutcome = hasOutcome ? outcome.trim().toUpperCase(Locale.ROOT) : null;
+
+        // Fetch bounded candidates using the most selective index, then apply any additional filters
+        PageRequest fetchPage = PageRequest.of(0, (hasEvent || hasOutcome) && companyId != null ? Math.min(clamped * 4, 1000) : clamped,
+                Sort.by(Sort.Direction.DESC, "createdAt"));
+        List<SecurityAuditLogEntity> base;
         if (companyId != null) {
-            return auditLogRepository.findByCompanyIdOrderByCreatedAtDesc(companyId, page);
+            base = auditLogRepository.findByCompanyIdOrderByCreatedAtDesc(companyId, fetchPage);
+        } else if (hasEvent) {
+            base = auditLogRepository.findByEventTypeOrderByCreatedAtDesc(normEvent, fetchPage);
+        } else if (hasOutcome) {
+            base = auditLogRepository.findByOutcomeOrderByCreatedAtDesc(normOutcome, fetchPage);
+        } else {
+            base = auditLogRepository.findAll(fetchPage).getContent();
         }
-        if (eventType != null && !eventType.isBlank()) {
-            return auditLogRepository.findByEventTypeOrderByCreatedAtDesc(eventType.trim(), page);
+
+        return base.stream()
+                .filter(e -> companyId == null || companyId.equals(e.getCompanyId()))
+                .filter(e -> !hasEvent || (e.getEventType() != null && e.getEventType().equalsIgnoreCase(normEvent)))
+                .filter(e -> !hasOutcome || (e.getOutcome() != null && e.getOutcome().equalsIgnoreCase(normOutcome)))
+                .limit(clamped)
+                .toList();
+    }
+
+    public String exportAuditLogsCsv(UUID companyId, String eventType, String outcome, int limit) {
+        List<SecurityAuditLogEntity> logs = listPlatformAuditLogs(companyId, eventType, outcome, limit);
+        StringBuilder sb = new StringBuilder();
+        sb.append("id,created_at,username,company_id,module_name,feature_key,event_type,outcome,action_source,reason,ip_address\n");
+        for (SecurityAuditLogEntity row : logs) {
+            sb.append(csvCell(row.getId())).append(',')
+                    .append(csvCell(row.getCreatedAt())).append(',')
+                    .append(csvCell(row.getUsername())).append(',')
+                    .append(csvCell(row.getCompanyId())).append(',')
+                    .append(csvCell(row.getModuleName())).append(',')
+                    .append(csvCell(row.getFeatureKey())).append(',')
+                    .append(csvCell(row.getEventType())).append(',')
+                    .append(csvCell(row.getOutcome())).append(',')
+                    .append(csvCell(row.getActionSource())).append(',')
+                    .append(csvCell(row.getReason())).append(',')
+                    .append(csvCell(row.getIpAddress())).append('\n');
         }
-        if (outcome != null && !outcome.isBlank()) {
-            return auditLogRepository.findByOutcomeOrderByCreatedAtDesc(outcome.trim().toUpperCase(), page);
+        return sb.toString();
+    }
+
+    public Map<String, Object> getSystemHealth() {
+        Map<String, Object> result = new LinkedHashMap<>();
+        String overall = "UP";
+        Instant checkedAt = Instant.now();
+
+        Map<String, Object> db = new LinkedHashMap<>();
+        if (dataSource != null) {
+            long startNs = System.nanoTime();
+            try (Connection conn = dataSource.getConnection();
+                 PreparedStatement ps = conn.prepareStatement("SELECT 1")) {
+                ps.execute();
+                long latencyMs = Math.max(0L, (System.nanoTime() - startNs) / 1_000_000L);
+                db.put("status", "UP");
+                db.put("latency_ms", latencyMs);
+                if (dataSource instanceof HikariDataSource hikari) {
+                    HikariPoolMXBean pool = hikari.getHikariPoolMXBean();
+                    if (pool != null) {
+                        db.put("active_connections", pool.getActiveConnections());
+                        db.put("idle_connections", pool.getIdleConnections());
+                        db.put("max_connections", hikari.getMaximumPoolSize());
+                        db.put("threads_awaiting", pool.getThreadsAwaitingConnection());
+                    }
+                }
+            } catch (Exception ex) {
+                overall = "DEGRADED";
+                db.put("status", "DOWN");
+            }
+        } else {
+            db.put("status", "UNKNOWN");
         }
-        return auditLogRepository.findAll(page).getContent();
+
+        Map<String, Object> redis = new LinkedHashMap<>();
+        if (redisTemplate != null && redisTemplate.getConnectionFactory() != null) {
+            long startNs = System.nanoTime();
+            try (var conn = redisTemplate.getConnectionFactory().getConnection()) {
+                String pong = conn.ping();
+                long latencyMs = Math.max(0L, (System.nanoTime() - startNs) / 1_000_000L);
+                boolean connected = pong != null && !pong.isBlank();
+                redis.put("status", connected ? "UP" : "DEGRADED");
+                redis.put("connected", connected);
+                redis.put("latency_ms", latencyMs);
+            } catch (Exception ex) {
+                redis.put("status", "DEGRADED");
+                redis.put("connected", false);
+                redis.put("error", "Redis unavailable");
+            }
+        } else {
+            redis.put("status", "NOT_CONFIGURED");
+            redis.put("connected", false);
+        }
+
+        Runtime rt = Runtime.getRuntime();
+        long heapUsedMb = (rt.totalMemory() - rt.freeMemory()) / (1024L * 1024L);
+        long heapMaxMb = rt.maxMemory() / (1024L * 1024L);
+        int heapPct = heapMaxMb > 0 ? (int) Math.round((heapUsedMb * 100.0) / heapMaxMb) : 0;
+        Map<String, Object> jvm = new LinkedHashMap<>();
+        jvm.put("heap_used_mb", heapUsedMb);
+        jvm.put("heap_max_mb", heapMaxMb);
+        jvm.put("heap_usage_pct", heapPct);
+        jvm.put("active_threads", Thread.activeCount());
+        jvm.put("available_processors", rt.availableProcessors());
+        jvm.put("java_version", System.getProperty("java.version", "unknown"));
+
+        result.put("status", overall);
+        result.put("checked_at", checkedAt.toString());
+        result.put("uptime_seconds", ManagementFactory.getRuntimeMXBean().getUptime() / 1000L);
+        result.put("version", "2.0.0");
+        result.put("database", db);
+        result.put("redis", redis);
+        result.put("jvm", jvm);
+        return result;
+    }
+
+    private String csvCell(Object value) {
+        if (value == null) return "";
+        String str = String.valueOf(value);
+        // Neutralize spreadsheet formula injection characters
+        if (!str.isEmpty() && ("=+-@\t\r".indexOf(str.charAt(0)) >= 0)) {
+            str = "'" + str;
+        }
+        if (str.contains(",") || str.contains("\"") || str.contains("\n") || str.contains("\r")) {
+            return "\"" + str.replace("\"", "\"\"") + "\"";
+        }
+        return str;
     }
 
     @Transactional

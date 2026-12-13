@@ -1,8 +1,12 @@
 package com.project;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.project.modules.featuremanagement.application.dto.FeatureDtos.RegisterFeatureRequest;
+import com.project.modules.featuremanagement.application.service.FeatureAccessService;
 import com.project.modules.identity.domain.model.UserRole;
 import com.project.modules.reporting.application.service.NotificationService;
+import com.project.modules.subscriptionmanagement.application.service.SubscriptionValidationService;
+import com.project.modules.subscriptionmanagement.application.service.SubscriptionValidationService.UpsertSubscriptionRequest;
 import com.project.modules.tenancy.api.TenantContext;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -15,6 +19,11 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -30,6 +39,8 @@ class NotificationAndRawMaterialTest {
     @Autowired private ObjectMapper objectMapper;
     @Autowired private TestDataHelper helper;
     @Autowired private NotificationService notificationService;
+    @Autowired private SubscriptionValidationService subscriptionValidationService;
+    @Autowired private FeatureAccessService featureAccessService;
 
     private String managerToken;
     private UUID managerId;
@@ -37,6 +48,22 @@ class NotificationAndRawMaterialTest {
     @BeforeEach
     void setUp() throws Exception {
         TenantContext.setTenantId(TenantContext.DEFAULT_TENANT_ID);
+
+        subscriptionValidationService.upsertSubscription(
+                TenantContext.DEFAULT_TENANT_ID,
+                new UpsertSubscriptionRequest(
+                        "ENTERPRISE", "ACTIVE", 50,
+                        Instant.now().plus(30, ChronoUnit.DAYS),
+                        "MONTHLY", BigDecimal.ZERO, "AED", true, "Test subscription"
+                )
+        );
+        featureAccessService.registerFeature(new RegisterFeatureRequest(
+                "INVENTORY.STOCK_MANAGEMENT", "Stock Management", "Inventory & Raw Materials",
+                "INVENTORY", null, "SUPPLY_CHAIN", false, true,
+                List.of(), List.of("INVENTORY.READ", "INVENTORY.WRITE"), List.of("/inventory"),
+                "ACTIVE", Map.of(), 51
+        ));
+        featureAccessService.setGlobalFeature("INVENTORY.STOCK_MANAGEMENT", true);
 
         var mgr = helper.ensureUser("rm_manager", "RM Manager", "Pass123456!", UserRole.MANAGER);
         managerId = mgr.getId();

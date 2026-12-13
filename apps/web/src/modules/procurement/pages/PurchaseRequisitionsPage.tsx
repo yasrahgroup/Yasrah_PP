@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
-import { FileText, Plus, RefreshCw, Search, ChevronDown, ChevronUp, Eye } from 'lucide-react';
+import { FileText, Plus, RefreshCw, Search, ChevronDown, ChevronUp, Eye, Trash2 } from 'lucide-react';
 import { useAppToast } from '../../../App';
+import { useAuth } from '../../../platform/authentication/auth-context';
 import { Button } from '../../../shared/components/ui/Button';
 import { Input } from '../../../shared/components/ui/Input';
 import { Modal } from '../../../shared/components/ui/Modal';
@@ -17,14 +18,36 @@ import {
   useRejectPurchaseRequisition,
 } from '../queries/useProcurementQueries';
 
+interface RequisitionItemDraft {
+  id: string;
+  material_code: string;
+  description: string;
+  unit_of_measure: string;
+  requested_qty: string;
+  estimated_unit_price: string;
+  notes: string;
+}
+
+const createEmptyPrItem = (): RequisitionItemDraft => ({
+  id: crypto.randomUUID(),
+  material_code: '',
+  description: '',
+  unit_of_measure: 'SQM',
+  requested_qty: '',
+  estimated_unit_price: '',
+  notes: '',
+});
+
 export function PurchaseRequisitionsPage() {
   const toast = useAppToast();
+  const { user } = useAuth();
   const { canView, canManage } = useProcurementPermissions();
 
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [modalOpen, setModalOpen] = useState(false);
   const [viewingId, setViewingId] = useState<string | null>(null);
+  const [draftItems, setDraftItems] = useState<RequisitionItemDraft[]>([createEmptyPrItem()]);
 
   const requisitionsQuery = usePurchaseRequisitions(canView);
   const createPr = useCreatePurchaseRequisition();
@@ -48,6 +71,11 @@ export function PurchaseRequisitionsPage() {
     }
     return filtered;
   }, [requisitionsQuery.data, searchTerm, statusFilter]);
+
+  const viewingPr = useMemo(
+    () => (viewingId ? (requisitionsQuery.data ?? []).find((r) => r.id === viewingId) ?? null : null),
+    [requisitionsQuery.data, viewingId]
+  );
 
   if (!canView) {
     return (
@@ -94,33 +122,40 @@ export function PurchaseRequisitionsPage() {
     }
   };
 
+  const updateDraftItem = (id: string, field: keyof RequisitionItemDraft, value: string) => {
+    setDraftItems((prev) => prev.map((item) => (item.id === id ? { ...item, [field]: value } : item)));
+  };
+
   const handleCreate = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const formData = new FormData(e.currentTarget);
-    const items: Array<Record<string, unknown>> = [];
-    let lineNumber = 1;
-    while (formData.get(`material_code_${lineNumber}`)) {
-      items.push({
-        material_code: formData.get(`material_code_${lineNumber}`) as string,
-        description: formData.get(`description_${lineNumber}`) as string,
-        unit_of_measure: formData.get(`unit_of_measure_${lineNumber}`) as string,
-        requested_qty: parseFloat(formData.get(`requested_qty_${lineNumber}`) as string),
-        estimated_unit_price: parseFloat(formData.get(`estimated_unit_price_${lineNumber}`) as string) || 0,
-        notes: formData.get(`notes_${lineNumber}`) as string,
-      });
-      lineNumber++;
+    const items = draftItems
+      .filter((item) => item.material_code.trim())
+      .map((item) => ({
+        material_code: item.material_code.trim(),
+        description: item.description.trim(),
+        unit_of_measure: item.unit_of_measure.trim() || 'SQM',
+        requested_qty: parseFloat(item.requested_qty) || 0,
+        estimated_unit_price: parseFloat(item.estimated_unit_price) || 0,
+        notes: item.notes.trim() || undefined,
+      }));
+
+    if (items.length === 0) {
+      toast.error('Validation Failed', 'Add at least one requisition item');
+      return;
     }
 
     try {
       await createPr.mutateAsync({
-        requested_by: formData.get('requested_by') as string,
+        requested_by: (formData.get('requested_by') as string) || user?.id || '',
         department: formData.get('department') as string,
         priority: formData.get('priority') as string,
-        required_date: formData.get('required_date') as string || undefined,
+        required_date: (formData.get('required_date') as string) || undefined,
         notes: formData.get('notes') as string,
         items,
       });
       toast.success('Requisition Created', 'Purchase requisition created successfully');
+      setDraftItems([createEmptyPrItem()]);
       setModalOpen(false);
       handleRefresh();
     } catch (err) {
@@ -144,7 +179,15 @@ export function PurchaseRequisitionsPage() {
             Refresh
           </Button>
           {canManage && (
-            <Button variant="primary" size="sm" leftIcon={<Plus className="w-3.5 h-3.5" />} onClick={() => setModalOpen(true)}>
+            <Button
+              variant="primary"
+              size="sm"
+              leftIcon={<Plus className="w-3.5 h-3.5" />}
+              onClick={() => {
+                setDraftItems([createEmptyPrItem()]);
+                setModalOpen(true);
+              }}
+            >
               New Requisition
             </Button>
           )}
@@ -220,22 +263,33 @@ export function PurchaseRequisitionsPage() {
                         <Button
                           variant="ghost"
                           size="sm"
+                          aria-label={`View requisition ${pr.pr_number}`}
                           onClick={() => setViewingId(pr.id)}
                           disabled={!canView}
                         >
                           <Eye className="w-3.5 h-3.5" />
                         </Button>
                         {canManage && pr.status === 'DRAFT' && (
-                          <Button variant="ghost" size="sm" onClick={() => handleSubmit(pr.id)}>
+                          <Button variant="ghost" size="sm" onClick={() => void handleSubmit(pr.id)}>
                             <ChevronUp className="w-3.5 h-3.5" />
                           </Button>
                         )}
                         {canManage && pr.status === 'SUBMITTED' && (
                           <>
-                            <Button variant="ghost" size="sm" onClick={() => handleApprove(pr.id)} leftIcon={<ChevronUp className="w-3.5 h-3.5" />}>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => void handleApprove(pr.id)}
+                              leftIcon={<ChevronUp className="w-3.5 h-3.5" />}
+                            >
                               Approve
                             </Button>
-                            <Button variant="ghost" size="sm" onClick={() => handleReject(pr.id)} className="text-[var(--color-status-error-text)]">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => void handleReject(pr.id)}
+                              className="text-[var(--color-status-error-text)]"
+                            >
                               <ChevronDown className="w-3.5 h-3.5" />
                             </Button>
                           </>
@@ -250,13 +304,13 @@ export function PurchaseRequisitionsPage() {
         </div>
       )}
 
-      {/* Create/Edit Modal */}
-      <Modal isOpen={modalOpen} onClose={() => setModalOpen(false)} title="New Purchase Requisition">
+      {/* Create Modal */}
+      <Modal isOpen={modalOpen} onClose={() => setModalOpen(false)} title="New Purchase Requisition" size="xl">
         <form onSubmit={handleCreate} className="space-y-4 max-h-[70vh] overflow-y-auto">
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label className="block text-xs font-medium text-[var(--color-text-secondary)] mb-1">Requested By *</label>
-              <Input name="requested_by" required placeholder="User ID" />
+              <Input name="requested_by" required defaultValue={user?.id ?? ''} placeholder="User UUID" />
             </div>
             <div>
               <label className="block text-xs font-medium text-[var(--color-text-secondary)] mb-1">Department</label>
@@ -264,9 +318,14 @@ export function PurchaseRequisitionsPage() {
             </div>
             <div>
               <label className="block text-xs font-medium text-[var(--color-text-secondary)] mb-1">Priority *</label>
-              <select name="priority" className="w-full px-3 py-2 border border-[var(--color-border)] rounded-lg bg-[var(--color-bg-secondary)] text-sm" required>
+              <select
+                name="priority"
+                defaultValue="NORMAL"
+                className="w-full px-3 py-2 border border-[var(--color-border)] rounded-lg bg-[var(--color-bg-secondary)] text-sm"
+                required
+              >
                 <option value="LOW">Low</option>
-                <option value="NORMAL" selected>Normal</option>
+                <option value="NORMAL">Normal</option>
                 <option value="HIGH">High</option>
                 <option value="URGENT">Urgent</option>
               </select>
@@ -278,53 +337,165 @@ export function PurchaseRequisitionsPage() {
           </div>
           <div>
             <label className="block text-xs font-medium text-[var(--color-text-secondary)] mb-1">Notes</label>
-            <textarea name="notes" rows={3} className="w-full px-3 py-2 border border-[var(--color-border)] rounded-lg bg-[var(--color-bg-secondary)] text-sm" />
+            <textarea name="notes" rows={2} className="w-full px-3 py-2 border border-[var(--color-border)] rounded-lg bg-[var(--color-bg-secondary)] text-sm" />
           </div>
 
-          <div className="border-t border-[var(--color-border)] pt-4">
-            <h3 className="text-sm font-medium text-[var(--color-text-primary)] mb-3">Items</h3>
-            <div id="pr-items">
-              <div className="grid grid-cols-12 gap-2 mb-2">
-                <Input placeholder="Material Code" name="material_code_1" className="col-span-2" required />
-                <Input placeholder="Description" name="description_1" className="col-span-3" required />
-                <Input placeholder="UOM" name="unit_of_measure_1" className="col-span-1" defaultValue="SQM" required />
-                <Input type="number" step="0.001" placeholder="Qty" name="requested_qty_1" className="col-span-2" required />
-                <Input type="number" step="0.01" placeholder="Est. Price" name="estimated_unit_price_1" className="col-span-2" />
-                <Input placeholder="Notes" name="notes_1" className="col-span-2" />
-              </div>
+          <div className="border-t border-[var(--color-border)] pt-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-medium text-[var(--color-text-primary)]">Requisition Items ({draftItems.length})</h3>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                leftIcon={<Plus className="w-3.5 h-3.5" />}
+                onClick={() => setDraftItems((prev) => [...prev, createEmptyPrItem()])}
+              >
+                Add Item
+              </Button>
             </div>
-            <Button type="button" variant="secondary" size="sm" leftIcon={<Plus className="w-3.5 h-3.5" />} onClick={() => {
-              const container = document.getElementById('pr-items');
-              const count = container?.children.length || 0;
-              const newLine = count + 1;
-              const div = document.createElement('div');
-              div.className = 'grid grid-cols-12 gap-2 mb-2';
-              div.innerHTML = `
-                <input placeholder="Material Code" name="material_code_${newLine}" className="col-span-2" required />
-                <input placeholder="Description" name="description_${newLine}" className="col-span-3" required />
-                <input placeholder="UOM" name="unit_of_measure_${newLine}" className="col-span-1" defaultValue="SQM" required />
-                <input type="number" step="0.001" placeholder="Qty" name="requested_qty_${newLine}" className="col-span-2" required />
-                <input type="number" step="0.01" placeholder="Est. Price" name="estimated_unit_price_${newLine}" className="col-span-2" />
-                <input placeholder="Notes" name="notes_${newLine}" className="col-span-2" />
-              `;
-              container?.appendChild(div);
-            }}>
-              Add Item
-            </Button>
+
+            {draftItems.map((item, idx) => (
+              <div key={item.id} className="grid grid-cols-12 gap-2 items-center p-2 rounded-lg border border-[var(--color-border)]">
+                <Input
+                  placeholder="Material Code"
+                  value={item.material_code}
+                  onChange={(e) => updateDraftItem(item.id, 'material_code', e.target.value)}
+                  className="col-span-2"
+                  required
+                />
+                <Input
+                  placeholder="Description"
+                  value={item.description}
+                  onChange={(e) => updateDraftItem(item.id, 'description', e.target.value)}
+                  className="col-span-3"
+                  required
+                />
+                <Input
+                  placeholder="UOM"
+                  value={item.unit_of_measure}
+                  onChange={(e) => updateDraftItem(item.id, 'unit_of_measure', e.target.value)}
+                  className="col-span-1"
+                  required
+                />
+                <Input
+                  type="number"
+                  step="0.001"
+                  placeholder="Qty"
+                  value={item.requested_qty}
+                  onChange={(e) => updateDraftItem(item.id, 'requested_qty', e.target.value)}
+                  className="col-span-2"
+                  required
+                />
+                <Input
+                  type="number"
+                  step="0.01"
+                  placeholder="Est. Price"
+                  value={item.estimated_unit_price}
+                  onChange={(e) => updateDraftItem(item.id, 'estimated_unit_price', e.target.value)}
+                  className="col-span-2"
+                />
+                <Input
+                  placeholder="Notes"
+                  value={item.notes}
+                  onChange={(e) => updateDraftItem(item.id, 'notes', e.target.value)}
+                  className="col-span-1"
+                />
+                <div className="col-span-1 flex justify-end">
+                  {draftItems.length > 1 && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      aria-label={`Remove requisition line ${idx + 1}`}
+                      onClick={() => setDraftItems((prev) => prev.filter((row) => row.id !== item.id))}
+                    >
+                      <Trash2 className="w-3.5 h-3.5 text-rose-500" />
+                    </Button>
+                  )}
+                </div>
+              </div>
+            ))}
           </div>
 
           <div className="flex justify-end gap-2 border-t border-[var(--color-border)] pt-4">
             <Button type="button" variant="secondary" onClick={() => setModalOpen(false)}>Cancel</Button>
-            <Button type="submit" variant="primary">Create Requisition</Button>
+            <Button type="submit" variant="primary" disabled={createPr.isPending}>Create Requisition</Button>
           </div>
         </form>
       </Modal>
 
-      {/* View Modal */}
-      {viewingId && (
-        <Modal isOpen={!!viewingId} onClose={() => setViewingId(null)} title="Requisition Details" size="lg">
-          <div className="space-y-4">
-            <p>Detail view for requisition {viewingId} - to be implemented</p>
+      {/* View Detail Modal */}
+      {viewingPr && (
+        <Modal
+          isOpen={Boolean(viewingPr)}
+          onClose={() => setViewingId(null)}
+          title={`Requisition ${viewingPr.pr_number}`}
+          size="lg"
+        >
+          <div className="space-y-4 text-sm">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 p-3 rounded-lg bg-[var(--color-bg-tertiary)] text-xs">
+              <div>
+                <span className="text-[var(--color-text-muted)] block">Status</span>
+                <StatusBadge status={viewingPr.status?.toLowerCase() || 'draft'} />
+              </div>
+              <div>
+                <span className="text-[var(--color-text-muted)] block">Priority</span>
+                <StatusBadge status={viewingPr.priority?.toLowerCase() || 'normal'} />
+              </div>
+              <div>
+                <span className="text-[var(--color-text-muted)] block">Department</span>
+                <span>{viewingPr.department || '-'}</span>
+              </div>
+              <div>
+                <span className="text-[var(--color-text-muted)] block">Required Date</span>
+                <span>{viewingPr.required_date ? formatDate(viewingPr.required_date) : '-'}</span>
+              </div>
+              <div>
+                <span className="text-[var(--color-text-muted)] block">Created</span>
+                <span>{viewingPr.created_at ? formatDate(viewingPr.created_at) : '-'}</span>
+              </div>
+            </div>
+
+            {viewingPr.notes && (
+              <div className="text-xs">
+                <span className="text-[var(--color-text-muted)] block mb-1">Notes</span>
+                <p className="p-2.5 rounded-lg border border-[var(--color-border)]">{viewingPr.notes}</p>
+              </div>
+            )}
+
+            <div>
+              <h4 className="text-xs font-semibold uppercase tracking-wider text-[var(--color-text-secondary)] mb-2">
+                Requested Items ({viewingPr.items?.length ?? 0})
+              </h4>
+              {viewingPr.items && viewingPr.items.length > 0 ? (
+                <div className="overflow-x-auto border border-[var(--color-border)] rounded-lg">
+                  <table className="w-full text-xs">
+                    <thead className="bg-[var(--color-bg-tertiary)]">
+                      <tr>
+                        <th className="px-3 py-2 text-left">Material</th>
+                        <th className="px-3 py-2 text-left">Description</th>
+                        <th className="px-3 py-2 text-right">Qty</th>
+                        <th className="px-3 py-2 text-left">UOM</th>
+                        <th className="px-3 py-2 text-right">Est. Unit Price</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[var(--color-border)]">
+                      {viewingPr.items.map((item, idx) => (
+                        <tr key={item.id ?? `${item.material_code}-${idx}`}>
+                          <td className="px-3 py-2 font-mono">{item.material_code}</td>
+                          <td className="px-3 py-2">{item.description}</td>
+                          <td className="px-3 py-2 text-right font-mono">{item.requested_qty}</td>
+                          <td className="px-3 py-2">{item.unit_of_measure}</td>
+                          <td className="px-3 py-2 text-right font-mono">{item.estimated_unit_price ?? '-'}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <p className="text-xs text-[var(--color-text-muted)]">No line items recorded on this requisition.</p>
+              )}
+            </div>
           </div>
         </Modal>
       )}

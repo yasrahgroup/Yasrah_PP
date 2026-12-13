@@ -38,5 +38,23 @@ public interface OpportunitySalesOrderPort {
             String notes,
             Instant createdAt,
             Instant updatedAt
-    ) {}
+    ) {
+        public CreatedSalesOrder(
+                UUID id,
+                String salesOrderNo,
+                UUID customerId,
+                UUID projectId,
+                String status,
+                String currencyCode,
+                BigDecimal subtotal,
+                BigDecimal taxAmount,
+                BigDecimal totalAmount,
+                LocalDate deliveryDate,
+                Instant createdAt
+        ) {
+            this(id, null, salesOrderNo, customerId, projectId, null, null, status, currencyCode,
+                    subtotal, BigDecimal.ZERO, BigDecimal.ZERO, taxAmount, totalAmount,
+                    deliveryDate, 0, null, null, createdAt, createdAt);
+        }
+    }
 }

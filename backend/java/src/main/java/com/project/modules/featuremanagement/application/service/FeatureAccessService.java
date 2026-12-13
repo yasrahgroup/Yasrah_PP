@@ -517,14 +517,25 @@ public class FeatureAccessService {
         tenant.setDemo(true);
         tenantRepository.save(tenant);
 
+        String normalizedPreset = preset != null ? preset.trim().toUpperCase(Locale.ROOT) : "FULL_DEMO";
         Set<String> enabledSet;
-        if ("MINIMAL_GLASS".equalsIgnoreCase(preset)) {
+        if ("MINIMAL_GLASS".equals(normalizedPreset) || "MINIMAL_STARTER".equals(normalizedPreset)) {
             enabledSet = Set.of("SALES", "SALES.ENQUIRY_MANAGEMENT", "SALES.QUOTATION",
-                    "PRODUCTION", "PRODUCTION.WORK_ORDER", "PRODUCTION.JOB_CARD",
+                    "PRODUCTION", "PRODUCTION.WORK_ORDER", "PRODUCTION.JOB_CARD", "PRODUCTION.QR_SCANNING",
                     "REPORTS", "REPORTS.PRODUCTION_DASHBOARD", "ORGANIZATION", "ORGANIZATION.USER_MANAGEMENT", "ORGANIZATION.SETTINGS");
+        } else if ("PRODUCTION_ONLY".equals(normalizedPreset)) {
+            enabledSet = Set.of(
+                    "PRODUCTION", "PRODUCTION.WORK_ORDER", "PRODUCTION.JOB_CARD", "PRODUCTION.QR_SCANNING",
+                    "PRODUCTION.QR_SCANNING.OFFLINE_MODE", "PRODUCTION.SHIFT_HANDOVER", "PRODUCTION.WORK_CENTER_DOWNTIME",
+                    "QUALITY", "QUALITY.INSPECTION", "QUALITY.REWORK",
+                    "INVENTORY", "INVENTORY.STOCK_MANAGEMENT",
+                    "REPORTS", "REPORTS.PRODUCTION_DASHBOARD",
+                    "ORGANIZATION", "ORGANIZATION.MASTER_DATA", "ORGANIZATION.USER_MANAGEMENT", "ORGANIZATION.SETTINGS"
+            );
         } else {
             // FULL_DEMO
             enabledSet = platformFeatureRepository.findAllByOrderBySortOrderAscFeatureKeyAsc().stream()
+                    .filter(PlatformFeatureEntity::isGloballyEnabled)
                     .map(PlatformFeatureEntity::getFeatureKey)
                     .collect(Collectors.toSet());
         }
@@ -533,7 +544,7 @@ public class FeatureAccessService {
                 .map(f -> new FeatureUpdateEntry(f.getFeatureKey(), enabledSet.contains(f.getFeatureKey()), "ACTIVE", null, null, null))
                 .toList();
 
-        return updateCompanyFeatures(tenantId, new UpdateCompanyFeaturesRequest(entries, Map.of("demoPreset", preset), "Applied demo preset: " + preset), adminUserId, adminUsername);
+        return updateCompanyFeatures(tenantId, new UpdateCompanyFeaturesRequest(entries, Map.of("demoPreset", normalizedPreset), "Applied demo preset: " + normalizedPreset), adminUserId, adminUsername);
     }
 
     public List<FeatureHistoryItem> getFeatureHistory(UUID tenantId) {
